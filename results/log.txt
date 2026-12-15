@@ -1,0 +1,39 @@
+[0;93m2026-12-15 17:30:39.857536026 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+WARNING:root:Please consider to run pre-processing before quantization. Refer to example: https://github.com/microsoft/onnxruntime-inference-examples/blob/main/quantization/image_classification/cpu/ReadMe.md 
+text_encoder 26519943 -> 13309173 opset 17 {'Constant': 160, 'Add': 58, 'Mul': 54, 'Unsqueeze': 50, 'MatMul': 41, 'Transpose': 30, 'Cast': 20, 'Shape': 20, 'Gather': 17, 'Div': 16, 'Concat': 16, 'LayerNormalization': 16}
+   in [('ids', 'tensor(int64)', [1, 'L']), ('style', 'tensor(float)', [1, 50, 256])] out [('ctx', [1, 'L', 256])]
+duration_predictor 727809 -> 365850 opset 17 {'Constant': 6, 'Mul': 4, 'Gemm': 3, 'ReduceSum': 2, 'Sigmoid': 2, 'Div': 1, 'Not': 1, 'Cast': 1, 'Where': 1, 'Softmax': 1, 'Unsqueeze': 1, 'Concat': 1}
+   in [('ctx', 'tensor(float)', [1, 'L', 256]), ('ctx_mask', 'tensor(bool)', [1, 'L']), ('spk', 'tensor(float)', [1, 192])] out [('log_seconds', [1])]
+big constant /est/Constant_9 [256]
+big constant /est/Constant_12 [1, 256]
+vector_estimator 155132418 -> 77727010 opset 17 {'Constant': 410, 'Mul': 209, 'Add': 175, 'Unsqueeze': 114, 'Transpose': 100, 'MatMul': 96, 'Div': 54, 'Cast': 53, 'Shape': 44, 'Gather': 40, 'Concat': 39, 'LayerNormalization': 37}
+   in [('x', 'tensor(float)', [1, 144, 'T']), ('t', 'tensor(float)', [1]), ('ctx', 'tensor(float)', [1, 'L', 256]), ('ctx_mask', 'tensor(bool)', [1, 'L']), ('spk', 'tensor(float)', [1, 192]), ('style', 'tensor(float)', [1, 50, 256])] out [('v', ['Mulv_dim_0', 144, 'T'])]
+codec_decoder 99319941 -> 49702843 opset 17 {'Constant': 151, 'Add': 41, 'Transpose': 35, 'Mul': 32, 'Reshape': 29, 'MatMul': 20, 'Concat': 16, 'Cast': 15, 'Conv': 14, 'ConstantOfShape': 13, 'Slice': 13, 'Pad': 13}
+   in [('x', 'tensor(float)', [1, 144, 'T'])] out [('wav', ['Convwav_dim_0', 1, 'N'])]
+HALF vs FULL 154560 154560 diff 0.010780930519104004 snr dB 50.890724182128906
+int8 size 40548435
+SPEED full 16 steps: 3.20x
+SPEED full 8 steps: 5.55x
+SPEED half 16 steps: 3.17x
+SPEED half 8 steps: 5.76x
+SPEED int8 16 steps: 5.06x
+SPEED int8 8 steps: 9.50x
+Traceback (most recent call last):
+  File "/home/runner/work/readestPM/readestPM/nano.py", line 72, in <module>
+    v = t.encode_reference(p, denoise=False); w = say(v); err = heard(w, 'try'); like = cos(e.speaker_encoder.embed(w, 24000), v[0]); score = like - err / 100
+                                                                ^^^^^^^^^^^^^^^
+  File "/home/runner/work/readestPM/readestPM/nano.py", line 65, in heard
+    p = str(LISTEN / f'{name}.wav'); sf.write(p, w, 24000); return wer(p)
+                                                                   ^^^^^^
+  File "/home/runner/work/readestPM/readestPM/nano.py", line 56, in wer
+    s, _ = ear.transcribe(w, language='vi', beam_size=3, condition_on_previous_text=False); hyp = norm(' '.join(x.text for x in s)); ref = norm(TEXT); d = list(range(len(hyp) + 1))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/n/lib/python3.12/site-packages/faster_whisper/transcribe.py", line 876, in transcribe
+    audio = decode_audio(audio, sampling_rate=sampling_rate)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/n/lib/python3.12/site-packages/faster_whisper/audio.py", line 46, in decode_audio
+    with av.open(input_file, mode="r", metadata_errors="ignore") as container:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "generated/av/container/core.py", line 482, in av.container.core.open
+TypeError: open() got an unexpected keyword argument 'metadata_errors'
