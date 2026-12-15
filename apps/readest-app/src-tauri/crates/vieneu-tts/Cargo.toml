@@ -1,0 +1,12 @@
+[package]
+name = "vieneu-tts"
+version = "0.1.0"
+description = "On-device VieNeu-TTS v3 Turbo: sea-g2p phonemes into audio.cpp"
+edition = "2021"
+rust-version = "1.82"
+publish = false
+
+# Kept free of tauri so it builds and runs on its own (see src/bin/bench.rs).
+[dependencies]
+libloading = "0.8"
+sea-g2p-rs = { git = "https://github.com/pnnbao97/sea-g2p", rev = "b98ca19a1365662d70b06bf4e85dd97256629f65", default-features = false }

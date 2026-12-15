@@ -13,7 +13,9 @@ exclude = [
   # `workspace = true` inheritance. Keep it out of this workspace so those
   # resolve against packages/tauri/Cargo.toml; it still reaches the build
   # through [patch.crates-io] below.
-  "packages/tauri"
+  "packages/tauri",
+  # Also built on its own, without the app, by vieneu-engine.yml.
+  "apps/readest-app/src-tauri/crates/vieneu-tts"
 ]
 resolver = "2"
 
