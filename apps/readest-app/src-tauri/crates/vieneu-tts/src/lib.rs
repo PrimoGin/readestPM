@@ -158,7 +158,6 @@ impl Engine {
         }
         let api = &self.api;
         let phonemes = c_string(&phonemes)?;
-        let language = c_string("vi")?;
         let options = [
             (
                 "reference_codes_file",
