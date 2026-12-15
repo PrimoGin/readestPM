@@ -71,7 +71,8 @@ jobs:
           git checkout .
 
           strings=src-tauri/gen/android/app/src/main/res/values/strings.xml
-          sed -i 's#>Readest<#>Readest MP3<#' "$strings"
+          cat "$strings"
+          sed -i -E 's#(name="(app_name|main_activity_title)"[^>]*>)[^<]*<#\1Readest MP3<#' "$strings"
           grep -q 'Readest MP3' "$strings"
 
           keystore="$RUNNER_TEMP/release.jks"
