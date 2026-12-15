@@ -1,0 +1,30 @@
+//! The preset voices of VieNeu-TTS v3 Turbo, by the folder name they have
+//! under `gguf/voices/` in the model repository. Names and regions are in the
+//! app (src/services/tts/providers/vieneu.ts).
+pub const VOICES: &[&str] = &[
+    "adam",
+    "adam_bua",
+    "anh_khoi",
+    "doan_trang",
+    "duc_tri",
+    "kim_thanh",
+    "mai_anh",
+    "manh_dung",
+    "minh_duc",
+    "minh_quan_pro",
+    "minh_triet",
+    "my_duyen",
+    "ngoc_huyen",
+    "ngoc_linh",
+    "ngoc_tran",
+    "pham_tuyen",
+    "quang_son",
+    "quynh_anh",
+    "thai_son",
+    "thanh_binh",
+    "thien_tam_duc",
+    "thuc_doan",
+    "thuy_dung",
+    "truc_ly",
+    "xuan_vinh",
+];
