@@ -47,7 +47,7 @@ jobs:
 
       - name: test the MP3 export
         working-directory: apps/readest-app
-        run: pnpm test --run src/__tests__/services/tts/audio-export.test.ts src/__tests__/components/tts
+        run: pnpm test --run src/__tests__/services/tts/audio-export.test.ts src/__tests__/components/tts src/__tests__/utils/style.test.ts
 
       - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
         with:

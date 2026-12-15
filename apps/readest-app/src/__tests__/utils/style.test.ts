@@ -799,9 +799,43 @@ describe('transformStylesheet', () => {
       localStorage.setItem('systemIsDarkMode', 'false');
       const css = '.callout { background-color: #ffffff; padding: 1em; }';
       const result = transformStylesheet(css, VW, VH, VERTICAL);
-      expect(result).toMatch(/background-color:\s*#[0-9a-f]{6}/i);
+      expect(result).toContain('background-color: var(--theme-bg-color)');
       expect(result).not.toContain('background-color: #ffffff');
       localStorage.removeItem('themeMode');
+    });
+
+    it('makes near-black text follow the theme, like pure black', () => {
+      for (const color of ['#111', '#222222', 'rgb(17, 17, 17)']) {
+        const css = `.page { background: #fff; color: ${color}; }`;
+        expect(transformStylesheet(css, VW, VH, VERTICAL)).toContain(
+          'color: var(--theme-fg-color);',
+        );
+      }
+    });
+
+    it('lightens other text too dark to read on the dark page', () => {
+      localStorage.setItem('themeMode', 'dark');
+      const result = transformStylesheet(
+        'h1 { color: #003366 !important; } .note { color: #555; } p { color: #ccc; } a { color: #e33; }',
+        VW,
+        VH,
+        VERTICAL,
+      );
+      localStorage.removeItem('themeMode');
+      expect(result).toContain(
+        'h1 { color: color-mix(in srgb, #003366 30%, var(--theme-fg-color)) !important; }',
+      );
+      expect(result).toContain('.note { color: var(--theme-fg-color); }');
+      expect(result).toContain('p { color: #ccc; }');
+      expect(result).toContain('a { color: #e33; }');
+    });
+
+    it('keeps dark text on a colored box that keeps its color', () => {
+      localStorage.setItem('themeMode', 'dark');
+      const css = '.tip { background: #fc0; color: #111; border-color: #111; }';
+      const result = transformStylesheet(css, VW, VH, VERTICAL);
+      localStorage.removeItem('themeMode');
+      expect(result).toBe(css);
     });
 
     it('leaves dark backgrounds unchanged in dark mode', () => {

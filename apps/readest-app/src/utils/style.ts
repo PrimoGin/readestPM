@@ -211,35 +211,70 @@ const getFontStyles = (
   return fontStyles;
 };
 
-/** True for #fff, #f5f5f5, rgb(255,…), etc. Used when rewriting EPUB CSS in dark mode. */
-const isLightCssColor = (value: string): boolean => {
+type Rgb = [number, number, number];
+
+const parseRgb = (value: string): Rgb | null => {
   const v = value.trim().toLowerCase();
-  if (v === 'white') return true;
-  const hex = v.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (v === 'white') return [255, 255, 255];
+  const hex = v.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/)?.[1];
   if (hex) {
-    const h = hex[1]!;
-    const expand =
-      h.length === 3
-        ? h
-            .split('')
-            .map((c) => c + c)
-            .join('')
-        : h;
-    const r = parseInt(expand.slice(0, 2), 16);
-    const g = parseInt(expand.slice(2, 4), 16);
-    const b = parseInt(expand.slice(4, 6), 16);
-    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-    return luminance > 0.85;
+    const full = hex.length === 3 ? hex.replace(/./g, '$&$&') : hex;
+    return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16)) as Rgb;
   }
   const rgb = v.match(/^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/);
-  if (rgb?.[1] != null && rgb[2] != null && rgb[3] != null) {
-    const r = parseInt(rgb[1], 10);
-    const g = parseInt(rgb[2], 10);
-    const b = parseInt(rgb[3], 10);
-    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-    return luminance > 0.85;
-  }
-  return false;
+  return rgb ? [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])] : null;
+};
+
+/** True for #fff, #f5f5f5, rgb(255,…), etc. Used when rewriting EPUB CSS in dark mode. */
+const isLightCssColor = (value: string): boolean => {
+  const rgb = parseRgb(value);
+  return !!rgb && (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255 > 0.85;
+};
+
+const getContrast = (a: Rgb, b: Rgb): number => {
+  const luminance = (rgb: Rgb) => {
+    const [r, g, b] = rgb.map((c) => {
+      const s = c / 255;
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    }) as Rgb;
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [dark, light] = [luminance(a), luminance(b)].sort((x, y) => x - y) as [number, number];
+  return (light + 0.05) / (dark + 0.05);
+};
+
+const NEAR_BLACK_MAX = 0x33;
+const MIN_TEXT_CONTRAST = 3;
+
+/**
+ * Text colors a book picked for white paper, made readable on the theme's page.
+ * Near-black text is body text and follows the theme in every mode, as pure
+ * black does. `darkBg` is the dark page color, or null in light mode: other
+ * colors that would sink into it are lightened, keeping a hint of their hue.
+ * A box with a background of its own that stays is left as the book wrote it.
+ */
+const rewriteDarkTextColors = (block: string, darkBg: Rgb | null): string => {
+  const keepsOwnBackground = [
+    ...block.matchAll(/[\s;{]background(?:-color|-image)?\s*:\s*([^;}]+)/gi),
+  ].some(([, value]) => {
+    const color = value!.trim().split(/\s+(?![^(]*\))/)[0]!;
+    return !/^(none|transparent|inherit|initial|unset)$/i.test(color) && !isLightCssColor(color);
+  });
+  if (keepsOwnBackground) return block;
+  return block.replace(
+    /([\s;{]color\s*:\s*)(#[0-9a-f]{3,8}|rgb\([^)]*\))(?=\s*(?:!important\s*)?[;}])/gi,
+    (decl: string, prefix: string, value: string) => {
+      const rgb = parseRgb(value);
+      if (!rgb) return decl;
+      const isNeutral = Math.max(...rgb) - Math.min(...rgb) <= 0x11;
+      const isNearBlack = isNeutral && Math.max(...rgb) <= NEAR_BLACK_MAX;
+      const sinks = darkBg && getContrast(rgb, darkBg) < MIN_TEXT_CONTRAST;
+      if (!isNearBlack && !sinks) return decl;
+      return isNeutral
+        ? `${prefix}var(--theme-fg-color)`
+        : `${prefix}color-mix(in srgb, ${value} 30%, var(--theme-fg-color))`;
+    },
+  );
 };
 
 const getDarkModeLightBackgroundOverrides = (bg: string) => `
@@ -1954,6 +1989,11 @@ export const transformStylesheet = (
     .replace(/([\s;])color\s*:\s*rgb\(0,\s*0,\s*0\)/gi, '$1color: var(--theme-fg-color)');
 
   const { isDarkMode, bg } = getThemeCode();
+  const darkBg = isDarkMode ? parseRgb(bg) : null;
+  css = css.replace(
+    ruleRegex,
+    (_match, selector, block) => selector + rewriteDarkTextColors(block, darkBg),
+  );
   if (isDarkMode) {
     css = css.replace(ruleRegex, (match, selector, block) => {
       const rewritten = block.replace(
@@ -1961,7 +2001,9 @@ export const transformStylesheet = (
         (decl: string, _prop: string, value: string, important?: string) => {
           const raw = value.trim().split(/\s+/)[0] ?? '';
           if (!isLightCssColor(raw)) return decl;
-          return `background-color: ${bg}${important ?? ''}`;
+          // The variable, not its value now: the theme can change while the
+          // section stays loaded.
+          return `background-color: var(--theme-bg-color)${important ?? ''}`;
         },
       );
       return rewritten === block ? match : selector + rewritten;
