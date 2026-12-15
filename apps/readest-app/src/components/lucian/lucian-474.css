@@ -116,7 +116,7 @@
   transition: clip-path 0.38s cubic-bezier(0.5, 0, 0.2, 1.2);
 }
 .u474-ic i:first-child {
-  clip-path: polygon(0% 0%, 50% 25%, 50% 75%, 0% 100%);
+  clip-path: polygon(0% 0%, 53% 26.5%, 53% 73.5%, 0% 100%);
 }
 .u474-ic i:last-child {
   clip-path: polygon(50% 25%, 100% 50%, 100% 50%, 50% 75%);

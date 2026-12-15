@@ -6,6 +6,7 @@ import android.app.Application
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.os.Bundle
+import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.ContentValues
 import android.content.Context
@@ -107,6 +108,19 @@ class SaveAudioToMusicRequestArgs {
     var srcPath: String = ""
     var fileName: String = ""
     var folder: String = "Readest"
+}
+
+@InvokeArg
+class ExportServiceRequestArgs {
+    var running: Boolean = false
+    var title: String = ""
+    var text: String = ""
+    var percent: Int = 0
+}
+
+@InvokeArg
+class SetAppIconRequestArgs {
+    var name: String = ""
 }
 
 @InvokeArg
@@ -776,6 +790,56 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
             } catch (e: Exception) {
                 if (isActive) invoke.reject(e.message ?: "PDF cover rendering failed")
             }
+        }
+    }
+
+    @Command
+    fun export_service(invoke: Invoke) {
+        val args = invoke.parseArgs(ExportServiceRequestArgs::class.java)
+        try {
+            val context = activity.applicationContext
+            if (args.running) {
+                ExportService.show(
+                    context, ExportService.State(args.title, args.text, args.percent)
+                )
+            } else {
+                ExportService.hide(context)
+            }
+            invoke.resolve()
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "The export service did not start")
+        }
+    }
+
+    /** Asks once to be left running when the screen is off; a no-op when allowed. */
+    @SuppressLint("BatteryLife")
+    @Command
+    fun allow_background_work(invoke: Invoke) {
+        val power = activity.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        val allowed = power.isIgnoringBatteryOptimizations(activity.packageName)
+        if (!allowed) {
+            try {
+                activity.startActivity(
+                    Intent(
+                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:${activity.packageName}")
+                    )
+                )
+            } catch (e: Exception) {
+                Log.w("NativeBridge", "No battery settings to open", e)
+            }
+        }
+        invoke.resolve(JSObject().put("allowed", allowed))
+    }
+
+    @Command
+    fun set_app_icon(invoke: Invoke) {
+        val args = invoke.parseArgs(SetAppIconRequestArgs::class.java)
+        try {
+            AppIcon.request(activity, args.name)
+            invoke.resolve()
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "The icon did not change")
         }
     }
 

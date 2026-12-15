@@ -80,6 +80,27 @@ impl<R: Runtime> NativeBridge<R> {
 }
 
 impl<R: Runtime> NativeBridge<R> {
+    /// Called by the app's own Rust code, not by the page.
+    pub fn export_service(&self, payload: ExportServiceRequest) -> crate::Result<()> {
+        self.0
+            .run_mobile_plugin("export_service", payload)
+            .map_err(Into::into)
+    }
+
+    pub fn allow_background_work(&self) -> crate::Result<AllowBackgroundWorkResponse> {
+        self.0
+            .run_mobile_plugin("allow_background_work", ())
+            .map_err(Into::into)
+    }
+
+    pub fn set_app_icon(&self, payload: SetAppIconRequest) -> crate::Result<()> {
+        self.0
+            .run_mobile_plugin("set_app_icon", payload)
+            .map_err(Into::into)
+    }
+}
+
+impl<R: Runtime> NativeBridge<R> {
     pub fn use_background_audio(&self, payload: UseBackgroundAudioRequest) -> crate::Result<()> {
         self.0
             .run_mobile_plugin("use_background_audio", payload)

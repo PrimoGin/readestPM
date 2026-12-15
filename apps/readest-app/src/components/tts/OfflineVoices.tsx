@@ -6,8 +6,18 @@ import { SectionTitle } from '@/components/settings/primitives';
 import { useEnv } from '@/context/EnvContext';
 import { useScreenWakeLock } from '@/hooks/useScreenWakeLock';
 import { useTranslation } from '@/hooks/useTranslation';
-import { DEFAULT_VIENEU_VOICE, VIENEU_VOICES } from '@/services/tts/providers/vieneu';
-import { measureVieneu, type VieneuMeasurement } from '@/services/tts/vieneu';
+import {
+  DEFAULT_VIENEU_READER,
+  VIENEU_MODEL_NAMES,
+  VIENEU_VOICES,
+} from '@/services/tts/providers/vieneu';
+import {
+  measureVieneu,
+  VIENEU_MODELS,
+  type VieneuMeasurement,
+  type VieneuModel,
+  type VieneuStatus,
+} from '@/services/tts/vieneu';
 import { useVieneuStore } from '@/store/vieneuStore';
 import { eventDispatcher } from '@/utils/event';
 import { getLocale } from '@/utils/misc';
@@ -19,7 +29,7 @@ const DONE_MS = 2200;
 
 const megabytes = (bytes: number) => Math.round(bytes / 1_000_000);
 
-const SpeedTest: React.FC = () => {
+const SpeedTest: React.FC<{ model: VieneuModel }> = ({ model }) => {
   const _ = useTranslation();
   const [results, setResults] = useState<VieneuMeasurement[]>([]);
   const [state, setState] = useState<'idle' | 'run' | 'done'>('idle');
@@ -28,7 +38,9 @@ const SpeedTest: React.FC = () => {
     setResults([]);
     setState('run');
     try {
-      await measureVieneu(DEFAULT_VIENEU_VOICE, (result) => setResults((all) => [...all, result]));
+      await measureVieneu(model, DEFAULT_VIENEU_READER, (result) =>
+        setResults((all) => [...all, result]),
+      );
       setState('done');
     } catch (error) {
       console.error('Speed test failed', error);
@@ -79,22 +91,15 @@ const SpeedTest: React.FC = () => {
   );
 };
 
-// Download, test and delete the offline VieNeu voices.
-const OfflineVoices: React.FC = () => {
+// Download, test and delete one of the two models.
+const ModelVoices: React.FC<{ model: VieneuModel; status: VieneuStatus }> = ({ model, status }) => {
   const _ = useTranslation();
-  const { appService } = useEnv();
-  const { status, error, refresh, install, cancelInstall, remove } = useVieneuStore();
+  const { errors, refresh, install, cancelInstall, remove } = useVieneuStore();
   const [celebrating, setCelebrating] = useState<'fold' | 'done' | null>(null);
   const wasInstalling = useRef(false);
-  const installing = !!status?.installing;
-  const installed = !!status?.installed;
-
-  // Android freezes the app once the screen is off.
-  useScreenWakeLock(installing, appService?.hasWindow, appService?.isIOSApp);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
+  const { installing, installed, started } = status;
+  const error = errors[model];
+  const name = VIENEU_MODEL_NAMES[model];
 
   useEffect(() => {
     const finished = wasInstalling.current && !installing && installed;
@@ -108,22 +113,12 @@ const OfflineVoices: React.FC = () => {
     return () => timers.forEach(clearTimeout);
   }, [installing, installed]);
 
-  if (!status) return null;
-  if (!status.supported) {
-    return (
-      <p className='text-base-content/70 px-4 py-6 text-center'>
-        {_('This phone cannot run the offline voices.')}
-      </p>
-    );
-  }
-
   const total = megabytes(status.totalBytes);
   const done = megabytes(status.bytes);
-  const started = status.bytes > 0;
 
   const handleRemove = async () => {
     try {
-      await remove();
+      await remove(model);
     } catch (removeError) {
       eventDispatcher.dispatch('toast', { type: 'error', message: String(removeError) });
       await refresh();
@@ -131,21 +126,25 @@ const OfflineVoices: React.FC = () => {
   };
 
   return (
-    <div className='settings-content flex w-full flex-col gap-6 pb-6 pt-2'>
+    <section aria-label={name} className='flex flex-col gap-4'>
       <div className='px-4 text-center'>
-        <p className='text-[1.1em] font-semibold tracking-tight'>VieNeu Turbo</p>
+        <p className='text-[1.1em] font-semibold tracking-tight'>{name}</p>
         <p className='text-base-content/70 mt-1 text-balance leading-relaxed'>
-          {_('{{count}} Vietnamese voices that read on this phone, without internet.', {
-            count: VIENEU_VOICES.length,
-          })}
+          {model === 'nano'
+            ? _('Light: {{count}} voices, quick and easy on the battery.', {
+                count: VIENEU_VOICES.nano.length,
+              })
+            : _('Heavy: {{count}} voices, the best sound.', {
+                count: VIENEU_VOICES.turbo.length,
+              })}
         </p>
       </div>
 
       {installed && !celebrating ? (
         <>
-          <SpeedTest />
+          <SpeedTest model={model} />
           <HoldToDelete
-            name='VieNeu Turbo'
+            name={name}
             detail={_('{{size}} MB on this phone', { size: total })}
             label={_('Hold to Delete')}
             onDelete={() => void handleRemove()}
@@ -157,7 +156,7 @@ const OfflineVoices: React.FC = () => {
             state={celebrating ?? (installing ? 'run' : 'idle')}
             progress={celebrating ? 1 : status.bytes / status.totalBytes}
             label={started ? _('Continue') : _('Download')}
-            size={`${started ? total - done : total} MB`}
+            size={`${total - done} MB`}
             detail={`${done} / ${total} MB`}
             doneLabel={_('Voices Ready')}
             ariaLabel={
@@ -165,19 +164,50 @@ const OfflineVoices: React.FC = () => {
                 ? _('Stop the download, {{percent}}% done', {
                     percent: Math.floor((status.bytes / status.totalBytes) * 100),
                   })
-                : _('Download the voices, {{size}} MB', { size: total })
+                : _('Download the voices, {{size}} MB', { size: total - done })
             }
-            onClick={() => (installing ? cancelInstall() : void install())}
+            onClick={() => (installing ? cancelInstall(model) : void install(model))}
           />
           <p className='text-base-content/65 px-4 text-center text-[0.85em] leading-relaxed'>
             {error
               ? _('The download stopped: {{error}}', { error })
               : installing
                 ? _('Tap to pause. Keep the app open until it is done.')
-                : _('Downloaded once from the authors on Hugging Face and GitHub.')}
+                : _('Downloaded once, then works without internet.')}
           </p>
         </div>
       )}
+    </section>
+  );
+};
+
+// The two models of offline Vietnamese voices.
+const OfflineVoices: React.FC = () => {
+  const _ = useTranslation();
+  const { appService } = useEnv();
+  const { models, refresh } = useVieneuStore();
+  const installing = !!models && VIENEU_MODELS.some((model) => models[model].installing);
+
+  // Android freezes the app once the screen is off.
+  useScreenWakeLock(installing, appService?.hasWindow, appService?.isIOSApp);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  if (!models) return null;
+  if (!models.turbo.supported) {
+    return (
+      <p className='text-base-content/70 px-4 py-6 text-center'>
+        {_('This phone cannot run the offline voices.')}
+      </p>
+    );
+  }
+  return (
+    <div className='settings-content flex w-full flex-col gap-8 pb-6 pt-2'>
+      {VIENEU_MODELS.map((model) => (
+        <ModelVoices key={model} model={model} status={models[model]} />
+      ))}
     </div>
   );
 };

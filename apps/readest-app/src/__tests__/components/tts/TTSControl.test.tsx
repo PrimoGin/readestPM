@@ -23,10 +23,6 @@ vi.mock('@/app/reader/hooks/useTTSControl', () => ({
   useTTSControl: () => ttsState,
 }));
 
-vi.mock('@/app/reader/hooks/useTTSExport', () => ({
-  useTTSExport: () => ({ supported: false, progress: null, saved: new Set() }),
-}));
-
 vi.mock('@/app/reader/hooks/useTTSDownloads', () => ({
   useTTSDownloads: () => ({
     supported: false,

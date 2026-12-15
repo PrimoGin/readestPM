@@ -8,10 +8,12 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
-use crate::install::{self, assets, CANCELLED};
+use crate::install::{self, assets, Model, CANCELLED};
+use crate::nano::Nano;
 use crate::{encode, Engine, Speech, Voice};
 
-const LIBRARY: &str = "libaudiocpp.so";
+const TURBO_LIBRARY: &str = "libaudiocpp.so";
+const NANO_LIBRARY: &str = "libonnxruntime.so";
 const DEFAULT_THREADS: usize = 4;
 /// Reads the same sentence the same way every time.
 const SEED: u32 = 42;
@@ -26,6 +28,9 @@ pub struct Status {
     pub supported: bool,
     pub installed: bool,
     pub installing: bool,
+    /// An earlier download of this model stopped halfway.
+    pub started: bool,
+    /// Includes the dictionary when another model brought it.
     pub bytes: u64,
     pub total_bytes: u64,
 }
@@ -45,16 +50,43 @@ pub struct Measurement {
     pub speed: f64,
 }
 
+enum Loaded {
+    Turbo(Engine),
+    Nano(Box<Nano>),
+}
+
+impl Loaded {
+    fn synthesize(
+        &mut self,
+        dir: &Path,
+        text: &str,
+        voice: &str,
+    ) -> Result<Option<Speech>, String> {
+        match self {
+            Loaded::Turbo(engine) => {
+                let voice = install::voice_dir(dir, voice).ok_or("no such voice")?;
+                engine.synthesize(text, &Voice::in_dir(&voice), SEED)
+            }
+            Loaded::Nano(nano) => nano.synthesize(text, voice, SEED),
+        }
+    }
+}
+
+/// One model in its own folder; the folders of all models are side by side.
 pub struct Service {
+    model: Model,
     dir: PathBuf,
-    engine: Mutex<Option<Engine>>,
+    engine: Mutex<Option<Loaded>>,
     installing: AtomicBool,
     cancelled: AtomicBool,
 }
 
 impl Service {
-    pub fn new(dir: PathBuf) -> Self {
+    pub fn new(model: Model, dir: PathBuf) -> Self {
+        // Earlier versions kept the dictionary with the Turbo model.
+        let _ = std::fs::rename(dir.join("sea_g2p.bin"), install::dictionary_path(&dir));
         Self {
+            model,
             dir,
             engine: Mutex::new(None),
             installing: AtomicBool::new(false),
@@ -63,11 +95,12 @@ impl Service {
     }
 
     pub fn status(&self) -> Status {
-        let assets = assets();
+        let assets = assets(self.model);
         Status {
             supported: is_supported(),
             installed: install::is_installed(&self.dir, &assets),
             installing: self.installing.load(Ordering::SeqCst),
+            started: install::is_started(&self.dir, &assets),
             bytes: install::bytes_on_disk(&self.dir, &assets),
             total_bytes: install::total_bytes(&assets),
         }
@@ -86,7 +119,7 @@ impl Service {
         // Also when the caller drops this future halfway.
         let _done = Reset(&self.installing);
         self.cancelled.store(false, Ordering::SeqCst);
-        let assets = assets();
+        let assets = assets(self.model);
         let mut attempt = 1;
         loop {
             let result =
@@ -118,16 +151,21 @@ impl Service {
         let mut engine = self.engine();
         *engine = None;
         match std::fs::remove_dir_all(&self.dir) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
-            _ => Ok(()),
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.to_string()),
+            _ => {}
         }
+        // The last model takes the shared dictionary along.
+        let others = self.dir.parent().and_then(|dir| dir.read_dir().ok());
+        if !others.is_some_and(|mut all| all.any(|e| e.is_ok_and(|e| e.path().is_dir()))) {
+            let _ = std::fs::remove_file(install::dictionary_path(&self.dir));
+        }
+        Ok(())
     }
 
     /// Empty when the text holds nothing to say. Blocks while another text is
     /// being spoken.
     pub fn synthesize(&self, text: &str, voice: &str, format: Format) -> Result<Vec<u8>, String> {
-        let voice_dir =
-            install::voice_dir(&self.dir, voice).ok_or_else(|| format!("no voice {voice:?}"))?;
+        self.check(voice)?;
         let mut engine = self.engine();
         if engine.is_none() {
             *engine = Some(self.open(self.threads())?);
@@ -135,7 +173,7 @@ impl Service {
         let speech = engine
             .as_mut()
             .unwrap()
-            .synthesize(text, &Voice::in_dir(&voice_dir), SEED)?;
+            .synthesize(&self.dir, text, voice)?;
         drop(engine);
         match (speech, format) {
             (None, _) => Ok(Vec::new()),
@@ -147,9 +185,7 @@ impl Service {
     /// Speaks the same text with a few thread counts, reporting each as it is
     /// done, and keeps the fastest.
     pub fn measure(&self, voice: &str, on_result: impl Fn(Measurement)) -> Result<(), String> {
-        let voice_dir =
-            install::voice_dir(&self.dir, voice).ok_or_else(|| format!("no voice {voice:?}"))?;
-        let voice = Voice::in_dir(&voice_dir);
+        self.check(voice)?;
         let mut engine = self.engine();
         let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
         let mut results = Vec::new();
@@ -158,9 +194,9 @@ impl Service {
             *engine = None;
             let mut candidate = self.open(threads)?;
             // The first run also pays for reading the model from storage.
-            candidate.synthesize("Xin chào.", &voice, SEED)?;
+            candidate.synthesize(&self.dir, "Xin chào.", voice)?;
             let start = Instant::now();
-            let speech = candidate.synthesize(SAMPLE, &voice, SEED)?;
+            let speech = candidate.synthesize(&self.dir, SAMPLE, voice)?;
             let spent = start.elapsed().as_secs_f64();
             let seconds = speech.as_ref().map_or(0.0, Speech::seconds);
             let result = Measurement {
@@ -179,19 +215,32 @@ impl Service {
         Ok(())
     }
 
-    fn open(&self, threads: usize) -> Result<Engine, String> {
+    fn check(&self, voice: &str) -> Result<(), String> {
+        let known = self.model.voices().contains(&voice);
+        known
+            .then_some(())
+            .ok_or_else(|| format!("no voice {voice:?}"))
+    }
+
+    fn open(&self, threads: usize) -> Result<Loaded, String> {
         if !is_supported() {
             return Err("this phone's processor is not supported".into());
         }
-        if !install::is_installed(&self.dir, &assets()) {
+        if !install::is_installed(&self.dir, &assets(self.model)) {
             return Err("the voices are not downloaded".into());
         }
-        Engine::open(
-            LIBRARY.as_ref(),
-            &install::model_path(&self.dir),
-            &install::dictionary_path(&self.dir),
-            threads,
-        )
+        let dictionary = install::dictionary_path(&self.dir);
+        match self.model {
+            Model::Turbo => Engine::open(
+                TURBO_LIBRARY.as_ref(),
+                &install::model_path(&self.dir),
+                &dictionary,
+                threads,
+            )
+            .map(Loaded::Turbo),
+            Model::Nano => Nano::open(NANO_LIBRARY, &self.dir, &dictionary, threads)
+                .map(|nano| Loaded::Nano(Box::new(nano))),
+        }
     }
 
     fn threads(&self) -> usize {
@@ -202,7 +251,7 @@ impl Service {
         self.dir.join("threads")
     }
 
-    fn engine(&self) -> MutexGuard<'_, Option<Engine>> {
+    fn engine(&self) -> MutexGuard<'_, Option<Loaded>> {
         // An engine that panicked mid-sentence is not used again.
         self.engine.lock().unwrap_or_else(|poisoned| {
             self.engine.clear_poison();
@@ -244,7 +293,8 @@ mod tests {
     fn service(name: &str) -> Service {
         let dir = std::env::temp_dir().join(format!("vieneu-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        Service::new(dir)
+        std::fs::create_dir_all(&dir).unwrap();
+        Service::new(Model::Turbo, dir.join("turbo"))
     }
 
     #[test]
@@ -278,5 +328,36 @@ mod tests {
             std::fs::write(service.threads_file(), text).unwrap();
             assert_eq!(service.threads(), DEFAULT_THREADS, "{text:?}");
         }
+    }
+
+    #[test]
+    fn the_models_share_the_dictionary() {
+        let turbo = service("share");
+        let parent = turbo.dir.parent().unwrap().to_path_buf();
+        let shared = parent.join("sea_g2p.bin");
+        // Where earlier versions put it.
+        std::fs::create_dir_all(&turbo.dir).unwrap();
+        std::fs::write(turbo.dir.join("sea_g2p.bin"), "words").unwrap();
+        let turbo = Service::new(Model::Turbo, turbo.dir);
+        assert!(shared.is_file());
+
+        let nano = Service::new(Model::Nano, parent.join("nano"));
+        assert!(!nano.status().started);
+        assert_eq!(nano.status().bytes, 5);
+        std::fs::create_dir_all(&nano.dir).unwrap();
+        std::fs::write(nano.dir.join("config.json.part"), "{").unwrap();
+        assert!(nano.status().started);
+
+        nano.remove().unwrap();
+        assert!(shared.is_file());
+        turbo.remove().unwrap();
+        assert!(!shared.exists());
+    }
+
+    #[test]
+    fn each_model_knows_its_own_voices() {
+        let nano = Service::new(Model::Nano, std::env::temp_dir().join("vieneu-none"));
+        assert!(nano.check("ai_han").is_ok());
+        assert!(service("own").check("ai_han").is_err());
     }
 }

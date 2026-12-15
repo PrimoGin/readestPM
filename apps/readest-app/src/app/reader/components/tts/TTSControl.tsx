@@ -5,7 +5,6 @@ import { useReaderStore } from '@/store/readerStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useTTSControl } from '@/app/reader/hooks/useTTSControl';
-import { useTTSExport } from '@/app/reader/hooks/useTTSExport';
 import { useTTSDownloads } from '@/app/reader/hooks/useTTSDownloads';
 import { Insets } from '@/types/misc';
 import { eventDispatcher } from '@/utils/event';
@@ -40,7 +39,6 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
     showPlayerSheet,
     tts.ttsClientsInited,
   );
-  const exporter = useTTSExport(bookKey, tts.getController, downloads.chapters);
   const activeSectionIndex = tts.ttsSectionIndex;
 
   const viewSettings = getViewSettings(bookKey);
@@ -201,7 +199,6 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
           onGetLyricPage={tts.handleGetLyricPage}
           onPlayFromLyric={tts.handlePlayFromLyric}
           downloads={downloads}
-          exporter={exporter}
           activeSectionIndex={activeSectionIndex}
         />
       )}

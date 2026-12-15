@@ -55,6 +55,21 @@ pub(crate) async fn save_audio_to_music<R: Runtime>(
 }
 
 #[command]
+pub(crate) async fn allow_background_work<R: Runtime>(
+    app: AppHandle<R>,
+) -> Result<AllowBackgroundWorkResponse> {
+    app.native_bridge().allow_background_work()
+}
+
+#[command]
+pub(crate) async fn set_app_icon<R: Runtime>(
+    app: AppHandle<R>,
+    payload: SetAppIconRequest,
+) -> Result<()> {
+    app.native_bridge().set_app_icon(payload)
+}
+
+#[command]
 pub(crate) async fn use_background_audio<R: Runtime>(
     app: AppHandle<R>,
     payload: UseBackgroundAudioRequest,

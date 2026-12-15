@@ -174,7 +174,8 @@ const NowPlayingBar = ({ isSelectMode }: NowPlayingBarProps) => {
         'motion-safe:transition-all motion-safe:duration-200',
         entered ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0',
       )}
-      style={{ paddingBottom: `${(safeAreaInsets?.bottom ?? 0) / 4 + 16}px` }}
+      // Above the tab bar.
+      style={{ paddingBottom: `${(safeAreaInsets?.bottom ?? 0) / 2 + 132}px` }}
     >
       <div
         role='button'

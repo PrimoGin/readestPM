@@ -12,58 +12,147 @@ use reqwest::{Client, StatusCode};
 use sha2::{Digest, Sha256};
 use tokio::io::AsyncWriteExt;
 
-use crate::voices::VOICES;
+use crate::nano;
+use crate::voices;
 
-const MODEL: &str = "https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/resolve/b5daee790bf7f94da74232259b4d8388dd2b80a7/gguf";
+/// Copies with 8-bit weights, made by this repository's "Nano voices" workflow.
+const NANO: &str = "https://github.com/PrimoGin/readestPM/releases/download/nano-v1";
+const TURBO: &str = "https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/resolve/b5daee790bf7f94da74232259b4d8388dd2b80a7/gguf";
 const PHONEMES: &str = "https://raw.githubusercontent.com/pnnbao97/sea-g2p/b98ca19a1365662d70b06bf4e85dd97256629f65/python/sea_g2p/sea_g2p.bin";
 
 pub const CANCELLED: &str = "cancelled";
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Model {
+    /// The best voices.
+    Turbo,
+    /// Smaller and quicker.
+    Nano,
+}
+
+impl Model {
+    pub fn voices(self) -> &'static [&'static str] {
+        match self {
+            Model::Turbo => voices::TURBO,
+            Model::Nano => voices::NANO,
+        }
+    }
+}
+
 pub struct Asset {
     pub url: String,
-    /// Relative to the install folder.
+    /// Relative to the model's folder.
     pub path: PathBuf,
+    /// Relative to the folder above instead, for all models.
+    pub shared: bool,
     /// Size and SHA-256 of the large files; the voices are a few KB each.
     pub check: Option<(u64, &'static str)>,
+}
+
+impl Asset {
+    fn in_dir(&self, dir: &Path) -> PathBuf {
+        if self.shared {
+            dir.with_file_name(&self.path)
+        } else {
+            dir.join(&self.path)
+        }
+    }
 }
 
 pub fn model_path(dir: &Path) -> PathBuf {
     dir.join("model.gguf")
 }
 
+/// Next to the models' folders: they share it.
 pub fn dictionary_path(dir: &Path) -> PathBuf {
-    dir.join("sea_g2p.bin")
+    dir.with_file_name("sea_g2p.bin")
 }
 
 pub fn voice_dir(dir: &Path, voice: &str) -> Option<PathBuf> {
-    VOICES
+    voices::TURBO
         .contains(&voice)
         .then(|| dir.join("voices").join(voice))
 }
 
-pub fn assets() -> Vec<Asset> {
-    // The small files first, so a bad connection shows at once.
-    let mut assets: Vec<Asset> = VOICES
-        .iter()
-        .flat_map(|voice| {
-            ["ref_codes.txt", "speaker.emb.txt"].map(|file| Asset {
-                url: format!("{MODEL}/voices/{voice}/{file}"),
-                path: Path::new("voices").join(voice).join(file),
-                check: None,
-            })
-        })
-        .collect();
-    assets.push(Asset {
+fn dictionary() -> Asset {
+    Asset {
         url: PHONEMES.into(),
-        path: dictionary_path(Path::new("")),
+        path: "sea_g2p.bin".into(),
+        shared: true,
         check: Some((
             62_829_820,
             "4346e690d0711ebc5231e7a42c5c88aaf6e40377e894b4617c018fd81c6f4096",
         )),
-    });
+    }
+}
+
+pub fn assets(model: Model) -> Vec<Asset> {
+    match model {
+        Model::Turbo => turbo(),
+        Model::Nano => nano(),
+    }
+}
+
+/// Size and SHA-256 of `nano::FILES`.
+const NANO_CHECKS: [(u64, &str); 6] = [
+    (
+        2826,
+        "220c77a128dc5f8f17a37cd171d78e1c0fd46ee2d552f61d613c2ab36b5c0b57",
+    ),
+    (
+        1559040,
+        "eae2729813d01bbf85449bbbe4c46599ed0084bfbf624bdb0ca914cf4c146bfb",
+    ),
+    (
+        365850,
+        "f47c773424a662c402d77c9eb1e042bd52f917dc36370ae6e1bfd4c591da86b4",
+    ),
+    (
+        6876984,
+        "444e7861e712f6187a888165e54473a20ae2d0ff625a9cd156e8440eac936f78",
+    ),
+    (
+        28856845,
+        "417e8299d972e7c17ca2426d6259e3376965a26ca0602db22e9b782e1f9c4c37",
+    ),
+    (
+        39757063,
+        "a76a015fa432b3ab7a94ce9127784e424d3301d922c874bb0c892259013bd587",
+    ),
+];
+
+fn nano() -> Vec<Asset> {
+    let files = nano::FILES
+        .iter()
+        .zip(NANO_CHECKS)
+        .map(|(file, check)| Asset {
+            url: format!("{NANO}/{file}"),
+            path: file.into(),
+            shared: false,
+            check: Some(check),
+        });
+    files.chain([dictionary()]).collect()
+}
+
+fn turbo() -> Vec<Asset> {
+    // The small files first, so a bad connection shows at once.
+    let mut assets: Vec<Asset> = voices::TURBO
+        .iter()
+        .flat_map(|voice| {
+            ["ref_codes.txt", "speaker.emb.txt"].map(|file| Asset {
+                url: format!("{TURBO}/voices/{voice}/{file}"),
+                path: Path::new("voices").join(voice).join(file),
+                shared: false,
+                check: None,
+            })
+        })
+        .collect();
+    assets.push(dictionary());
     assets.push(Asset {
-        url: format!("{MODEL}/vieneu-v3-turbo-q8_0.gguf"),
+        url: format!("{TURBO}/vieneu-v3-turbo-q8_0.gguf"),
         path: model_path(Path::new("")),
+        shared: false,
         check: Some((
             187_917_664,
             "a60569e5d7dd6f24cbb7bb2e7c472bb988ad19563a4e78f0cc67cc53fd189bb4",
@@ -79,7 +168,15 @@ pub fn total_bytes(assets: &[Asset]) -> u64 {
 
 /// A file only gets its final name once it is complete and checked.
 pub fn is_installed(dir: &Path, assets: &[Asset]) -> bool {
-    assets.iter().all(|asset| dir.join(&asset.path).is_file())
+    assets.iter().all(|asset| asset.in_dir(dir).is_file())
+}
+
+/// Something of this model is on disk, not only what another one left.
+pub fn is_started(dir: &Path, assets: &[Asset]) -> bool {
+    assets.iter().any(|asset| {
+        let path = asset.in_dir(dir);
+        !asset.shared && (path.is_file() || part_of(&path).is_file())
+    })
 }
 
 /// What is on disk of the large files, finished or not.
@@ -89,7 +186,7 @@ pub fn bytes_on_disk(dir: &Path, assets: &[Asset]) -> u64 {
         .iter()
         .filter(|asset| asset.check.is_some())
         .map(|asset| {
-            let path = dir.join(&asset.path);
+            let path = asset.in_dir(dir);
             size(&path).max(size(&part_of(&path)))
         })
         .sum()
@@ -112,7 +209,7 @@ pub async fn install(
 ) -> Result<(), String> {
     let mut finished = 0;
     for asset in assets {
-        let path = dir.join(&asset.path);
+        let path = asset.in_dir(dir);
         if !path.is_file() {
             let counted = asset.check.is_some();
             fetch(client, asset, &path, cancelled, |bytes| {
@@ -277,6 +374,7 @@ mod tests {
         vec![Asset {
             url: url.into(),
             path: "sub/file.bin".into(),
+            shared: false,
             check: Some((BODY.len() as u64, sha256)),
         }]
     }
@@ -344,8 +442,8 @@ mod tests {
 
     #[test]
     fn every_voice_has_its_two_files() {
-        let assets = assets();
-        assert_eq!(assets.len(), VOICES.len() * 2 + 2);
+        let assets = assets(Model::Turbo);
+        assert_eq!(assets.len(), voices::TURBO.len() * 2 + 2);
         assert_eq!(total_bytes(&assets), 250_747_484);
         assert!(voice_dir(Path::new("/x"), "../adam").is_none());
     }

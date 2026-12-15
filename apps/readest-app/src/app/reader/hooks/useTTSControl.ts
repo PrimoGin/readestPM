@@ -9,6 +9,7 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { useBookProgress } from '@/store/readerProgressStore';
 import { useProofreadStore } from '@/store/proofreadStore';
 import { TransformContext } from '@/services/transformers/types';
+import { applyBookVoice, rememberBookVoice } from '@/pm/bookVoices';
 import { proofreadTransformer } from '@/services/transformers/proofread';
 import { useTranslation } from '@/hooks/useTranslation';
 import {
@@ -1252,6 +1253,7 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
           setTtsLang(lang);
 
           ttsController.setLang(lang);
+          applyBookVoice(ttsController, getBookHashFromKey(bookKey), lang);
           ttsController.setRate(viewSettings.ttsRate);
           ttsController.setSentenceGap(viewSettings.ttsSentenceGap ?? DEFAULT_SENTENCE_GAP_SEC);
           ttsController.setParagraphGap(viewSettings.ttsParagraphGap ?? DEFAULT_PARAGRAPH_GAP_SEC);
@@ -1521,6 +1523,7 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
     throttle(async (voice: string, lang: string, resume?: boolean) => {
       const ttsController = ttsControllerRef.current;
       if (ttsController) {
+        const common = rememberBookVoice(getBookHashFromKey(bookKey), voice);
         if (ttsController.state === 'playing' || resume) {
           // In the browser on iOS the silent element is released while Web
           // Speech reads, and the start() below, after these awaits, may be
@@ -1529,10 +1532,10 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
           // releases it again if the new voice is Web Speech.
           ttsController.unblockSilentAudio();
           await ttsController.stop();
-          await ttsController.setVoice(voice, lang);
+          await ttsController.setVoice(voice, lang, common);
           await ttsController.start();
         } else {
-          await ttsController.setVoice(voice, lang);
+          await ttsController.setVoice(voice, lang, common);
         }
         syncClientCapabilities();
         // Audio is cached per voice: a running download of this book starts

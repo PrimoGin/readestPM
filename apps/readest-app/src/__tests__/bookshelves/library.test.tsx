@@ -7,6 +7,7 @@ import type { ShelfSection } from '@/app/library/components/BookshelfStream';
 import type { BookshelfDefinition } from '@/types/bookshelf';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useSettingsStore } from '@/store/settingsStore';
+import { DEFAULT_LOOK, useLookStore } from '@/pm/lookStore';
 import { DEFAULT_SYSTEM_SETTINGS as partialSettings } from '@/services/constants';
 import type { SystemSettings } from '@/types/settings';
 const DEFAULT_SYSTEM_SETTINGS = partialSettings as SystemSettings;
@@ -219,6 +220,7 @@ const configure = (draft: BookshelfDefinition[]) => {
   });
 };
 beforeEach(() => {
+  useLookStore.setState({ look: DEFAULT_LOOK });
   mocks.saveLibrary.mockReset().mockResolvedValue(undefined);
   mocks.env = { getAppService: async () => ({ saveLibraryBooks: mocks.saveLibrary }) };
   mocks.params = new URLSearchParams();
@@ -1187,11 +1189,13 @@ describe('library bookshelf integration', () => {
     ]);
     render(<Bookshelf {...props} />);
     for (const mode of ['grid', 'list'] as const) {
-      act(() =>
+      // The app's shelf style decides, whatever the library's own view says.
+      act(() => {
+        useLookStore.getState().change({ shelf: mode });
         useSettingsStore.setState({
-          settings: { ...useSettingsStore.getState().settings, libraryViewMode: mode },
-        }),
-      );
+          settings: { ...useSettingsStore.getState().settings, libraryViewMode: 'grid' },
+        });
+      });
       for (const id of [custom.id, 'default', 'recent']) {
         expect(screen.getByTestId(id).getAttribute('data-layout')).toBe(mode);
         expect(screen.getByTestId(id).querySelectorAll('button')).toHaveLength(20);
@@ -1212,11 +1216,13 @@ describe('library bookshelf integration', () => {
     ]);
     render(<Bookshelf {...props} />);
     for (const mode of ['grid', 'list'] as const) {
-      act(() =>
+      // The app's shelf style decides, whatever the library's own view says.
+      act(() => {
+        useLookStore.getState().change({ shelf: mode });
         useSettingsStore.setState({
-          settings: { ...useSettingsStore.getState().settings, libraryViewMode: mode },
-        }),
-      );
+          settings: { ...useSettingsStore.getState().settings, libraryViewMode: 'grid' },
+        });
+      });
       const coverOnly = (id: string) =>
         screen.getByTestId(id).querySelector('button')?.getAttribute('data-cover-only');
       expect(coverOnly(carousel.id)).toBe('true');
@@ -1231,6 +1237,7 @@ describe('library bookshelf integration', () => {
     useSettingsStore.setState({
       settings: { ...useSettingsStore.getState().settings, libraryViewMode: 'list' },
     });
+    useLookStore.getState().change({ shelf: 'list' });
     mocks.params = new URLSearchParams('q=Book');
     render(<Bookshelf {...props} />);
     expect(screen.getByTestId('default').getAttribute('data-layout')).toBe('list');

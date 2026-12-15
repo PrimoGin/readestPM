@@ -1,7 +1,7 @@
 [package]
 name = "vieneu-tts"
 version = "0.1.0"
-description = "On-device VieNeu-TTS v3 Turbo: sea-g2p phonemes into audio.cpp"
+description = "On-device VieNeu-TTS v3: sea-g2p phonemes into audio.cpp (Turbo) or ONNX Runtime (Nano)"
 edition = "2021"
 rust-version = "1.82"
 publish = false
@@ -11,6 +11,9 @@ publish = false
 libloading = "0.8"
 sea-g2p-rs = { git = "https://github.com/pnnbao97/sea-g2p", rev = "b98ca19a1365662d70b06bf4e85dd97256629f65", default-features = false }
 mp3lame-encoder = "0.3"
+# Opens the libonnxruntime.so that the APK carries; speaks its 1.22 interface.
+ort = { version = "=2.0.0-rc.10", default-features = false, features = ["std", "load-dynamic"] }
+serde_json = "1"
 # No TLS feature here: the app's own reqwest features bring it.
 reqwest = { version = "0.12", default-features = false, features = ["stream"] }
 futures-util = { version = "0.3", default-features = false }

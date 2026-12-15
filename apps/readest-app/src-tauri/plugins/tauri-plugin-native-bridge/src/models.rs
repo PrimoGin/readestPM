@@ -83,6 +83,29 @@ pub struct SaveAudioToMusicResponse {
     pub error: Option<String>,
 }
 
+/// Android keeps the app running in the background while `running`.
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportServiceRequest {
+    pub running: bool,
+    pub title: String,
+    pub text: String,
+    pub percent: u32,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AllowBackgroundWorkResponse {
+    /// False when the phone is asking the reader now.
+    pub allowed: bool,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetAppIconRequest {
+    pub name: String,
+}
+
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UseBackgroundAudioRequest {

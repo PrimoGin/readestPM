@@ -1,0 +1,125 @@
+import React, { useEffect } from 'react';
+import PlayPauseGlyph from '@/components/lucian/PlayPauseGlyph';
+import BookCover from '@/components/BookCover';
+import { useTranslation } from '@/hooks/useTranslation';
+import { VIENEU_READERS } from '@/services/tts/providers/vieneu';
+import { useLibraryStore } from '@/store/libraryStore';
+import { eventDispatcher } from '@/utils/event';
+import { type ExportEntry, useExportQueue } from './exportQueue';
+import { useLookStore } from './lookStore';
+import { StrokeIcon } from './ui';
+
+// The books being read into MP3 files, and the ones waiting.
+const QueueList: React.FC = () => {
+  const _ = useTranslation();
+  const { look } = useLookStore();
+  const { running, entries, watch, start, pause, remove } = useExportQueue();
+  const getBookByHash = useLibraryStore((state) => state.getBookByHash);
+  useEffect(() => watch(), [watch]);
+
+  const waiting = entries.filter(({ done }) => !done);
+  const complain = (error: unknown) =>
+    eventDispatcher.dispatch('toast', { type: 'error', message: String(error) });
+
+  const stateOf = ({ done, active, error, progress, folder }: ExportEntry) => {
+    const percent = Math.floor(progress * 100);
+    if (done) return _('Done, saved in {{folder}}', { folder: `Music/${folder}` });
+    if (error) return _('Stopped: {{error}}', { error });
+    if (active && running) return _('Exporting, {{percent}}%', { percent });
+    if (progress > 0) return _('Interrupted at {{percent}}%, goes on from there', { percent });
+    return _('Waiting');
+  };
+
+  return (
+    <>
+      <div className='pm-panel'>
+        <img src={`/pm/${look.bird}.png`} alt='' className='pm-bird' />
+        <b className='text-sm'>{_('Export Queue')}</b>
+        <span className='pm-title mt-8' role='status'>
+          {!entries.length
+            ? _('Empty')
+            : !waiting.length
+              ? _('All Done')
+              : running
+                ? _('Exporting')
+                : _('Paused')}
+        </span>
+        <span className='text-sm font-medium'>
+          {entries.length
+            ? _('{{count}} of {{total}} books done', {
+                count: entries.length - waiting.length,
+                total: entries.length,
+              })
+            : _('Pick chapters and add them here')}
+        </span>
+        {waiting.length > 0 && (
+          <div className='mt-3.5 flex'>
+            <button
+              type='button'
+              className='pm-panel-button'
+              onClick={() => (running ? pause() : start()).catch(complain)}
+            >
+              <PlayPauseGlyph playing={running} height={17} />
+              {running ? _('Pause') : _('Go On')}
+            </button>
+          </div>
+        )}
+      </div>
+      {entries.map((entry) => {
+        const book = getBookByHash(entry.bookHash);
+        const name = VIENEU_READERS.find(({ id }) => id === entry.voice)?.name ?? entry.voice;
+        return (
+          <div key={entry.id} className='pm-card shrink-0 py-3 pe-1.5 ps-3.5'>
+            <div className='flex items-center gap-3'>
+              {book && (
+                <div className='relative h-[3.75rem] w-11 shrink-0 overflow-hidden rounded-lg'>
+                  <BookCover book={book} mode='list' />
+                </div>
+              )}
+              <div className='min-w-0 flex-1'>
+                <b className='block truncate'>{entry.title}</b>
+                <small className='block truncate'>
+                  {entry.firstNumber === entry.lastNumber
+                    ? _('Chapter {{number}}', { number: entry.firstNumber })
+                    : _('Chapters {{first}} to {{last}}', {
+                        first: entry.firstNumber,
+                        last: entry.lastNumber,
+                      })}
+                </small>
+                <small className='block truncate'>
+                  {`${name}, ${entry.model === 'nano' ? _('Light') : _('Heavy')}`}
+                </small>
+              </div>
+              <button
+                type='button'
+                className='pm-round'
+                style={{ color: 'var(--soft)' }}
+                aria-label={_('Remove {{title}} from the queue', { title: entry.title })}
+                onClick={() => remove(entry.id).catch(complain)}
+              >
+                <StrokeIcon name='close' size={18} />
+              </button>
+            </div>
+            <span className='pm-bar my-2 me-2'>
+              <span
+                style={{
+                  width: `${entry.progress * 100}%`,
+                  background: entry.done
+                    ? 'var(--ok)'
+                    : entry.active && running
+                      ? undefined
+                      : 'var(--warm)',
+                }}
+              />
+            </span>
+            <b className='pm-small block break-words pe-2' style={{ color: 'var(--ink)' }}>
+              {stateOf(entry)}
+            </b>
+          </div>
+        );
+      })}
+    </>
+  );
+};
+
+export default QueueList;

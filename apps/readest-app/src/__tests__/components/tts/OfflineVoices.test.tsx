@@ -2,16 +2,28 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const native = vi.hoisted(() => ({
-  status: { supported: true, installed: false, installing: false, bytes: 0, totalBytes: 251e6 },
+  status: {
+    supported: true,
+    installed: false,
+    installing: false,
+    started: false,
+    bytes: 0,
+    totalBytes: 251e6,
+  },
   install: vi.fn(),
   cancel: vi.fn(),
   remove: vi.fn(),
   measure: vi.fn(),
 }));
 vi.mock('@/services/tts/vieneu', () => ({
-  VIENEU_TTS_ENGINE: 'vieneu-tts',
+  VIENEU_MODELS: ['nano', 'turbo'],
+  vieneuEngineId: (model: string) => model,
   VIENEU_INSTALL_CANCELLED: 'cancelled',
-  getVieneuStatus: async () => ({ ...native.status }),
+  // The light voices are there already.
+  getVieneuStatus: async (model: string) =>
+    model === 'turbo'
+      ? { ...native.status }
+      : { ...native.status, installed: true, bytes: 164e6, totalBytes: 164e6 },
   installVieneu: native.install,
   cancelVieneuInstall: native.cancel,
   removeVieneu: native.remove,
@@ -37,8 +49,14 @@ const open = async () => {
 describe('OfflineVoices', () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    native.status = { ...native.status, supported: true, installed: false, bytes: 0 };
-    useVieneuStore.setState({ status: null, error: null });
+    native.status = {
+      ...native.status,
+      supported: true,
+      installed: false,
+      started: false,
+      bytes: 0,
+    };
+    useVieneuStore.setState({ models: null, errors: { turbo: null, nano: null } });
   });
   afterEach(() => {
     cleanup();
@@ -48,7 +66,7 @@ describe('OfflineVoices', () => {
 
   test('downloads, can be paused, then shows the voices', async () => {
     let finish = () => {};
-    native.install.mockImplementation((onBytes: (bytes: number) => void) => {
+    native.install.mockImplementation((_model: string, onBytes: (bytes: number) => void) => {
       onBytes(100e6);
       return new Promise<void>((resolve) => {
         finish = resolve;
@@ -62,13 +80,13 @@ describe('OfflineVoices', () => {
     native.status = { ...native.status, installed: true, bytes: 251e6 };
     await act(async () => finish());
     // The button shows its check first.
-    expect(screen.queryByText('Speed on This Phone')).toBeNull();
+    expect(screen.getAllByText('Speed on This Phone')).toHaveLength(1);
     await act(async () => vi.advanceTimersByTime(2500));
-    expect(screen.getByText('Speed on This Phone')).toBeTruthy();
+    expect(screen.getAllByText('Speed on This Phone')).toHaveLength(2);
   });
 
   test('says why a download stopped and offers to go on', async () => {
-    native.status.bytes = 51e6;
+    native.status = { ...native.status, bytes: 51e6, started: true };
     native.install.mockRejectedValueOnce('no network');
     await open();
     expect(screen.getByText('200 MB')).toBeTruthy();
@@ -78,13 +96,15 @@ describe('OfflineVoices', () => {
 
   test('measures the phone and judges the result', async () => {
     native.status = { ...native.status, installed: true, bytes: 251e6 };
-    native.measure.mockImplementation(async (_: string, onResult: (r: object) => void) => {
-      onResult({ threads: 2, speed: 2.04 });
-      onResult({ threads: 4, speed: 3.36 });
-      onResult({ threads: 6, speed: 2.5 });
-    });
+    native.measure.mockImplementation(
+      async (_m: string, _v: string, onResult: (r: object) => void) => {
+        onResult({ threads: 2, speed: 2.04 });
+        onResult({ threads: 4, speed: 3.36 });
+        onResult({ threads: 6, speed: 2.5 });
+      },
+    );
     await open();
-    await act(async () => fireEvent.click(screen.getByLabelText('Start Speed Test')));
+    await act(async () => fireEvent.click(screen.getAllByLabelText('Start Speed Test')[1]!));
     expect(screen.getAllByText('3.4×')).toHaveLength(2);
     expect(screen.getByText(/^Fast enough/)).toBeTruthy();
   });

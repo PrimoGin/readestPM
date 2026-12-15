@@ -137,6 +137,7 @@ import ImportFromFolderDialog, {
 import WebSourcesDialog from './components/WebSourcesDialog';
 import ImportNovelDialog from './components/ImportNovelDialog';
 import ImportPastedTextDialog from './components/ImportPastedTextDialog';
+import PmShell from '@/pm/PmShell';
 import NowPlayingBar from './components/NowPlayingBar';
 import { convertToEpubWithWorker } from '@/services/send/conversion/conversionWorker';
 import type { WebBrowserPage } from '@/services/webBrowser/webBrowser';
@@ -370,7 +371,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
 
   const iconSize = useResponsiveSize(18);
   const canPinDetails = useCanPinBookDetails();
-  const viewSettings = settings.globalViewSettings;
   const demoBooks = useDemoBooks();
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const handleScrollerRef = useCallback((el: HTMLDivElement | null) => {
@@ -2019,7 +2019,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   };
 
   const isWebPwa = appService?.appPlatform === 'web' && appService.hasSafeAreaInset;
-  const libraryBgClass = viewSettings?.isEink ? 'bg-base-100' : 'bg-base-200';
+  const libraryBgClass = 'bg-base-100';
 
   if (
     !appService ||
@@ -2072,7 +2072,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
       ref={pageRef}
       aria-label={_('Your Library')}
       className={clsx(
-        'library-page text-base-content full-height flex select-none flex-col overflow-hidden',
+        'library-page text-base-content full-height relative flex select-none flex-col overflow-hidden',
         libraryBgClass,
         isWebPwa && 'fixed inset-0',
         appService?.hasRoundedWindow && isRoundedWindow && 'window-border rounded-window',
@@ -2268,6 +2268,12 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
           onOpenFeeds={handleShowFeeds}
         />
       )}
+      <PmShell
+        books={libraryBooks}
+        booksLoaded={libraryLoaded}
+        isSelectMode={isSelectMode}
+        onImport={setImportMenuAnchor}
+      />
       <NowPlayingBar isSelectMode={isSelectMode} />
       <BookDetails
         book={showDetailsBook}

@@ -154,6 +154,16 @@ export async function copyURIToPath(request: CopyURIRequest): Promise<CopyURIRes
   return result;
 }
 
+// The launcher icon changes once the app leaves the screen. Android only.
+export async function setAppIcon(request: { name: string }): Promise<void> {
+  await invoke('plugin:native-bridge|set_app_icon', { payload: request });
+}
+
+// Asks to be left running with the screen off, unless already allowed.
+export async function allowBackgroundWork(): Promise<{ allowed: boolean }> {
+  return await invoke('plugin:native-bridge|allow_background_work');
+}
+
 export async function saveAudioToMusic(request: {
   srcPath: string;
   fileName: string;

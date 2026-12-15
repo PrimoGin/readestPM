@@ -9,11 +9,11 @@ const native = vi.hoisted(() => ({
   hold: false,
 }));
 vi.mock('@/services/tts/vieneu', () => ({
-  VIENEU_TTS_ENGINE: 'vieneu-tts',
+  vieneuEngineId: (model: string) => `vieneu-${model}`,
   getVieneuStatus: async () => native.status,
   unloadVieneu: async () => {},
-  synthesizeVieneu: async (text: string, voice: string, format: string) => {
-    native.spoken.push(`${voice}/${format}: ${text}`);
+  synthesizeVieneu: async (model: string, text: string, voice: string, format: string) => {
+    native.spoken.push(`${model === 'nano' ? 'nano ' : ''}${voice}/${format}: ${text}`);
     if (native.hold) await new Promise<void>((resolve) => native.finish.push(resolve));
     if (text === 'lỗi') throw new Error('engine');
     return new Uint8Array(text === '…' ? [] : [1, 2, 3]);
@@ -29,7 +29,7 @@ const live = () => new AbortController().signal;
 describe('VieneuSpeechProvider', () => {
   let provider: VieneuSpeechProvider;
   beforeEach(() => {
-    provider = new VieneuSpeechProvider();
+    provider = new VieneuSpeechProvider('turbo');
     native.status = { supported: true, installed: true };
     native.spoken = [];
     native.finish = [];
@@ -38,10 +38,18 @@ describe('VieneuSpeechProvider', () => {
 
   test('has voices only once the model is on the phone', async () => {
     expect(await provider.getAllVoices()).toHaveLength(25);
-    expect(new Set(VIENEU_VOICES.map((v) => v.id)).size).toBe(25);
+    expect(await new VieneuSpeechProvider('nano').getAllVoices()).toHaveLength(29);
+    const ids = [...VIENEU_VOICES.turbo, ...VIENEU_VOICES.nano].map((v) => v.id);
+    expect(new Set(ids).size).toBe(25 + 29);
     native.status = { supported: true, installed: false };
     expect(await provider.init()).toBe(false);
     expect(await provider.getAllVoices()).toEqual([]);
+  });
+
+  test('the light model gets its voices by their own names', async () => {
+    const nano = new VieneuSpeechProvider('nano');
+    await nano.synthesize(request('Chào', 'nano:xuan_vinh'), live());
+    expect(native.spoken).toEqual(['nano xuan_vinh/wav: Chào']);
   });
 
   test('gives every caller its own copy of a sentence made once', async () => {

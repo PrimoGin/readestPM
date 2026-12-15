@@ -117,13 +117,16 @@ vi.mock('@/services/tts/BufferedTTSClient', () => ({
       h.customArgs = args;
       return;
     }
-    if ((args[0] as { id: string }).id === 'vieneu-tts') {
-      Object.assign(this, mockClient('vieneu-tts'), bufferedExtras());
+    const vieneuId = (args[0] as { id: string }).id;
+    if (vieneuId === 'vieneu-tts' || vieneuId === 'vieneu-nano-tts') {
+      // Only the Turbo voices are ever downloaded here.
+      const isReady = () => h.vieneuInit && vieneuId === 'vieneu-tts';
+      Object.assign(this, mockClient(vieneuId), bufferedExtras());
       (this['init'] as ReturnType<typeof vi.fn>).mockImplementation(async function (this: {
         initialized: boolean;
       }) {
-        this.initialized = h.vieneuInit;
-        return h.vieneuInit;
+        this.initialized = isReady();
+        return this.initialized;
       });
       (this['getAllVoices'] as ReturnType<typeof vi.fn>).mockResolvedValue(VIENEU);
       (this['getVoices'] as ReturnType<typeof vi.fn>).mockResolvedValue([
@@ -493,19 +496,31 @@ describe('the offline VieNeu voices', () => {
     h.vieneuInit = true;
     expect((await controller.getVoices('vi')).map((g) => g.id)).toContain('vieneu-tts');
     await controller.setVoice('xuan_vinh', 'vi');
-    expect(controller.ttsClient).toBe(controller.ttsVieneuClient);
-    expect(controller.ttsVieneuClient.setVoice).toHaveBeenCalledWith('xuan_vinh');
+    expect(controller.ttsClient).toBe(controller.ttsVieneuClients.turbo);
+    expect(controller.ttsVieneuClients.turbo.setVoice).toHaveBeenCalledWith('xuan_vinh');
   });
 
   test('read only Vietnamese books, even when they are the remembered engine', async () => {
     h.vieneuInit = true;
     vi.mocked(TTSUtils.getPreferredClient).mockReturnValue('vieneu-tts');
     await controller.init();
-    expect(controller.ttsClient).toBe(controller.ttsVieneuClient);
+    expect(controller.ttsClient).toBe(controller.ttsVieneuClients.turbo);
     await controller.setLang('vi');
-    expect(controller.ttsClient).toBe(controller.ttsVieneuClient);
+    expect(controller.ttsClient).toBe(controller.ttsVieneuClients.turbo);
     await controller.setLang('en');
     expect(controller.ttsClient.name).toBe('edge-tts');
+  });
+
+  test('a book can have its own voice without other books following', async () => {
+    h.vieneuInit = true;
+    await controller.init();
+    vi.mocked(TTSUtils.setPreferredClient).mockClear();
+    controller.readWithVoice('nobody');
+    expect(controller.ttsClient.name).toBe('edge-tts');
+    controller.readWithVoice('xuan_vinh');
+    expect(controller.ttsClient).toBe(controller.ttsVieneuClients.turbo);
+    await controller.setVoice('xuan_vinh', 'vi', false);
+    expect(TTSUtils.setPreferredClient).not.toHaveBeenCalled();
   });
 
   test('do not open the paid chapter downloads', async () => {
@@ -514,6 +529,6 @@ describe('the offline VieNeu voices', () => {
     await controller.getVoices('vi');
     await controller.setVoice('xuan_vinh', 'vi');
     await controller.clearDownloads();
-    expect(controller.ttsVieneuClient.clearDownloads).not.toHaveBeenCalled();
+    expect(controller.ttsVieneuClients.turbo.clearDownloads).not.toHaveBeenCalled();
   });
 });

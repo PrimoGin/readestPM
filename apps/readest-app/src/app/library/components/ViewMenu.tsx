@@ -21,6 +21,7 @@ import {
 } from '@/types/settings';
 import { saveSysSettings } from '@/helpers/settings';
 import { navigateToLibrary } from '@/utils/nav';
+import { useLookStore } from '@/pm/lookStore';
 import NumberInput from '@/components/settings/NumberInput';
 import MenuItem from '@/components/MenuItem';
 import Menu from '@/components/Menu';
@@ -38,7 +39,10 @@ const ViewMenu: React.FC<ViewMenuProps> = ({ setIsDropdownOpen }) => {
   const { envConfig, appService } = useEnv();
   const { settings } = useSettingsStore();
 
-  const viewMode = searchParams?.get('view') || settings.libraryViewMode;
+  // readestPM's shelf style decides between a list and covers (Bookshelf.tsx).
+  const { look, change: changeLook } = useLookStore();
+  const storedMode = searchParams?.get('view') || settings.libraryViewMode;
+  const viewMode = look.shelf === 'list' ? 'list' : storedMode === 'list' ? 'grid' : storedMode;
   const autoColumns = settings.libraryAutoColumns;
   const columns = settings.libraryColumns;
   const groupBy = ensureLibraryGroupByType(searchParams?.get('groupBy'), settings.libraryGroupBy);
@@ -100,6 +104,8 @@ const ViewMenu: React.FC<ViewMenuProps> = ({ setIsDropdownOpen }) => {
   }));
 
   const handleSetViewMode = async (value: LibraryLayoutType) => {
+    if (value === 'list') changeLook({ shelf: 'list' });
+    else if (look.shelf === 'list' || look.shelf === 'covers') changeLook({ shelf: 'grid' });
     await saveSysSettings(envConfig, 'libraryViewMode', value);
 
     const params = new URLSearchParams(window.location.search);

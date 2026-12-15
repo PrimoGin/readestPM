@@ -5,52 +5,64 @@ import {
   installVieneu,
   removeVieneu,
   VIENEU_INSTALL_CANCELLED,
+  VIENEU_MODELS,
+  type VieneuModel,
   type VieneuStatus,
 } from '@/services/tts/vieneu';
 
+type PerModel<T> = Record<VieneuModel, T>;
+
 interface VieneuState {
   // Null until asked for.
-  status: VieneuStatus | null;
+  models: PerModel<VieneuStatus> | null;
   // Why the last download stopped, when it was not the reader's doing.
-  error: string | null;
+  errors: PerModel<string | null>;
 
   refresh(): Promise<void>;
   // Goes on from where an earlier download stopped. The download outlives the
   // screen that started it.
-  install(): Promise<void>;
-  cancelInstall(): void;
-  remove(): Promise<void>;
+  install(model: VieneuModel): Promise<void>;
+  cancelInstall(model: VieneuModel): void;
+  remove(model: VieneuModel): Promise<void>;
 }
 
 export const useVieneuStore = create<VieneuState>((set, get) => {
-  const patch = (changes: Partial<VieneuStatus>) => {
-    const { status } = get();
-    if (status) set({ status: { ...status, ...changes } });
+  const patch = (model: VieneuModel, changes: Partial<VieneuStatus>) => {
+    const { models } = get();
+    if (models) set({ models: { ...models, [model]: { ...models[model], ...changes } } });
   };
+  const setError = (model: VieneuModel, error: string | null) =>
+    set({ errors: { ...get().errors, [model]: error } });
   return {
-    status: null,
-    error: null,
+    models: null,
+    errors: { turbo: null, nano: null },
 
-    refresh: async () => set({ status: await getVieneuStatus() }),
+    refresh: async () => {
+      const [nano, turbo] = await Promise.all(VIENEU_MODELS.map(getVieneuStatus));
+      set({ models: { nano: nano!, turbo: turbo! } });
+    },
 
-    install: async () => {
-      if (get().status?.installing) return;
-      patch({ installing: true });
-      set({ error: null });
+    install: async (model) => {
+      if (get().models?.[model].installing) return;
+      patch(model, { installing: true });
+      setError(model, null);
       try {
-        await installVieneu((bytes) => patch({ bytes }));
+        await installVieneu(model, (bytes) => patch(model, { bytes }));
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        if (message !== VIENEU_INSTALL_CANCELLED) set({ error: message });
+        if (message !== VIENEU_INSTALL_CANCELLED) setError(model, message);
       }
       await get().refresh();
     },
 
-    cancelInstall: () => void cancelVieneuInstall(),
+    cancelInstall: (model) => void cancelVieneuInstall(model),
 
-    remove: async () => {
-      await removeVieneu();
+    remove: async (model) => {
+      await removeVieneu(model);
       await get().refresh();
     },
   };
 });
+
+export const hasVieneuVoices = ({ models }: Pick<VieneuState, 'models'>) =>
+  !!models && VIENEU_MODELS.some((model) => models[model].installed);

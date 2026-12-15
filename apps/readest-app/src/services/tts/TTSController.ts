@@ -23,7 +23,8 @@ import { expandRangeOverRuby } from '@/utils/ruby';
 import { WebSpeechClient } from './WebSpeechClient';
 import { NativeTTSClient } from './NativeTTSClient';
 import { EdgeTTSClient } from './EdgeTTSClient';
-import { VieneuSpeechProvider } from './providers/vieneu';
+import { parseVieneuVoiceId, VieneuSpeechProvider } from './providers/vieneu';
+import { VIENEU_MODELS, type VieneuModel } from './vieneu';
 import { BufferedTTSClient } from './BufferedTTSClient';
 import { createBookTTSCacheStore } from './providers/bookCacheStore';
 import { CachingProvider } from './providers/cache';
@@ -327,7 +328,7 @@ export class TTSController extends EventTarget {
   // of store imports.
   #customTTSServices: () => CustomTTSService[] = () => [];
   // The offline VieNeu voices, once downloaded: only chosen by picking one.
-  ttsVieneuClient: BufferedTTSClient;
+  ttsVieneuClients: Record<VieneuModel, BufferedTTSClient>;
   ttsNativeClient: TTSClient | null = null;
   ttsMediaOverlayClient: MediaOverlayClient;
   ttsWebVoices: TTSVoice[] = [];
@@ -374,7 +375,9 @@ export class TTSController extends EventTarget {
       this,
       appService,
     );
-    this.ttsVieneuClient = new BufferedTTSClient(new VieneuSpeechProvider(), this, appService);
+    const vieneuClient = (model: VieneuModel) =>
+      new BufferedTTSClient(new VieneuSpeechProvider(model), this, appService);
+    this.ttsVieneuClients = { turbo: vieneuClient('turbo'), nano: vieneuClient('nano') };
     // Android TextToSpeech, iOS AVSpeechSynthesizer, or Linux speech-dispatcher.
     if (appService?.isAndroidApp || appService?.isIOSApp || appService?.isLinuxApp) {
       this.ttsNativeClient = new NativeTTSClient(this);
@@ -626,7 +629,10 @@ export class TTSController extends EventTarget {
     // Results are still taken in priority order.
     const readestReady = withinEngineTimeout(this.ttsReadestClient.init(), false);
     const customReady = withinEngineTimeout(this.ttsCustomClient.init(), false);
-    const vieneuReady = withinEngineTimeout(this.ttsVieneuClient.init(), false);
+    const vieneuReady = VIENEU_MODELS.map((model) => ({
+      client: this.ttsVieneuClients[model],
+      ready: withinEngineTimeout(this.ttsVieneuClients[model].init(), false),
+    }));
     const edgeReady = withinEngineTimeout(this.ttsEdgeClient.init(), false);
     const nativeReady = this.ttsNativeClient
       ? withinEngineTimeout(this.ttsNativeClient.init(), false)
@@ -651,9 +657,11 @@ export class TTSController extends EventTarget {
     if (customOk) {
       availableClients.push(this.ttsCustomClient);
     }
-    if (await vieneuReady) {
-      availableClients.push(this.ttsVieneuClient);
-      this.ttsVieneuVoices = await this.ttsVieneuClient.getAllVoices();
+    this.ttsVieneuVoices = [];
+    for (const { client, ready } of vieneuReady) {
+      if (!(await ready)) continue;
+      availableClients.push(client);
+      this.ttsVieneuVoices.push(...(await client.getAllVoices()));
     }
     this.ttsClient = availableClients[0] || this.ttsWebClient;
     const preferredClientName = TTSUtils.getPreferredClient();
@@ -1236,18 +1244,9 @@ export class TTSController extends EventTarget {
     return new TTSDownloader(this.#createSectionEnumerator(client), client);
   }
 
-  // What an MP3 export reads: the book's text as it is spoken, and the Edge
-  // voice chosen for each language, or the one offline voice for all of it.
-  getAudioExportSource(offline: boolean) {
-    const client = offline ? this.ttsVieneuClient : this.ttsEdgeClient;
-    return {
-      enumerator: this.#createSectionEnumerator(client),
-      getVoice: async (lang: string) => {
-        if (!offline) return client.getVoiceIdFromLang(lang);
-        if (!client.initialized) await client.init();
-        return client.getVoiceIdFromLang('vi');
-      },
-    };
+  // What an MP3 export reads: the book's text as it is spoken.
+  getAudioExportText(): SectionEnumerator {
+    return this.#createSectionEnumerator(this.ttsEdgeClient);
   }
 
   #createSectionEnumerator(client: BufferedTTSClient): SectionEnumerator {
@@ -1476,7 +1475,7 @@ export class TTSController extends EventTarget {
     this.ttsEdgeClient.setSentenceGap(sec);
     this.ttsReadestClient.setSentenceGap(sec);
     this.ttsCustomClient.setSentenceGap(sec);
-    this.ttsVieneuClient.setSentenceGap(sec);
+    VIENEU_MODELS.forEach((model) => this.ttsVieneuClients[model].setSentenceGap(sec));
   }
 
   // Paragraph-to-paragraph gap of every synthesized voice, in wall-clock
@@ -1489,7 +1488,7 @@ export class TTSController extends EventTarget {
     this.ttsEdgeClient.setParagraphGap(sec);
     this.ttsReadestClient.setParagraphGap(sec);
     this.ttsCustomClient.setParagraphGap(sec);
-    this.ttsVieneuClient.setParagraphGap(sec);
+    VIENEU_MODELS.forEach((model) => this.ttsVieneuClients[model].setParagraphGap(sec));
   }
 
   // Abortable delay inserted before auto-advancing to the next paragraph.
@@ -2674,7 +2673,7 @@ export class TTSController extends EventTarget {
     if (
       (this.ttsClient === this.ttsReadestClient && !speaks(this.ttsReadestVoices)) ||
       (this.ttsClient === this.ttsCustomClient && !speaks(this.ttsCustomVoices)) ||
-      (this.ttsClient === this.ttsVieneuClient && !speaks(this.ttsVieneuVoices))
+      (this.#isVieneu(this.ttsClient) && !speaks(this.ttsVieneuVoices))
     ) {
       this.ttsClient = this.ttsEdgeClient.initialized ? this.ttsEdgeClient : this.ttsWebClient;
     }
@@ -2685,7 +2684,10 @@ export class TTSController extends EventTarget {
     if (this.ttsEdgeClient.initialized) this.ttsEdgeClient.setPrimaryLang(lang);
     if (this.ttsReadestClient.initialized) this.ttsReadestClient.setPrimaryLang(lang);
     if (this.ttsCustomClient.initialized) this.ttsCustomClient.setPrimaryLang(lang);
-    if (this.ttsVieneuClient.initialized) this.ttsVieneuClient.setPrimaryLang(lang);
+    for (const model of VIENEU_MODELS) {
+      const client = this.ttsVieneuClients[model];
+      if (client.initialized) client.setPrimaryLang(lang);
+    }
     if (this.ttsWebClient.initialized) this.ttsWebClient.setPrimaryLang(lang);
     if (this.ttsNativeClient?.initialized) this.ttsNativeClient?.setPrimaryLang(lang);
     if (this.ttsMediaOverlayClient.initialized) this.ttsMediaOverlayClient.setPrimaryLang(lang);
@@ -2745,14 +2747,32 @@ export class TTSController extends EventTarget {
 
   // The model may have been downloaded or deleted since reading began.
   async #refreshVieneuVoices(lang: string): Promise<TTSVoicesGroup[]> {
-    const ready = await this.ttsVieneuClient.init();
-    this.ttsVieneuVoices = ready ? await this.ttsVieneuClient.getAllVoices() : [];
-    if (!ready) return [];
-    this.ttsVieneuClient.setPrimaryLang(this.ttsLang);
-    return (await this.ttsVieneuClient.getVoices(lang)).filter((group) => group.voices.length > 0);
+    const groups: TTSVoicesGroup[] = [];
+    this.ttsVieneuVoices = [];
+    for (const model of VIENEU_MODELS) {
+      const client = this.ttsVieneuClients[model];
+      if (!(await client.init())) continue;
+      this.ttsVieneuVoices.push(...(await client.getAllVoices()));
+      client.setPrimaryLang(this.ttsLang);
+      groups.push(...(await client.getVoices(lang)).filter((group) => group.voices.length > 0));
+    }
+    return groups;
   }
 
-  async setVoice(voiceId: string, lang: string) {
+  #isVieneu(client: TTSClient) {
+    return VIENEU_MODELS.some((model) => this.ttsVieneuClients[model] === client);
+  }
+
+  // A book's own voice, before reading starts: without remembering it for
+  // other books.
+  readWithVoice(voiceId: string) {
+    if (this.narrationActive || !this.ttsVieneuVoices.some(({ id }) => id === voiceId)) return;
+    this.ttsClient = this.ttsVieneuClients[parseVieneuVoiceId(voiceId).model];
+    void this.ttsClient.setVoice(voiceId);
+  }
+
+  // `remember`: for the other books in this language too.
+  async setVoice(voiceId: string, lang: string, remember = true) {
     this.state = 'setvoice-paused';
     this.#withdrawPreloads();
 
@@ -2801,7 +2821,7 @@ export class TTSController extends EventTarget {
       this.ttsClient = this.ttsReadestClient;
       await this.ttsClient.setRate(this.ttsRate);
     } else if (useVieneuTTS) {
-      this.ttsClient = this.ttsVieneuClient;
+      this.ttsClient = this.ttsVieneuClients[parseVieneuVoiceId(voiceId).model];
       await this.ttsClient.setRate(this.ttsRate);
     } else if (useEdgeTTS) {
       this.ttsClient = this.ttsEdgeClient;
@@ -2816,13 +2836,15 @@ export class TTSController extends EventTarget {
       this.ttsClient = this.ttsWebClient;
       await this.ttsClient.setRate(this.ttsRate);
     }
-    // Remembered for the book's language too, so it reads that language next time.
-    TTSUtils.setPreferredClient(this.ttsClient.name, this.ttsLang);
-    TTSUtils.setPreferredVoice(this.ttsClient.name, lang, voiceId);
-    // A multilingual voice reads any language, but a voice picked earlier for
-    // the book's language comes first: replace that one too (#7430).
-    if (lang === MULTILINGUAL_LANG) {
-      TTSUtils.setPreferredVoice(this.ttsClient.name, this.ttsLang, voiceId);
+    if (remember) {
+      // Remembered for the book's language too, so it reads that language next time.
+      TTSUtils.setPreferredClient(this.ttsClient.name, this.ttsLang);
+      TTSUtils.setPreferredVoice(this.ttsClient.name, lang, voiceId);
+      // A multilingual voice reads any language, but a voice picked earlier for
+      // the book's language comes first: replace that one too (#7430).
+      if (lang === MULTILINGUAL_LANG) {
+        TTSUtils.setPreferredVoice(this.ttsClient.name, this.ttsLang, voiceId);
+      }
     }
     await this.ttsClient.setVoice(voiceId);
     // A different voice speaks at a different pace: re-estimate the timeline
@@ -3225,8 +3247,9 @@ export class TTSController extends EventTarget {
     if (this.ttsCustomClient.initialized) {
       await this.ttsCustomClient.shutdown();
     }
-    if (this.ttsVieneuClient.initialized) {
-      await this.ttsVieneuClient.shutdown();
+    for (const model of VIENEU_MODELS) {
+      const client = this.ttsVieneuClients[model];
+      if (client.initialized) await client.shutdown();
     }
     if (this.ttsNativeClient?.initialized) {
       await this.ttsNativeClient.shutdown();

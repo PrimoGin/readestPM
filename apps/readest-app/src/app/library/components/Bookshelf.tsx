@@ -74,7 +74,8 @@ import { makeSafeFilename } from '@/utils/misc';
 import { md5Fingerprint } from '@/utils/md5';
 import { isTauriAppPlatform } from '@/services/environment';
 import { isLocalSendEnabled } from '@/services/localsend/devicePrefs';
-import { splitLibraryOpenIds } from '@/utils/audiobook';
+import { isAudiobook, splitLibraryOpenIds } from '@/utils/audiobook';
+import { setPendingTTSAutoplay } from '@/utils/ttsAutoplay';
 
 import { useSpatialNavigation } from '../hooks/useSpatialNavigation';
 import DeleteConfirmAlert from '@/components/DeleteConfirmAlert';
@@ -92,6 +93,9 @@ import TaggingModal from './TaggingModal';
 import SetStatusAlert from './SetStatusAlert';
 import { useOpenBook } from '../hooks/useOpenBook';
 import LibrarySearchResults from './LibrarySearchResults';
+import BigCovers from '@/pm/BigCovers';
+import { useLookStore } from '@/pm/lookStore';
+import ShelfHeader from '@/pm/ShelfHeader';
 
 export interface ContentSearchRequest {
   query: string;
@@ -124,7 +128,8 @@ interface BookshelfProps {
   onSearchProgress?: (value: number | null) => void;
 }
 
-const DEFAULT_FOOTER_HEIGHT = 34;
+// Clears the tab bar below the shelf.
+const DEFAULT_FOOTER_HEIGHT = 150;
 
 const Bookshelf: React.FC<BookshelfProps> = ({
   libraryBooks,
@@ -1200,9 +1205,7 @@ const Bookshelf: React.FC<BookshelfProps> = ({
   // includes the bar's safe-area padding and is 0 whenever the bar is hidden,
   // so the baseline breathing room applies at all other times.
   const footerHeight =
-    selectModeActionsHeight > 0
-      ? selectModeActionsHeight + DEFAULT_FOOTER_HEIGHT
-      : DEFAULT_FOOTER_HEIGHT;
+    selectModeActionsHeight > 0 ? selectModeActionsHeight + 34 : DEFAULT_FOOTER_HEIGHT;
 
   const renderBookshelfItem = useCallback(
     (item: Book | BooksGroup, mode: LibraryViewModeType, shelf: BookshelfDefinition) => (
@@ -1263,7 +1266,49 @@ const Bookshelf: React.FC<BookshelfProps> = ({
       dragDisabled,
     ],
   );
-  const lastShelf = sections.at(-1)?.definition;
+  // readestPM's shelf styles show books as a list or as covers; carousels stay.
+  const shelfLook = useLookStore((state) => state.look.shelf);
+  const shownSections = useMemo(
+    () =>
+      sections.map((section) => {
+        const { definition } = section;
+        const { layout: own } = definition;
+        const isList = own !== 'carousel' && shelfLook === 'list';
+        const layout: typeof own = isList ? 'list' : own === 'list' ? 'grid' : own;
+        return layout === definition.layout
+          ? section
+          : { ...section, definition: { ...definition, layout } };
+      }),
+    [sections, shelfLook],
+  );
+  // Only the whole shelf starts with the book read last.
+  const isWholeShelf = !groupId && !queryTerm && !isSelectMode;
+  const recentBooks = useMemo(
+    () =>
+      isWholeShelf
+        ? visibleBooks
+            .filter((book) => !book.deletedAt && !isAudiobook(book))
+            .sort((a, b) => b.updatedAt - a.updatedAt)
+        : [],
+    [isWholeShelf, visibleBooks],
+  );
+  const readOrListen = useCallback(
+    (book: Book, readAloud: boolean) => {
+      // Taken up by the reader once the book is open (useBooksManager).
+      if (readAloud) setPendingTTSAutoplay(book.hash);
+      void openBook(book);
+    },
+    [openBook],
+  );
+  const lastRead = recentBooks[0];
+  const shelfHeader = useMemo(
+    () =>
+      lastRead && shelfLook !== 'covers' && shelfLook !== 'list' ? (
+        <ShelfHeader book={lastRead} onOpen={readOrListen} />
+      ) : undefined,
+    [lastRead, shelfLook, readOrListen],
+  );
+  const lastShelf = shownSections.at(-1)?.definition;
   const coverOnly = !!lastShelf?.coverOnly;
   const importTile =
     visibleBooks.length > 0 && (lastShelf?.layout === 'grid' || lastShelf?.layout === 'masonry') ? (
@@ -1301,7 +1346,10 @@ const Bookshelf: React.FC<BookshelfProps> = ({
       tabIndex={-1}
       role='main'
       aria-label={_('Bookshelf')}
-      className='bookshelf flex min-h-0 grow flex-col focus:outline-hidden'
+      className={clsx(
+        'bookshelf flex min-h-0 grow flex-col focus:outline-hidden',
+        shelfLook === 'wood' && 'pm-wood',
+      )}
     >
       {!contentSearch?.query.trim() && queryTerm && (
         <div className='flex shrink-0 justify-center px-4 pb-2'>
@@ -1333,6 +1381,8 @@ const Bookshelf: React.FC<BookshelfProps> = ({
           onSelectResult={openSearchResult}
           onProgress={onSearchProgress}
         />
+      ) : shelfLook === 'covers' && recentBooks.length > 0 ? (
+        <BigCovers books={recentBooks} onOpen={readOrListen} />
       ) : (
         // The OverlayScrollbars root and the search results are siblings on
         // purpose: OS decorates this subtree with its own DOM, and letting
@@ -1340,7 +1390,7 @@ const Bookshelf: React.FC<BookshelfProps> = ({
         // WebKit when a search was cleared.
         <div className='relative min-h-0 flex-1' onPointerDown={selectionBox.onPointerDown}>
           <BookshelfDragDrop
-            sections={sections}
+            sections={shownSections}
             groupBy={globalGroupBy}
             disabled={dragDisabled}
             onDrop={handleBookshelfDrop}
@@ -1355,7 +1405,8 @@ const Bookshelf: React.FC<BookshelfProps> = ({
                 (appService?.hasSafeAreaInset ? (safeAreaInsets?.bottom || 0) * 0.33 : 0)
               }
               pageDurations={pageDurations}
-              sections={sections}
+              sections={shownSections}
+              header={shelfHeader}
               autoColumns={settings.libraryAutoColumns}
               fixedColumns={settings.libraryColumns}
               footerHeight={footerHeight}

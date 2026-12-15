@@ -81,6 +81,18 @@ impl<R: Runtime> NativeBridge<R> {
         Err(crate::Error::UnsupportedPlatformError)
     }
 
+    pub fn export_service(&self, _payload: ExportServiceRequest) -> crate::Result<()> {
+        Err(crate::Error::UnsupportedPlatformError)
+    }
+
+    pub fn allow_background_work(&self) -> crate::Result<AllowBackgroundWorkResponse> {
+        Err(crate::Error::UnsupportedPlatformError)
+    }
+
+    pub fn set_app_icon(&self, _payload: SetAppIconRequest) -> crate::Result<()> {
+        Err(crate::Error::UnsupportedPlatformError)
+    }
+
     pub fn use_background_audio(&self, _payload: UseBackgroundAudioRequest) -> crate::Result<()> {
         Err(crate::Error::UnsupportedPlatformError)
     }

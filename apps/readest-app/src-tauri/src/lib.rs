@@ -47,6 +47,8 @@ mod discord_rpc;
 #[cfg(any(target_os = "android", test))]
 mod eink_identity;
 mod epub_parser;
+#[cfg(target_os = "android")]
+mod export_queue;
 #[cfg(desktop)]
 mod file_reveal;
 #[cfg(all(target_os = "linux", any(feature = "cef", test)))]
@@ -710,6 +712,16 @@ pub fn run() {
             vieneu::vieneu_synthesize,
             #[cfg(target_os = "android")]
             vieneu::vieneu_measure,
+            #[cfg(target_os = "android")]
+            export_queue::export_list,
+            #[cfg(target_os = "android")]
+            export_queue::export_add,
+            #[cfg(target_os = "android")]
+            export_queue::export_remove,
+            #[cfg(target_os = "android")]
+            export_queue::export_pause,
+            #[cfg(target_os = "android")]
+            export_queue::export_start,
             backup_zip::extract_backup_zip,
             epub_parser::parse_epub_metadata,
             epub_parser::extract_epub_cover_full,
@@ -867,6 +879,8 @@ pub fn run() {
             app.manage(localsend::LocalSendState::default());
             #[cfg(target_os = "android")]
             vieneu::init(app.handle())?;
+            #[cfg(target_os = "android")]
+            export_queue::init(app.handle())?;
 
             #[cfg(desktop)]
             {

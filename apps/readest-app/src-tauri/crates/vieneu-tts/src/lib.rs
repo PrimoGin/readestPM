@@ -1,10 +1,13 @@
-//! On-device VieNeu-TTS v3 Turbo. Text becomes phonemes with sea-g2p, and
-//! audio.cpp turns the phonemes into 48 kHz speech.
+//! On-device VieNeu-TTS v3. Text becomes phonemes with sea-g2p; audio.cpp turns
+//! them into 48 kHz speech (Turbo), or ONNX Runtime into 24 kHz speech (Nano).
 
 pub mod encode;
 mod ffi;
 pub mod install;
+pub mod nano;
+pub mod queue;
 pub mod service;
+mod text;
 pub mod voices;
 
 use std::ffi::{CString, OsStr};
@@ -78,6 +81,27 @@ impl Phonemizer {
         }))
         .map_err(|_| "could not phonemize the text".to_string())
     }
+
+    /// Phonemes in lengths the Nano model can say, with the pause after each.
+    fn pieces(&self, text: &str) -> Result<Vec<Piece>, String> {
+        catch_unwind(AssertUnwindSafe(|| {
+            text.lines()
+                .map(str::trim)
+                .filter(|line| !line.is_empty())
+                .flat_map(|line| text::pieces(&self.normalizer.normalize(line, true)))
+                .map(|(piece, gap)| Piece {
+                    phonemes: self.engine.phonemize(&piece),
+                    gap,
+                })
+                .collect()
+        }))
+        .map_err(|_| "could not phonemize the text".to_string())
+    }
+}
+
+struct Piece {
+    phonemes: String,
+    gap: text::Gap,
 }
 
 /// A loaded model. One synthesis at a time: `synthesize` takes `&mut self`.

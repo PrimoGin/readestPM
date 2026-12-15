@@ -1,6 +1,5 @@
 import { bookDataStoreHooks } from '@/__tests__/helpers/book-data-store-mock';
 import React from 'react';
-import { useVieneuStore } from '@/store/vieneuStore';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   act,
@@ -180,13 +179,6 @@ const makeProps = (overrides: Record<string, unknown> = {}) => ({
   onGetActiveIndex: vi.fn().mockReturnValue(-1),
   onGetLyricPage: vi.fn().mockResolvedValue(null),
   onPlayFromLyric: vi.fn().mockResolvedValue(undefined),
-  exporter: {
-    supported: false,
-    progress: null,
-    saved: new Set<string>(),
-    start: vi.fn(),
-    stop: vi.fn(),
-  },
   downloads: {
     supported: false,
     chapters: [],
@@ -974,48 +966,6 @@ describe('TTSPlayerSheet', () => {
     fireEvent.click(screen.getByLabelText('Offline Audio'));
     expect(routerPush).toHaveBeenCalledWith(expect.stringContaining('/auth?redirect='));
     expect(screen.queryByText('chapters-view')).toBeNull();
-  });
-
-  test('MP3 export row: opens for a free user and exports the ticked chapters', () => {
-    mockQuota.userProfilePlan = 'free';
-    const start = vi.fn();
-    const chapters = ['One', 'Two'].map((label, i) => ({
-      key: label,
-      label,
-      depth: 0,
-      startSection: i,
-      endSection: i + 1,
-    }));
-    const props = makeProps({
-      downloads: makeDownloads({ chapters }),
-      exporter: { supported: true, progress: null, saved: new Set(), start, stop: vi.fn() },
-    });
-    render(<TTSPlayerSheet {...props} />);
-    fireEvent.click(screen.getByLabelText('Export MP3'));
-    fireEvent.click(screen.getByLabelText('One'));
-    fireEvent.click(screen.getByText(/^Export .* chapters$/));
-    expect(start).toHaveBeenCalledWith([chapters[1]], false, false);
-  });
-
-  test('MP3 export: offers the offline voice once it is on the phone', () => {
-    useVieneuStore.setState({
-      status: { supported: true, installed: true, installing: false, bytes: 1, totalBytes: 1 },
-      refresh: async () => {},
-    });
-    mockQuota.userProfilePlan = 'free';
-    const start = vi.fn();
-    const chapters = [{ key: 'One', label: 'One', depth: 0, startSection: 0, endSection: 1 }];
-    const props = makeProps({
-      downloads: makeDownloads({ chapters }),
-      exporter: { supported: true, progress: null, saved: new Set(), start, stop: vi.fn() },
-    });
-    render(<TTSPlayerSheet {...props} />);
-    fireEvent.click(screen.getByLabelText('Export MP3'));
-    expect(screen.getByRole('radio', { name: 'Edge' }).getAttribute('aria-checked')).toBe('true');
-    fireEvent.keyDown(screen.getByRole('radio', { name: 'Edge' }), { key: 'ArrowRight' });
-    fireEvent.click(screen.getByText(/^Export .* chapters$/));
-    expect(start).toHaveBeenCalledWith(chapters, false, true);
-    useVieneuStore.setState({ status: null });
   });
 
   // Books with recorded narration (EPUB 3 Media Overlays) surface the narrator

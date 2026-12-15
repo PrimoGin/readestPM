@@ -1,7 +1,7 @@
 //! The preset voices of VieNeu-TTS v3 Turbo, by the folder name they have
 //! under `gguf/voices/` in the model repository. Names and regions are in the
 //! app (src/services/tts/providers/vieneu.ts).
-pub const VOICES: &[&str] = &[
+pub const TURBO: &[&str] = &[
     "adam",
     "adam_bua",
     "anh_khoi",
@@ -26,5 +26,39 @@ pub const VOICES: &[&str] = &[
     "thuc_doan",
     "thuy_dung",
     "truc_ly",
+    "xuan_vinh",
+];
+
+/// The voices of VieNeu-TTS v3 Nano in this app's `voices.bin`, in its order.
+/// Eleven are the model's own; the others were enrolled from Turbo's voices.
+pub const NANO: &[&str] = &[
+    "adam",
+    "adam_bua",
+    "ai_han",
+    "anh_khoi",
+    "doan_trang",
+    "duc_tri",
+    "huu_quan",
+    "kim_thanh",
+    "mai_anh",
+    "manh_dung",
+    "minh_duc",
+    "minh_quan",
+    "minh_quan_pro",
+    "minh_triet",
+    "my_duyen",
+    "ngoc_huyen",
+    "ngoc_linh",
+    "ngoc_tran",
+    "pham_tuyen",
+    "quang_son",
+    "quynh_anh",
+    "thai_son",
+    "thanh_binh",
+    "thien_tam_duc",
+    "thuc_doan",
+    "thuy_dung",
+    "truc_ly",
+    "xuan_tien",
     "xuan_vinh",
 ];

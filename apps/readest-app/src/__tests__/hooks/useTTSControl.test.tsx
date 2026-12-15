@@ -550,7 +550,7 @@ describe('useTTSControl changing the voice', () => {
     await act(async () => {
       await hookApi!.handleSetVoice('edge:en-US-GuyNeural', 'en', true);
     });
-    expect(controller.setVoice).toHaveBeenCalledWith('edge:en-US-GuyNeural', 'en');
+    expect(controller.setVoice).toHaveBeenCalledWith('edge:en-US-GuyNeural', 'en', true);
     await waitFor(() => expect(controller.start).toHaveBeenCalled());
   });
 

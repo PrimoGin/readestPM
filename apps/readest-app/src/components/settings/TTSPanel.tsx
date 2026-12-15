@@ -30,7 +30,7 @@ import {
   SettingsSwitchRow,
 } from './primitives';
 import OfflineVoices from '@/components/tts/OfflineVoices';
-import { useVieneuStore } from '@/store/vieneuStore';
+import { hasVieneuVoices, useVieneuStore } from '@/store/vieneuStore';
 import CustomTTSServices from './CustomTTSServices';
 import SubPageHeader from './SubPageHeader';
 import TTSVoicesPage from './TTSVoicesPage';
@@ -50,8 +50,8 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
   const hasPremium = isCustomTTSAllowed(token);
   const [showCustomServices, setShowCustomServices] = useState(false);
   const [showOfflineVoices, setShowOfflineVoices] = useState(false);
-  const { status: offlineVoices, refresh: refreshOfflineVoices } = useVieneuStore();
-  const hasOfflineVoices = !!offlineVoices?.installed;
+  const { models: offlineVoices, refresh: refreshOfflineVoices } = useVieneuStore();
+  const hasOfflineVoices = hasVieneuVoices({ models: offlineVoices });
   useEffect(() => {
     void refreshOfflineVoices();
   }, [refreshOfflineVoices]);
@@ -285,13 +285,13 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
           onClick={() => setShowVoices(true)}
           data-setting-id='settings.tts.voices'
         />
-        {offlineVoices?.supported && (
+        {offlineVoices?.turbo.supported && (
           <NavigationRow
             title={_('Offline Voices')}
             status={
               hasOfflineVoices
-                ? _('VieNeu Turbo is on this phone')
-                : _('Download VieNeu Turbo to read without internet')
+                ? _('VieNeu voices are on this phone')
+                : _('Download the VieNeu voices to read without internet')
             }
             onClick={() => setShowOfflineVoices(true)}
           />

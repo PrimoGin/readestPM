@@ -1,0 +1,411 @@
+import clsx from 'clsx';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Virtuoso, VirtuosoGrid } from 'react-virtuoso';
+import SegmentedTabs from '@/components/lucian/SegmentedTabs';
+import { useEnv } from '@/context/EnvContext';
+import { useTranslation } from '@/hooks/useTranslation';
+import type { DownloadChapter } from '@/services/tts/downloadChapters';
+import { parseVieneuVoiceId, vieneuVoiceId } from '@/services/tts/providers/vieneu';
+import { VIENEU_MODELS, type VieneuModel } from '@/services/tts/vieneu';
+import { useSettingsStore } from '@/store/settingsStore';
+import { useVieneuStore } from '@/store/vieneuStore';
+import type { Book } from '@/types/book';
+import { formatAuthors, formatTitle, getCoverFilename } from '@/utils/book';
+import { eventDispatcher } from '@/utils/event';
+import { makeSafeFilename } from '@/utils/misc';
+import { type BookText, openBookText } from './bookText';
+import { playableVoice, readerOf, useBookVoices, voiceForBook } from './bookVoices';
+import { type ExportChapter, useExportQueue } from './exportQueue';
+import { useLookStore } from './lookStore';
+import { BigButton, CheckMark, SwitchRow } from './ui';
+
+// A path component on the phone: 80 characters leave room for the extension
+// and for what MediaStore adds to a duplicate name.
+export const safeName = (name: string) =>
+  makeSafeFilename(
+    name
+      .trim()
+      .replace(/\s*:\s*/g, ' - ')
+      .slice(0, 80),
+  ).replace(/[. ]+$/, '') || '_';
+
+export const chapterFileName = (number: number, count: number, title: string) =>
+  `${String(number).padStart(Math.max(3, String(count).length), '0')} ${safeName(title)}.mp3`;
+
+const FORM_KEY = 'pmExportForm';
+interface Form {
+  single: boolean;
+  tags: boolean;
+}
+const loadForm = (): Form => {
+  try {
+    return { single: false, tags: true, ...JSON.parse(localStorage.getItem(FORM_KEY) ?? '{}') };
+  } catch {
+    return { single: false, tags: true };
+  }
+};
+
+const ROW_HEIGHT = 52;
+
+// Picks chapters of one book and puts them into the export queue.
+const ExportPanel: React.FC<{
+  book: Book;
+  ring?: boolean;
+  onChangeVoice?: () => void;
+  onQueued?: () => void;
+}> = ({ book, ring = false, onChangeVoice, onQueued }) => {
+  const _ = useTranslation();
+  const { appService } = useEnv();
+  const { look } = useLookStore();
+  const { models, refresh } = useVieneuStore();
+  const bookVoices = useBookVoices();
+  const { add, start } = useExportQueue();
+  const [text, setText] = useState<BookText | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [form, setForm] = useState(loadForm);
+  const [model, setModel] = useState<VieneuModel | null>(null);
+  // Chapters read so far while the queue entry is being prepared.
+  const [prepared, setPrepared] = useState<number | null>(null);
+
+  const hash = book.hash;
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+  useEffect(() => {
+    setText(null);
+    setFailed(false);
+    setSelected(new Set());
+    if (!appService) return;
+    let current = true;
+    openBookText(appService, book, useSettingsStore.getState().settings, (n) =>
+      _('Section {{index}}', { index: n }),
+    ).then(
+      (opened) => current && setText(opened),
+      (error) => {
+        console.warn('Could not read the chapters', error);
+        if (current) setFailed(true);
+      },
+    );
+    return () => {
+      current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hash, appService]);
+
+  const changeForm = (changes: Partial<Form>) => {
+    const next = { ...form, ...changes };
+    setForm(next);
+    localStorage.setItem(FORM_KEY, JSON.stringify(next));
+  };
+
+  const chapters = useMemo(() => text?.chapters ?? [], [text]);
+  const chosen = chapters.filter(({ key }) => selected.has(key));
+  const numberOf = (chapter: DownloadChapter) => chapters.indexOf(chapter) + 1;
+
+  const wanted = voiceForBook(bookVoices, hash);
+  const reader = readerOf(wanted);
+  const offered = reader.models.filter((m) => models?.[m].installed);
+  const picked =
+    model && offered.includes(model)
+      ? vieneuVoiceId(model, reader.id)
+      : playableVoice(wanted, models);
+  const voice = picked && parseVieneuVoiceId(picked);
+
+  const toggle = (key: string) =>
+    setSelected((before) => {
+      const next = new Set(before);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  const selectRange = (from: number, to: number) =>
+    setSelected(new Set(chapters.slice(Math.max(0, from - 1), to).map(({ key }) => key)));
+  const first = chosen[0] ? numberOf(chosen[0]) : 1;
+  const last = chosen.length ? numberOf(chosen[chosen.length - 1]!) : 1;
+
+  const queue = async () => {
+    if (!text || !voice || !appService || prepared !== null) return;
+    setPrepared(0);
+    try {
+      const ready: ExportChapter[] = [];
+      for (const chapter of chosen) {
+        const number = numberOf(chapter);
+        const title = chapter.label.trim() || String(number);
+        ready.push({
+          number,
+          title,
+          fileName: chapterFileName(number, chapters.length, title),
+          texts: await text.textOf(chapter),
+        });
+        setPrepared(ready.length);
+      }
+      const title = formatTitle(book.title);
+      const cover = getCoverFilename(book);
+      const hasCover = form.tags && (await appService.exists(cover, 'Books'));
+      await add(
+        {
+          bookHash: hash,
+          title,
+          author: formatAuthors(book.author),
+          folder: `readestPM/${safeName(title)}`,
+          model: voice.model,
+          voice: voice.readerId,
+          tags: form.tags,
+          singleFile: form.single ? `${safeName(title)} ${first}-${last}.mp3` : null,
+          chapters: ready,
+        },
+        hasCover ? await appService.resolveFilePath(cover, 'Books') : null,
+      );
+      await start();
+      setSelected(new Set());
+      eventDispatcher.dispatch('toast', {
+        type: 'success',
+        message: _('{{count}} chapters added to the queue', { count: ready.length }),
+      });
+      onQueued?.();
+    } catch (error) {
+      console.error('Could not queue the book', error);
+      eventDispatcher.dispatch('toast', {
+        type: 'error',
+        message: _('MP3 export failed: {{error}}', {
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      });
+    } finally {
+      setPrepared(null);
+    }
+  };
+
+  if (failed) {
+    return <p className='pm-card px-4 py-6 text-center'>{_('The chapters cannot be read.')}</p>;
+  }
+  if (!text) {
+    return (
+      <p className='pm-card flex items-center justify-center gap-3 px-4 py-6'>
+        <span className='loading loading-spinner loading-sm' />
+        {_('Reading the chapters…')}
+      </p>
+    );
+  }
+
+  const share = chapters.length ? chosen.length / chapters.length : 0;
+  const example = chosen[0] ?? chapters[0];
+  const exampleNumber = example ? numberOf(example) : 1;
+  const listHeight = Math.min(chapters.length, 6.5) * ROW_HEIGHT;
+
+  return (
+    <>
+      {ring && (
+        <div className='text-center'>
+          <div className='relative mx-auto size-56'>
+            <svg viewBox='0 0 232 232' className='absolute inset-0' aria-hidden='true'>
+              <circle
+                cx='116'
+                cy='116'
+                r='105'
+                fill='var(--panel)'
+                stroke='var(--track)'
+                strokeWidth='14'
+              />
+              <circle
+                cx='116'
+                cy='116'
+                r='105'
+                fill='none'
+                stroke='var(--accent)'
+                strokeWidth='14'
+                strokeLinecap='round'
+                pathLength='100'
+                strokeDasharray='100'
+                strokeDashoffset={100 * (1 - share)}
+                transform='rotate(-90 116 116)'
+                style={{
+                  opacity: share ? 1 : 0,
+                  transition: 'stroke-dashoffset .4s var(--ease)',
+                }}
+              />
+            </svg>
+            <img
+              src={`/pm/${look.bird}.png`}
+              alt=''
+              className='absolute inset-11 size-[calc(100%-5.5rem)] object-contain'
+            />
+          </div>
+          <b className='mt-2 block text-xl tracking-tight'>
+            {_('{{count}} of {{total}} chapters', { count: chosen.length, total: chapters.length })}
+          </b>
+        </div>
+      )}
+
+      {voice ? (
+        <div className='pm-card pm-row py-2.5 pe-2.5 ps-4'>
+          <div className='min-w-0 flex-1'>
+            <b className='block truncate'>
+              {_('Voice: {{name}}', { name: readerOf(picked).name })}
+            </b>
+            <small>
+              {voice.model === 'nano' ? _('Light, exports quickly') : _('Heavy, sounds better')}
+            </small>
+          </div>
+          {onChangeVoice && (
+            <button type='button' className='pm-button' onClick={onChangeVoice}>
+              {_('Change Voice')}
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className='pm-card pm-row py-2.5 pe-2.5 ps-4'>
+          <span className='min-w-0 flex-1'>{_('Download a voice before exporting.')}</span>
+          {onChangeVoice && (
+            <button type='button' className='pm-button' onClick={onChangeVoice}>
+              {_('Reading Voices')}
+            </button>
+          )}
+        </div>
+      )}
+      {voice && offered.length > 1 && (
+        <SegmentedTabs
+          label={_('Voice Engine')}
+          options={VIENEU_MODELS.map((value) => ({
+            value,
+            label: value === 'nano' ? _('Light, quick') : _('Heavy, better'),
+          }))}
+          value={voice.model}
+          onChange={setModel}
+        />
+      )}
+
+      <div className='pm-card flex items-center gap-2 p-3'>
+        <label className='min-w-0 flex-1'>
+          <small className='block ps-1'>{_('From chapter')}</small>
+          <input
+            type='number'
+            inputMode='numeric'
+            className='pm-input'
+            min={1}
+            max={chapters.length}
+            value={chosen.length ? first : ''}
+            onChange={(event) => {
+              const from = Number(event.target.value);
+              if (from >= 1) selectRange(from, Math.max(from, last));
+            }}
+          />
+        </label>
+        <label className='min-w-0 flex-1'>
+          <small className='block ps-1'>{_('To chapter')}</small>
+          <input
+            type='number'
+            inputMode='numeric'
+            className='pm-input'
+            min={1}
+            max={chapters.length}
+            value={chosen.length ? last : ''}
+            onChange={(event) => {
+              const to = Number(event.target.value);
+              if (to >= 1) selectRange(Math.min(first, to), to);
+            }}
+          />
+        </label>
+        <button
+          type='button'
+          className='pm-button self-end'
+          onClick={() => (chosen.length ? setSelected(new Set()) : selectRange(1, chapters.length))}
+        >
+          {chosen.length ? _('Deselect') : _('Select All')}
+        </button>
+      </div>
+
+      {ring ? (
+        <VirtuosoGrid
+          style={{ height: Math.min(Math.ceil(chapters.length / 6), 4) * 58, flex: 'none' }}
+          data={chapters}
+          listClassName='grid grid-cols-6 gap-1.5'
+          computeItemKey={(_index, { key }) => key}
+          itemContent={(index, chapter) => (
+            <button
+              type='button'
+              className='pm-chip w-full !rounded-2xl !px-0'
+              style={{ minHeight: 50 }}
+              aria-label={chapter.label}
+              aria-pressed={selected.has(chapter.key)}
+              onClick={() => toggle(chapter.key)}
+            >
+              {index + 1}
+            </button>
+          )}
+        />
+      ) : (
+        <div className='pm-card shrink-0 overflow-hidden'>
+          <Virtuoso
+            style={{ height: listHeight }}
+            data={chapters}
+            fixedItemHeight={ROW_HEIGHT}
+            computeItemKey={(_index, { key }) => key}
+            itemContent={(_index, chapter) => (
+              <button
+                type='button'
+                className='flex w-full items-center gap-3.5 px-4 text-start'
+                style={{ height: ROW_HEIGHT, borderBottom: '1px solid var(--line)' }}
+                aria-pressed={selected.has(chapter.key)}
+                onClick={() => toggle(chapter.key)}
+              >
+                <CheckMark />
+                <span
+                  className={clsx('min-w-0 flex-1 truncate font-semibold')}
+                  style={{ paddingInlineStart: `${Math.min(chapter.depth, 3) * 0.75}rem` }}
+                >
+                  {chapter.label}
+                </span>
+              </button>
+            )}
+          />
+        </div>
+      )}
+
+      <div className='pm-card px-4 py-1.5'>
+        <SwitchRow
+          label={_('One File')}
+          detail={_('Off: one file per chapter')}
+          checked={form.single}
+          onChange={(single) => changeForm({ single })}
+        />
+        <SwitchRow
+          label={_('Add cover and chapter names')}
+          detail={_('In the right order in any music app')}
+          checked={form.tags}
+          onChange={(tags) => changeForm({ tags })}
+        />
+      </div>
+      {example && (
+        <div className='pm-card px-4 py-3.5'>
+          <small className='block'>{_('Saved as')}</small>
+          <b className='block truncate'>
+            {form.single
+              ? `${safeName(formatTitle(book.title))} ${first}-${last}.mp3`
+              : chapterFileName(exampleNumber, chapters.length, example.label)}
+          </b>
+          <small className='block truncate'>
+            {`Music/readestPM/${safeName(formatTitle(book.title))}`}
+          </small>
+        </div>
+      )}
+      {(chosen.length > 0 || prepared !== null) && (
+        <div className='pm-sticky'>
+          <BigButton
+            label={prepared === null ? _('Add to Queue') : _('Preparing…')}
+            detail={
+              prepared === null
+                ? _('{{count}} chapters', { count: chosen.length })
+                : `${prepared}/${chosen.length}`
+            }
+            progress={prepared === null ? null : prepared / Math.max(1, chosen.length)}
+            disabled={!voice}
+            onClick={() => void queue()}
+          />
+        </div>
+      )}
+    </>
+  );
+};
+
+export default ExportPanel;

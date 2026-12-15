@@ -1,18 +1,30 @@
-// The offline Vietnamese voices: VieNeu-TTS v3 Turbo, downloaded to the phone
-// once and run there by src-tauri/src/vieneu.rs. Android only.
+// The offline Vietnamese voices: VieNeu-TTS v3, downloaded to the phone once and
+// run there by src-tauri/src/vieneu.rs. Android only. Turbo sounds best; Nano is
+// smaller and quicker.
 
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { isTauriAppPlatform } from '@/services/environment';
 import { getOSPlatform } from '@/utils/misc';
 
+export type VieneuModel = 'turbo' | 'nano';
+
+export const VIENEU_MODELS: VieneuModel[] = ['nano', 'turbo'];
+
+// Engine ids. Turbo's has no suffix: saved choices carry it.
 export const VIENEU_TTS_ENGINE = 'vieneu-tts';
+export const VIENEU_NANO_TTS_ENGINE = 'vieneu-nano-tts';
+
+export const vieneuEngineId = (model: VieneuModel) =>
+  model === 'turbo' ? VIENEU_TTS_ENGINE : VIENEU_NANO_TTS_ENGINE;
 
 export interface VieneuStatus {
   // The phone can run the model.
   supported: boolean;
   installed: boolean;
   installing: boolean;
-  // Downloaded so far, also of an unfinished download.
+  // An earlier download of this model stopped halfway.
+  started: boolean;
+  // Downloaded so far, with what the models share.
   bytes: number;
   totalBytes: number;
 }
@@ -27,6 +39,7 @@ const UNSUPPORTED: VieneuStatus = {
   supported: false,
   installed: false,
   installing: false,
+  started: false,
   bytes: 0,
   totalBytes: 0,
 };
@@ -34,39 +47,51 @@ const UNSUPPORTED: VieneuStatus = {
 // What installVieneu rejects with after cancelVieneuInstall.
 export const VIENEU_INSTALL_CANCELLED = 'cancelled';
 
-export const getVieneuStatus = async (): Promise<VieneuStatus> => {
+export const getVieneuStatus = async (model: VieneuModel): Promise<VieneuStatus> => {
   if (!isTauriAppPlatform() || getOSPlatform() !== 'android') return UNSUPPORTED;
   try {
-    return await invoke<VieneuStatus>('vieneu_status');
+    return await invoke<VieneuStatus>('vieneu_status', { model });
   } catch (error) {
     console.warn('No VieNeu voices in this build', error);
     return UNSUPPORTED;
   }
 };
 
-export const installVieneu = (onBytes: (bytes: number) => void): Promise<void> =>
-  invoke('vieneu_install', { onBytes: new Channel<number>(onBytes) });
+export const installVieneu = (
+  model: VieneuModel,
+  onBytes: (bytes: number) => void,
+): Promise<void> => invoke('vieneu_install', { model, onBytes: new Channel<number>(onBytes) });
 
-export const cancelVieneuInstall = (): Promise<void> => invoke('vieneu_cancel_install');
+export const cancelVieneuInstall = (model: VieneuModel): Promise<void> =>
+  invoke('vieneu_cancel_install', { model });
 
-export const removeVieneu = (): Promise<void> => invoke('vieneu_remove');
+export const removeVieneu = (model: VieneuModel): Promise<void> =>
+  invoke('vieneu_remove', { model });
 
 // Frees the model's memory until the next sentence.
-export const unloadVieneu = (): Promise<void> => invoke('vieneu_unload');
+export const unloadVieneu = (model: VieneuModel): Promise<void> =>
+  invoke('vieneu_unload', { model });
 
 // Also remembers the fastest setting on the phone.
 export const measureVieneu = (
+  model: VieneuModel,
   voice: string,
   onResult: (result: VieneuMeasurement) => void,
 ): Promise<void> =>
-  invoke('vieneu_measure', { voice, onResult: new Channel<VieneuMeasurement>(onResult) });
+  invoke('vieneu_measure', { model, voice, onResult: new Channel<VieneuMeasurement>(onResult) });
 
 // Empty when the text holds nothing to say.
 export const synthesizeVieneu = async (
+  model: VieneuModel,
   text: string,
   voice: string,
   format: 'wav' | 'mp3',
 ): Promise<Uint8Array<ArrayBuffer>> => {
-  const data = await invoke<ArrayBuffer | number[]>('vieneu_synthesize', { text, voice, format });
+  const data = await invoke<ArrayBuffer | number[]>('vieneu_synthesize', {
+    model,
+    text,
+    voice,
+    format,
+  });
   return new Uint8Array(data);
 };

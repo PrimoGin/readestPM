@@ -44,6 +44,8 @@ interface StreamProps {
   ) => ReactNode;
   footerHeight?: number;
   onScrollerRef?: (element: HTMLElement | Window | null) => void;
+  /** Scrolls with the rows, above them. */
+  header?: ReactNode;
   importAction?: ReactNode;
   importTile?: ReactNode;
   pageNavigation?: boolean;
@@ -275,6 +277,7 @@ export const BookshelfCarousel = ({
 };
 interface StreamContext {
   height: number;
+  header?: ReactNode;
   action?: ReactNode;
   scale: number;
 }
@@ -300,8 +303,11 @@ const StreamFooter = ({ context }: { context?: StreamContext }) => (
     {context?.action && <div className='transform-wrapper'>{context.action}</div>}
   </div>
 );
+const StreamHeader = ({ context }: { context?: StreamContext }) =>
+  context?.header ? <div className='transform-wrapper'>{context.header}</div> : null;
 const COMPONENTS: Components<StreamRow, StreamContext> = {
   Item: StreamItem,
+  Header: StreamHeader,
   Footer: StreamFooter,
 };
 interface VirtuosoShelfProps {
@@ -311,6 +317,7 @@ interface VirtuosoShelfProps {
   scale: number;
   overscan: number;
   footerHeight: number;
+  header?: ReactNode;
   importAction?: ReactNode;
   handleScrollerRef: (element: HTMLElement | Window | null) => void;
   setStart: (atTop: boolean) => void;
@@ -324,6 +331,7 @@ const VirtuosoShelf = ({
   scale,
   overscan,
   footerHeight,
+  header,
   importAction,
   handleScrollerRef,
   setStart,
@@ -361,8 +369,8 @@ const VirtuosoShelf = ({
   const [renderedRows, setRenderedRows] = useState<StreamRow[] | null>(null);
   const showAction = renderedRows === rows || rows.length === 0;
   const context = useMemo(
-    () => ({ height: footerHeight, action: showAction ? importAction : undefined, scale }),
-    [footerHeight, importAction, showAction, scale],
+    () => ({ height: footerHeight, header, action: showAction ? importAction : undefined, scale }),
+    [footerHeight, header, importAction, showAction, scale],
   );
   return (
     // Hide native scrollbars before the deferred overlay initializes.
@@ -398,6 +406,7 @@ export default function BookshelfStream({
   renderItem,
   footerHeight = 34,
   onScrollerRef,
+  header,
   importAction,
   importTile,
   pageDurations,
@@ -540,6 +549,7 @@ export default function BookshelfStream({
           scale={scale}
           overscan={overscan}
           footerHeight={footerHeight}
+          header={header}
           importAction={importAction}
           handleScrollerRef={handleScrollerRef}
           setStart={setStart}

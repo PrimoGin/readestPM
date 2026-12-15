@@ -7,6 +7,7 @@ import {
 } from './providers/openaiCompatible';
 import { ReadestVoiceProvider } from './providers/readest';
 import { VieneuSpeechProvider } from './providers/vieneu';
+import { VIENEU_MODELS } from './vieneu';
 import { MULTILINGUAL_LANG, type TTSVoice, type TTSVoicesGroup } from './types';
 import { groupProviderVoices as group } from './voiceGroups';
 import { getNativeClient, READEST_TTS_ENGINE } from './voicePreview';
@@ -35,7 +36,7 @@ export const loadVoiceLibrary = async ({
   const edge = new EdgeSpeechProvider();
   const readest = new ReadestVoiceProvider();
   const custom = new OpenAICompatibleSpeechProvider(customServices, async () => customAllowed);
-  const vieneu = new VieneuSpeechProvider();
+  const vieneu = VIENEU_MODELS.map((model) => new VieneuSpeechProvider(model));
   const web = new WebSpeechClient();
   const native =
     appService?.isAndroidApp || appService?.isIOSApp || appService?.isLinuxApp
@@ -45,7 +46,7 @@ export const loadVoiceLibrary = async ({
     edge.getAllVoices(),
     readest.getAllVoices().catch(() => [] as TTSVoice[]),
     custom.getAllVoices().catch(() => [] as TTSVoice[]),
-    vieneu.getAllVoices(),
+    Promise.all(vieneu.map((provider) => provider.getAllVoices())),
     web.init(),
     native && !native.initialized ? native.init().catch(() => false) : null,
   ]);
@@ -54,7 +55,7 @@ export const loadVoiceLibrary = async ({
     ...(native?.initialized ? await native.getAllVoices() : []),
   ];
   const languages = new Set(
-    [...customVoices, ...readestVoices, ...vieneuVoices, ...edgeVoices, ...systemVoices]
+    [...customVoices, ...readestVoices, ...vieneuVoices.flat(), ...edgeVoices, ...systemVoices]
       .map((voice) => voice.lang.split('-')[0]!.toLowerCase())
       .filter((lang) => lang && lang !== MULTILINGUAL_LANG),
   );
@@ -64,7 +65,9 @@ export const loadVoiceLibrary = async ({
       [
         ...group(custom, CUSTOM_TTS_PROVIDER_ID, customVoices, lang, false),
         ...group(readest, READEST_TTS_ENGINE, readestVoices, lang, false),
-        ...group(vieneu, vieneu.id, vieneuVoices, lang, false),
+        ...vieneu.flatMap((provider, i) =>
+          group(provider, provider.id, vieneuVoices[i]!, lang, false),
+        ),
         ...group(edge, edge.id, edgeVoices, lang, false),
         ...(native?.initialized ? await native.getVoices(lang) : []),
         ...(await web.getVoices(lang)),

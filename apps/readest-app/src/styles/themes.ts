@@ -1,4 +1,5 @@
 import tinycolor from 'tinycolor2';
+import { BIRDS, type Ground, shadesOf, themeNameOf } from '../pm/birds';
 
 export type BaseColor = {
   bg: string;
@@ -36,6 +37,8 @@ export type Theme = {
     dark: Palette;
   };
   isCustomizable?: boolean;
+  // Not offered in the theme settings.
+  hidden?: boolean;
 };
 
 export type CustomTheme = {
@@ -236,6 +239,28 @@ export const themes = [
       dark: generateDarkPalette({ fg: '#f6e1d7', bg: '#3c2b25', primary: '#ff9c94' }),
     },
   },
+  ...BIRDS.flatMap((bird) =>
+    (['color', 'white'] as Ground[]).map((ground) => {
+      const palette = (dark: boolean) => {
+        const { page, ink, accents, ...shades } = shadesOf(bird, ground, dark);
+        const generate = dark ? generateDarkPalette : generateLightPalette;
+        return {
+          ...generate({ bg: page, fg: ink, primary: accents[0] }),
+          'base-200': shades.control,
+          'base-300': shades.track,
+          'neutral-content': shades.softInk,
+        };
+      };
+      const name = { bunting: _('Bunting'), kingfisher: _('Kingfisher'), swallow: _('Swallow') };
+      return {
+        name: themeNameOf(bird, ground),
+        label: name[bird],
+        colors: { light: palette(false), dark: palette(true) },
+        // Chosen in readestPM's own settings.
+        hidden: true,
+      };
+    }),
+  ),
 ] as Theme[];
 
 // The reader theme until one is picked: Contrast on e-ink devices.

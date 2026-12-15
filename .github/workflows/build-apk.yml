@@ -1,18 +1,19 @@
-# Builds this fork's Android APK (arm64) and attaches it to a release.
+# Builds readestPM, this fork's Android app (arm64), and attaches it to a release,
+# where the app itself finds its updates (src/pm/appUpdate.ts).
 # Upstream's release.yml needs upstream's secrets, so it is not used here.
-name: Build APK (MP3 export)
+name: Build readestPM
 
 on:
   workflow_dispatch:
   push:
-    branches: [feat/export-mp3, feat/vieneu-turbo]
+    branches: [feat/vieneu-turbo]
     paths-ignore: ['.github/workflows/vieneu-engine.yml']
 
 permissions:
   contents: write
 
 concurrency:
-  group: build-mp3-apk
+  group: build-apk
   cancel-in-progress: true
 
 jobs:
@@ -22,6 +23,8 @@ jobs:
     env:
       # "<password>:<keystore, base64>", one line; the key alias is readest.
       SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
+      PM_VERSION: '1.0'
+      ONNXRUNTIME: '1.22.0'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -50,14 +53,14 @@ jobs:
 
       - name: test the added features
         working-directory: apps/readest-app
-        run: pnpm test --run src/__tests__/services/tts/audio-export.test.ts src/__tests__/components/tts src/__tests__/utils/style.test.ts src/__tests__/services/tts-vieneu-provider.test.ts src/__tests__/services/tts-controller-readest.test.ts src/__tests__/store/vieneu-store.test.ts
+        run: pnpm test --run src/__tests__/services/tts/audio-export.test.ts src/__tests__/components/tts src/__tests__/utils/style.test.ts src/__tests__/services/tts-vieneu-provider.test.ts src/__tests__/services/tts-controller-readest.test.ts src/__tests__/store/vieneu-store.test.ts src/__tests__/pm
 
       - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
         with:
           targets: aarch64-linux-android
       - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
         with:
-          key: mp3-apk
+          key: apk
 
       # The offline voices' engine, built for phones with 2018 or later cores;
       # the app checks the processor before loading it.
@@ -70,6 +73,15 @@ jobs:
           "$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded \
             "$RUNNER_TEMP/engine/libaudiocpp.so"
 
+      - name: fetch the light voices' engine
+        run: |
+          aar="onnxruntime-android-$ONNXRUNTIME.aar"
+          base="https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/$ONNXRUNTIME"
+          cd "$RUNNER_TEMP"
+          curl -fsSLO --retry 3 "$base/$aar"
+          echo "$(curl -fsSL --retry 3 "$base/$aar.sha1")  $aar" | sha1sum -c
+          unzip -jo "$aar" jni/arm64-v8a/libonnxruntime.so -d engine
+
       - name: build
         working-directory: apps/readest-app
         env:
@@ -78,16 +90,17 @@ jobs:
           set -euo pipefail
           # The official updater would offer an APK signed with another key.
           printf 'NEXT_PUBLIC_APP_PLATFORM=tauri\nNEXT_PUBLIC_DISABLE_UPDATER=true\n' > .env.local
+          printf 'NEXT_PUBLIC_PM_VERSION=%s\nNEXT_PUBLIC_PM_BUILD=%s\n' "$PM_VERSION" "$GITHUB_RUN_NUMBER" >> .env.local
 
           rm -rf src-tauri/gen/android
           pnpm tauri android init
-          pnpm tauri icon ../../data/icons/readest-book.png
+          pnpm tauri icon ../../data/icons/readestpm.png
           git checkout .
 
           strings=src-tauri/gen/android/app/src/main/res/values/strings.xml
           cat "$strings"
-          sed -i -E 's#(name="(app_name|main_activity_title)"[^>]*>)[^<]*<#\1Readest MP3<#' "$strings"
-          grep -q 'Readest MP3' "$strings"
+          sed -i -E 's#(name="(app_name|main_activity_title)"[^>]*>)[^<]*<#\1readestPM<#' "$strings"
+          grep -q 'readestPM' "$strings"
 
           keystore="$RUNNER_TEMP/release.jks"
           if [ -n "$SIGNING_KEY" ]; then
@@ -102,26 +115,27 @@ jobs:
             KEY_PASSWORD=$(openssl rand -hex 16)
             echo "::add-mask::$KEY_PASSWORD"
             keytool -genkeypair -keystore "$keystore" -storepass "$KEY_PASSWORD" -keypass "$KEY_PASSWORD" \
-              -alias readest -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Readest MP3"
+              -alias readest -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=readestPM"
           fi
           printf 'keyAlias=readest\npassword=%s\nstoreFile=%s\n' "$KEY_PASSWORD" "$keystore" \
             > src-tauri/gen/android/keystore.properties
 
           libs=src-tauri/gen/android/app/src/main/jniLibs/arm64-v8a
           mkdir -p "$libs"
-          cp "$RUNNER_TEMP/engine/libaudiocpp.so" "$libs/"
+          cp "$RUNNER_TEMP"/engine/{libaudiocpp,libonnxruntime}.so "$libs/"
 
           pnpm tauri android build -t aarch64
           apk=src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk
-          unzip -l "$apk" | grep lib/arm64-v8a/libaudiocpp.so
-          cp "$apk" "$RUNNER_TEMP/Readest-MP3-arm64.apk"
+          unzip -l "$apk" > "$RUNNER_TEMP/files.txt"
+          grep lib/arm64-v8a/libaudiocpp.so "$RUNNER_TEMP/files.txt"
+          grep lib/arm64-v8a/libonnxruntime.so "$RUNNER_TEMP/files.txt"
+          cp "$apk" "$RUNNER_TEMP/readestPM-arm64.apk"
 
       - name: publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(jq -r .version apps/readest-app/package.json)
-          gh release create "mp3-v$version-${{ github.run_number }}" "$RUNNER_TEMP/Readest-MP3-arm64.apk" \
+          gh release create "readestpm-v$PM_VERSION-$GITHUB_RUN_NUMBER" "$RUNNER_TEMP/readestPM-arm64.apk" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Readest MP3 $version (${{ github.run_number }})" \
-            --notes "Readest $version plus MP3 export and offline Vietnamese voices (VieNeu-TTS v3 Turbo, downloaded in the app), for arm64 Android 8 or later. Unofficial build; source is this repository (AGPL-3.0)."
+            --title "readestPM $PM_VERSION ($GITHUB_RUN_NUMBER)" \
+            --notes-file .github/readestpm-notes.md

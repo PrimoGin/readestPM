@@ -27,12 +27,13 @@ import { MEDIA_OVERLAY_VOICE_ID } from '@/services/tts/mediaOverlay';
 import type { TTSLoopState } from '@/services/tts/TTSController';
 import { saveSysSettings, saveViewSettings } from '@/helpers/settings';
 import { useEnv } from '@/context/EnvContext';
+import { useBookDataStore } from '@/store/bookDataStore';
 import { useAuth } from '@/context/AuthContext';
 import { useReaderStore } from '@/store/readerStore';
 import { useBookProgress } from '@/store/readerProgressStore';
 import { useBookData } from '@/store/bookDataStore';
 import { useSettingsStore } from '@/store/settingsStore';
-import { useVieneuStore } from '@/store/vieneuStore';
+import { hasVieneuVoices, useVieneuStore } from '@/store/vieneuStore';
 import { TranslationFunc, useTranslation } from '@/hooks/useTranslation';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { useQuotaStats } from '@/hooks/useQuotaStats';
@@ -68,10 +69,10 @@ import { TTSLyrics, useTTSLyrics } from './useTTSLyrics';
 import { usePlayerResize } from './usePlayerResize';
 import SpeedRuler, { formatRate } from './SpeedRuler';
 import TTSChaptersView from './TTSChaptersView';
-import TTSExportView from './TTSExportView';
+import ExportPanel from '@/pm/ExportPanel';
+import QueueList from '@/pm/QueueList';
 import { TTS_STOP_AT_CHAPTER_END } from '@/services/tts/TTSSessionManager';
 import type { UseTTSDownloadsResult } from '@/app/reader/hooks/useTTSDownloads';
-import type { UseTTSExportResult } from '@/app/reader/hooks/useTTSExport';
 
 type SheetView = 'main' | 'speed' | 'voice' | 'offline' | 'timer' | 'chapters' | 'export';
 
@@ -152,7 +153,6 @@ type TTSPlayerSheetProps = {
   onGetLyricPage: (index: number) => Promise<PageInfo | null>;
   onPlayFromLyric: (index: number) => Promise<void>;
   downloads: UseTTSDownloadsResult;
-  exporter: UseTTSExportResult;
   activeSectionIndex: number | null;
 };
 
@@ -202,12 +202,11 @@ const TTSPlayerSheet = ({
   onGetLyricPage,
   onPlayFromLyric,
   downloads,
-  exporter,
   activeSectionIndex,
 }: TTSPlayerSheetProps) => {
   const _ = useTranslation();
   const router = useAppRouter();
-  const { envConfig } = useEnv();
+  const { envConfig, appService } = useEnv();
   const { user } = useAuth();
   const { getViewSettings, setViewSettings } = useReaderStore();
   const progress = useBookProgress(bookKey);
@@ -231,6 +230,9 @@ const TTSPlayerSheet = ({
   // the title.
   const [coverFailed, setCoverFailed] = useState(false);
   const [view, setView] = useState<SheetView>('main');
+  // In the export view: the waiting books, after adding this one.
+  const [showQueue, setShowQueue] = useState(false);
+  const exportBook = useBookDataStore((state) => state.getBookData(bookKey)?.book);
   const [voiceGroups, setVoiceGroups] = useState<TTSVoicesGroup[]>([]);
   // The voice view's engine ('' for all of them) and filter text.
   const [voiceSection, setVoiceSection] = useState('');
@@ -238,8 +240,8 @@ const TTSPlayerSheet = ({
   // ('' for the language being read).
   const [voiceLanguage, setVoiceLanguage] = useState('');
   const [voiceQuery, setVoiceQuery] = useState('');
-  const { status: offlineVoices, refresh: refreshOfflineVoices } = useVieneuStore();
-  const hasOfflineVoices = !!offlineVoices?.installed;
+  const { models: offlineVoices, refresh: refreshOfflineVoices } = useVieneuStore();
+  const hasOfflineVoices = hasVieneuVoices({ models: offlineVoices });
   const [rate, setRate] = useState(viewSettings?.ttsRate ?? 1.0);
   const [selectedVoice, setSelectedVoice] = useState('');
   // Previews read the page being read aloud, else a sample in the voice's
@@ -916,20 +918,21 @@ const TTSPlayerSheet = ({
               <MdChevronRight size={iconSize24} className='shrink-0 rtl:-scale-x-100' />
             </button>
           )}
-          {!isNarrating && exporter.supported && downloads.chapters.length > 0 && (
+          {!isNarrating && appService?.isAndroidApp && exportBook && (
             <button
               type='button'
               aria-label={_('Export MP3')}
-              onClick={() => setView('export')}
+              onClick={() => {
+                setShowQueue(false);
+                setView('export');
+              }}
               className='not-eink:bg-base-200 eink-bordered flex w-full items-center gap-3 rounded-xl px-3 py-2.5'
             >
               <MdAudioFile size={iconSize24} className='shrink-0' />
               <div className='flex min-w-0 flex-1 flex-col items-start'>
                 <span className='text-sm font-semibold'>{_('Export MP3')}</span>
                 <span className='text-base-content/60 line-clamp-1 text-start text-xs'>
-                  {exporter.progress
-                    ? _('Exporting…')
-                    : _('Save the book as audio files on this device')}
+                  {_('Save the book as audio files on this device')}
                 </span>
               </div>
               <MdChevronRight size={iconSize24} className='shrink-0 rtl:-scale-x-100' />
@@ -937,8 +940,18 @@ const TTSPlayerSheet = ({
           )}
         </div>
       )}
-      {view === 'export' && (
-        <TTSExportView chapters={downloads.chapters} lang={ttsLang} exporter={exporter} />
+      {view === 'export' && exportBook && (
+        <div className='pm flex w-full flex-col gap-3.5 px-1 pb-4'>
+          {showQueue ? (
+            <QueueList />
+          ) : (
+            <ExportPanel
+              book={exportBook}
+              onChangeVoice={() => setView('voice')}
+              onQueued={() => setShowQueue(true)}
+            />
+          )}
+        </div>
       )}
       {view === 'chapters' && (
         <TTSChaptersView
@@ -999,13 +1012,13 @@ const TTSPlayerSheet = ({
                 options={sections}
               />
             </SettingsRow>
-            {offlineVoices?.supported && (
+            {offlineVoices?.turbo.supported && (
               <NavigationRow
                 title={_('Offline Voices')}
                 status={
                   hasOfflineVoices
-                    ? _('VieNeu Turbo is on this phone')
-                    : _('Download VieNeu Turbo to read without internet')
+                    ? _('VieNeu voices are on this phone')
+                    : _('Download the VieNeu voices to read without internet')
                 }
                 onClick={() => setView('offline')}
               />
