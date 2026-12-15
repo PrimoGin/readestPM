@@ -176,10 +176,12 @@ impl Engine {
             if request.0.is_null() {
                 return Err(api.error());
             }
+            // No language: the phonemes already settle the pronunciation, and
+            // the model knows no language ids.
             api.check((api.request_set_text)(
                 request.0,
                 phonemes.as_ptr(),
-                language.as_ptr(),
+                ptr::null(),
             ))?;
             for (key, value) in options {
                 let (key, value) = (c_string(key)?, c_string(&value)?);
