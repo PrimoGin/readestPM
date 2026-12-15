@@ -28,3 +28,5 @@ required-features = ["bench"]
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread"] }
+
+[workspace]
