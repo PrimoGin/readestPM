@@ -236,3 +236,4 @@ windows = { version = "0.61", features = [
 
 [target.'cfg(target_os = "android")'.dependencies]
 libc = "0.2"
+vieneu-tts = { path = "./crates/vieneu-tts" }

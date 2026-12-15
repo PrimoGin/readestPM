@@ -1,0 +1,104 @@
+// The offline Vietnamese voices (VieNeu-TTS v3 Turbo). The engine and its
+// files are in crates/vieneu-tts; these commands only carry its answers to JS.
+// Only Android builds ship the native library, see build-mp3-apk.yml.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use tauri::ipc::{Channel, Response};
+use tauri::{AppHandle, Manager, Runtime, State};
+use vieneu_tts::service::{Format, Measurement, Service, Status};
+
+pub struct Vieneu(Arc<Service>);
+
+pub fn init<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
+    let dir = app
+        .path()
+        .app_local_data_dir()?
+        .join("tts-models")
+        .join("vieneu-v3-turbo");
+    app.manage(Vieneu(Arc::new(Service::new(dir))));
+    Ok(())
+}
+
+/// Runs a blocking call off the threads that answer the UI.
+async fn blocking<T: Send + 'static>(
+    state: State<'_, Vieneu>,
+    work: impl FnOnce(&Service) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    let service = state.0.clone();
+    tauri::async_runtime::spawn_blocking(move || work(&service))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn vieneu_status(state: State<'_, Vieneu>) -> Result<Status, String> {
+    blocking(state, |service| Ok(service.status())).await
+}
+
+#[tauri::command]
+pub async fn vieneu_install(
+    state: State<'_, Vieneu>,
+    on_bytes: Channel<u64>,
+) -> Result<(), String> {
+    let client = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(20))
+        // A stalled connection; the whole download may take long.
+        .read_timeout(Duration::from_secs(30))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let sent = std::sync::atomic::AtomicU64::new(0);
+    state
+        .0
+        .install(&client, |bytes| {
+            use std::sync::atomic::Ordering::Relaxed;
+            // About 500 messages for the whole download, not one per packet.
+            if bytes.abs_diff(sent.load(Relaxed)) >= 500_000 {
+                sent.store(bytes, Relaxed);
+                let _ = on_bytes.send(bytes);
+            }
+        })
+        .await
+}
+
+#[tauri::command]
+pub fn vieneu_cancel_install(state: State<'_, Vieneu>) {
+    state.0.cancel_install();
+}
+
+#[tauri::command]
+pub async fn vieneu_remove(state: State<'_, Vieneu>) -> Result<(), String> {
+    blocking(state, Service::remove).await
+}
+
+#[tauri::command]
+pub async fn vieneu_unload(state: State<'_, Vieneu>) -> Result<(), String> {
+    blocking(state, |service| {
+        service.unload();
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn vieneu_synthesize(
+    state: State<'_, Vieneu>,
+    text: String,
+    voice: String,
+    format: Format,
+) -> Result<Response, String> {
+    blocking(state, move |service| {
+        service.synthesize(&text, &voice, format)
+    })
+    .await
+    .map(Response::new)
+}
+
+#[tauri::command]
+pub async fn vieneu_measure(
+    state: State<'_, Vieneu>,
+    voice: String,
+) -> Result<Vec<Measurement>, String> {
+    blocking(state, move |service| service.measure(&voice)).await
+}

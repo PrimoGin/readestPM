@@ -29,36 +29,22 @@ jobs:
           ./build-audiocpp.sh /tmp/dotprod armv8.2-a+dotprod+fp16
           AUDIOCPP_SRC=/tmp/dotprod/audio.cpp ./build-audiocpp.sh /tmp/i8mm armv8.6-a+dotprod+fp16+i8mm
           ls -l /tmp/*/libaudiocpp.so
-      - name: fetch the model and the dictionary
-        run: |
-          pip install --break-system-packages -q huggingface_hub faster-whisper
-          python3 - <<'PY'
-          import json, os
-          from huggingface_hub import HfApi, snapshot_download
-          repo = 'pnnbao-ump/VieNeu-TTS-v3-Turbo'
-          info = HfApi().model_info(repo, files_metadata=True)
-          print('revision', info.sha)
-          for f in info.siblings:
-              if f.rfilename.startswith('gguf/') and ('voices/' not in f.rfilename or 'manifest' in f.rfilename or 'xuan_vinh' in f.rfilename):
-                  print(f.rfilename, f.size, f.lfs.sha256 if f.lfs else '')
-          path = snapshot_download(repo, revision=info.sha, allow_patterns=['gguf/vieneu-v3-turbo-q8_0.gguf', 'gguf/voices/*'], local_dir='/tmp/model')
-          print(open('/tmp/model/gguf/voices/manifest.json').read()[:6000])
-          PY
-          git clone -q --depth 1 https://github.com/pnnbao97/sea-g2p /tmp/sea-g2p
       - name: speak
         run: |
+          pip install --break-system-packages -q faster-whisper
           lscpu | grep -E 'Model name|Flags|^CPU\(s\)'
-          cargo build --release
-          export SEA_G2P_DICT=/tmp/sea-g2p/python/sea_g2p/sea_g2p.bin
-          cargo test --release
+          # Out of the app's workspace, which needs the submodules.
+          cp -r . /tmp/crate && cd /tmp/crate
+          cargo build --release --features bench
           set -o pipefail
           for level in dotprod i8mm; do
             for threads in 2 4; do
               echo "== $level, $threads threads"
-              target/release/bench /tmp/$level/libaudiocpp.so /tmp/model/gguf/vieneu-v3-turbo-q8_0.gguf \
-                "$SEA_G2P_DICT" /tmp/model/gguf/voices/xuan_vinh sample.txt /tmp/$level-$threads.wav $threads 2>&1 | grep -v '^\[' | tail -12
+              target/release/bench /tmp/$level/libaudiocpp.so /tmp/model xuan_vinh sample.txt \
+                /tmp/$level-$threads.wav $threads 2>&1 | grep -v '^\[' | tail -12
             done
           done
+          SEA_G2P_DICT=/tmp/model/sea_g2p.bin cargo test --release
       - name: listen
         run: |
           python3 - <<'PY'
@@ -76,7 +62,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: speech
-          path: /tmp/*-4.wav
+          path: |
+            /tmp/*-4.wav
+            /tmp/*-4.mp3
 
   android:
     runs-on: ubuntu-latest
@@ -98,4 +86,7 @@ jobs:
           "$tools/llvm-readelf" -d /tmp/android/libaudiocpp.so | grep -E 'NEEDED|SONAME'
           rustup target add aarch64-linux-android
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$tools/aarch64-linux-android26-clang"
+          # The MP3 encoder is C.
+          export CC_aarch64_linux_android="$tools/aarch64-linux-android26-clang" AR_aarch64_linux_android="$tools/llvm-ar"
+          cp -r . /tmp/crate && cd /tmp/crate
           cargo build --release --target aarch64-linux-android

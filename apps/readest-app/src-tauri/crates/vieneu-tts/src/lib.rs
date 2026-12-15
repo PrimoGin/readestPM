@@ -1,7 +1,11 @@
 //! On-device VieNeu-TTS v3 Turbo. Text becomes phonemes with sea-g2p, and
 //! audio.cpp turns the phonemes into 48 kHz speech.
 
+pub mod encode;
 mod ffi;
+pub mod install;
+pub mod service;
+pub mod voices;
 
 use std::ffi::{CString, OsStr};
 use std::panic::{catch_unwind, AssertUnwindSafe};

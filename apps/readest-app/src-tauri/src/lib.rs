@@ -67,6 +67,8 @@ mod sentry_config;
 mod spawn_fresh_browser;
 mod transfer_file;
 mod tts_pack;
+#[cfg(target_os = "android")]
+mod vieneu;
 mod web_browser;
 #[cfg(desktop)]
 mod window_state;
@@ -694,6 +696,20 @@ pub fn run() {
             dir_scanner::read_dir,
             backup_zip::write_backup_zip,
             tts_pack::tts_write_pack,
+            #[cfg(target_os = "android")]
+            vieneu::vieneu_status,
+            #[cfg(target_os = "android")]
+            vieneu::vieneu_install,
+            #[cfg(target_os = "android")]
+            vieneu::vieneu_cancel_install,
+            #[cfg(target_os = "android")]
+            vieneu::vieneu_remove,
+            #[cfg(target_os = "android")]
+            vieneu::vieneu_unload,
+            #[cfg(target_os = "android")]
+            vieneu::vieneu_synthesize,
+            #[cfg(target_os = "android")]
+            vieneu::vieneu_measure,
             backup_zip::extract_backup_zip,
             epub_parser::parse_epub_metadata,
             epub_parser::extract_epub_cover_full,
@@ -849,6 +865,8 @@ pub fn run() {
                 app.manage(discord_client);
             }
             app.manage(localsend::LocalSendState::default());
+            #[cfg(target_os = "android")]
+            vieneu::init(app.handle())?;
 
             #[cfg(desktop)]
             {
