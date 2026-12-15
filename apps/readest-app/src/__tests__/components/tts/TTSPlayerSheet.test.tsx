@@ -625,7 +625,7 @@ describe('TTSPlayerSheet', () => {
     );
     await waitFor(() => expect(screen.getByText('Down the rabbit hole.')).toBeTruthy());
     // The artwork steps aside into a thumbnail so the transcript gets the room.
-    expect(container.querySelector('img')?.className).toContain('h-12');
+    expect(container.querySelector('img')?.className).toContain('h-14');
   });
 
   test('A−/A+ step the lyric font size and the choice is kept', async () => {
@@ -712,7 +712,7 @@ describe('TTSPlayerSheet', () => {
       <TTSPlayerSheet {...makeProps({ supportsLyrics: true, onGetLyrics })} />,
     );
     await waitFor(() => expect(onGetLyrics).toHaveBeenCalled());
-    await waitFor(() => expect(container.querySelector('img')?.className).toContain('h-32'));
+    await waitFor(() => expect(container.querySelector('img')?.className).toContain('h-36'));
   });
 
   test('an engine without sentence alignment never asks for a transcript', async () => {

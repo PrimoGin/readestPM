@@ -222,9 +222,11 @@ describe('TTSMiniPlayer', () => {
   test('play and pause glyphs share a size so toggling does not shift the row', () => {
     viewSettingsOverride = { ttsPlayerStyle: 'minimal' };
     const { rerender } = render(<TTSMiniPlayer {...makeProps({ isPlaying: true })} />);
-    const pauseWidth = screen.getByLabelText('Pause').querySelector('svg')?.getAttribute('width');
+    const widthOf = (label: string) =>
+      screen.getByLabelText(label).querySelector('span')?.style.width;
+    const pauseWidth = widthOf('Pause');
     rerender(<TTSMiniPlayer {...makeProps({ isPlaying: false })} />);
-    const playWidth = screen.getByLabelText('Play').querySelector('svg')?.getAttribute('width');
+    const playWidth = widthOf('Play');
     expect(pauseWidth).toBeTruthy();
     expect(playWidth).toBe(pauseWidth);
   });
