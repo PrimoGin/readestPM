@@ -44,7 +44,7 @@ jobs:
                 /tmp/$level-$threads.wav $threads 2>&1 | grep -v '^\[' | tail -12
             done
           done
-          SEA_G2P_DICT=/tmp/model/sea_g2p.bin cargo test --release
+          SEA_G2P_DICT=/tmp/sea_g2p.bin cargo test --release
       - name: listen
         run: |
           python3 - <<'PY'
