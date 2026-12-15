@@ -6,6 +6,9 @@ edition = "2021"
 rust-version = "1.82"
 publish = false
 
+# Its own workspace: building it must not need the app's submodules.
+[workspace]
+
 # Kept free of tauri so it builds and runs on its own (see src/bin/bench.rs).
 [dependencies]
 libloading = "0.8"
