@@ -41,6 +41,10 @@ from onnxruntime.quantization import quantize_dynamic, QuantType
 q = R / 'int8'; shutil.copytree(half, q, dirs_exist_ok=True)
 try:
     quantize_dynamic(str(src / 'vector_estimator.onnx'), str(q / 'vector_estimator.onnx'), op_types_to_quantize=['MatMul', 'Gemm'], weight_type=QuantType.QInt8, per_channel=True)
+    quantize_dynamic(str(src / 'text_encoder.onnx'), str(q / 'text_encoder.onnx'), op_types_to_quantize=['MatMul', 'Gemm'], weight_type=QuantType.QInt8, per_channel=True)
+    print('int8 text', (q / 'text_encoder.onnx').stat().st_size)
+    d8 = R / 'int8dec'; shutil.copytree(q, d8, dirs_exist_ok=True); quantize_dynamic(str(src / 'codec_decoder.onnx'), str(d8 / 'codec_decoder.onnx'), op_types_to_quantize=['MatMul', 'Gemm'], weight_type=QuantType.QInt8, per_channel=True); halve(d8 / 'codec_decoder.onnx', d8 / 'codec_decoder.onnx'); print('int8 decoder', (d8 / 'codec_decoder.onnx').stat().st_size)
+    halve(q / 'vector_estimator.onnx', q / 'vector_estimator.onnx'); halve(q / 'text_encoder.onnx', q / 'text_encoder.onnx')
     i8 = Vieneu(mode='v3nano', threads=4, onnx_dir=str(q)); print('int8 size', (q / 'vector_estimator.onnx').stat().st_size)
 except Exception as x: print('no int8', x); i8 = None
 for label, x in (('full', t), ('half', h), ('int8', i8)):
@@ -53,7 +57,8 @@ from faster_whisper import WhisperModel
 ear = WhisperModel('large-v3-turbo', compute_type='int8', cpu_threads=4)
 norm = lambda s: re.sub(r'[^\w ]', '', re.sub(r'\s+', ' ', unicodedata.normalize('NFC', s).lower())).split()
 def wer(w):
-    s, _ = ear.transcribe(w, language='vi', beam_size=3, condition_on_previous_text=False); hyp = norm(' '.join(x.text for x in s)); ref = norm(TEXT); d = list(range(len(hyp) + 1))
+    a_, sr_ = sf.read(w, dtype='float32'); from scipy.signal import resample_poly; a_ = resample_poly(a_, 2, 3).astype(np.float32) if sr_ == 24000 else a_
+    s, _ = ear.transcribe(a_, language='vi', beam_size=3, condition_on_previous_text=False); hyp = norm(' '.join(x.text for x in s)); ref = norm(TEXT); d = list(range(len(hyp) + 1))
     for i, a in enumerate(ref, 1):
         p, d[0] = d[0], i
         for j, b in enumerate(hyp, 1): p, d[j] = d[j], min(d[j] + 1, d[j - 1] + 1, p + (a != b))
@@ -75,12 +80,22 @@ for vid in CLONES:
     voices[vid] = best[1]; shutil.copy(best[2], LISTEN / f'{vid}-turbo.wav')
 for vid in sorted(voices):
     w = say(voices[vid], 7); r = dict(voice=vid, wer=heard(w, vid), like=round(cos(e.speaker_encoder.embed(w, 24000), np.asarray(voices[vid][0])), 3), secs=round(len(w) / 24000, 1)); report.append(r); print('VOICE', json.dumps(r), flush=True)
+d8v = Vieneu(mode='v3nano', threads=4, onnx_dir=str(R / 'int8dec'))
+TEXT = 'Ông cụ chống gậy bước ra hiên, nhìn lên bầu trời xám xịt. Chắc là sắp có mưa lớn, cháu vào nhà đi kẻo ướt, rồi pha giúp ông ấm trà nóng.'
+for label, x, steps, sway in (('half', h, 16, 0.), ('half', h, 8, -1.), ('int8', i8, 16, 0.), ('int8', i8, 8, -1.), ('int8', i8, 12, -1.), ('int8dec', d8v, 8, -1.)):
+    errs, likes, spent, secs = [], [], 0, 0
+    for vid in sorted(voices)[::2]:
+        s = time.time(); w = x.infer(TEXT, voice={'speaker_emb': voices[vid][0], 'style': voices[vid][1]}, steps=steps, sway=sway, seed=3, apply_watermark=False); spent += time.time() - s; secs += len(w) / 24000
+        errs.append(heard(w, f'{vid}-{label}-{steps}')); likes.append(cos(e.speaker_encoder.embed(w, 24000), np.asarray(voices[vid][0])))
+    print('CONFIG', label, steps, 'wer', round(float(np.mean(errs)), 2), 'worst', max(errs), 'like', round(float(np.mean(likes)), 3), 'min', round(min(likes), 3), 'speed', round(secs / spent, 2), flush=True)
 c = np.load(half / 'constants.npz'); cfg = json.loads((half / 'config.json').read_text())
 print('config', {k: v for k, v in cfg.items() if k != 'vocab'}, 'vocab', len(cfg['vocab']), {k: c[k].shape for k in c.files})
 ids = sorted(voices); assert len(ids) == 29
 blob = np.concatenate([np.concatenate([np.asarray(voices[i][0], '<f4').reshape(-1), np.asarray(voices[i][1], '<f4').reshape(-1)]) for i in ids]); assert blob.size == 29 * (192 + 12800)
 null = np.concatenate([c['null_spk'].astype('<f4').reshape(-1), c['null_style'].astype('<f4').reshape(-1)]); assert null.size == 192 + 12800
 for f in ('text_encoder', 'duration_predictor', 'vector_estimator', 'codec_decoder'): shutil.copy(half / f'{f}.onnx', OUT)
+for f in ('text_encoder', 'vector_estimator'): shutil.copy(q / f'{f}.onnx', OUT / f'{f}_int8.onnx')
+shutil.copy(R / 'int8dec' / 'codec_decoder.onnx', OUT / 'codec_decoder_int8.onnx')
 (OUT / 'voices.bin').write_bytes(np.concatenate([null, blob]).astype('<f4').tobytes())
 (OUT / 'config.json').write_text(json.dumps({**cfg, 'voices': ids}, ensure_ascii=False))
 for f in sorted(OUT.iterdir()): print('ASSET', f.name, f.stat().st_size, hashlib.sha256(f.read_bytes()).hexdigest())
