@@ -1,0 +1,15 @@
+diff --git a/paginator.js b/paginator.js
+index c06b019..dbfc706 100644
+--- a/paginator.js
++++ b/paginator.js
+@@ -5363,7 +5363,9 @@ export class Paginator extends HTMLElement {
+             if (count !== this.#goToCount) return
+             await this.#scrollToAnchor(resolvedAnchor, select ? 'selection' : 'navigation', false, focus)
+             if (this.scrolled) await loadPrev()
+-            if (blank) this.#container.style.opacity = '1'
++            // Also when this jump didn't hide the page: one it interrupted may
++            // have, and gave up before showing it again.
++            this.#container.style.opacity = '1'
+             if (hasFocus && this.#bookMayTakeFocus()) this.focusView()
+             // Load remaining adjacent sections progressively;
+             // keep #stabilizing true until fill completes

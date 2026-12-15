@@ -8,9 +8,7 @@ import {
   MdKeyboardArrowUp,
   MdKeyboardDoubleArrowLeft,
   MdKeyboardDoubleArrowRight,
-  MdOutlinePause,
   MdPauseCircleFilled,
-  MdPlayArrow,
   MdPlayCircleFilled,
   MdSkipNext,
   MdSkipPrevious,
@@ -24,6 +22,7 @@ import { useBookProgress } from '@/store/readerProgressStore';
 import { useBookData } from '@/store/bookDataStore';
 import { useThemeStore } from '@/store/themeStore';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
+import PlayPauseGlyph from '@/components/lucian/PlayPauseGlyph';
 import { useTranslation } from '@/hooks/useTranslation';
 import { formatCompactTime, formatPlaybackTime } from '@/utils/time';
 import { getTextZoom } from '@/utils/style';
@@ -494,8 +493,12 @@ const TTSMiniPlayer = ({
               aria-busy={buffering}
               onClick={onTogglePlay}
             >
-              {/* Same canvas size for both glyphs, or the row shifts on toggle. */}
-              {isPlaying ? <MdOutlinePause size={iconSize26} /> : <MdPlayArrow size={iconSize26} />}
+              <span
+                className='flex items-center justify-center'
+                style={{ width: iconSize26, height: iconSize26 }}
+              >
+                <PlayPauseGlyph playing={isPlaying} height={iconSize26 * 0.6} />
+              </span>
               {buffering && <BufferingRing size={iconSize26 + 8} isEink={isEink} />}
             </button>
             <button

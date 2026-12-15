@@ -10,8 +10,6 @@ import {
   MdKeyboardArrowRight,
   MdKeyboardDoubleArrowLeft,
   MdKeyboardDoubleArrowRight,
-  MdOutlinePause,
-  MdPlayArrow,
   MdOutlineFileDownload,
   MdChevronRight,
   MdSearch,
@@ -53,6 +51,8 @@ import {
   SettingsRow,
   SettingsSelect,
 } from '@/components/settings/primitives';
+import PlayPauseGlyph from '@/components/lucian/PlayPauseGlyph';
+import '@/components/lucian/lucian-474.css';
 import OfflineVoices from '@/components/tts/OfflineVoices';
 import VoiceList, { getVoiceLanguageName } from '@/components/tts/VoiceList';
 import { TTSUtils } from '@/services/tts/TTSUtils';
@@ -597,19 +597,27 @@ const TTSPlayerSheet = ({
         // hidden; on mobile the handle already provides the gap.
         <div
           className={clsx(
-            'flex w-full flex-col items-center gap-4 pb-4 sm:pt-4',
+            'u474 flex w-full flex-col items-center gap-4 pb-4 sm:pt-4',
+            isPlaying && 'is-play',
             // The lyric sheet is the one element here that can take whatever
             // height is left, so it claims it — and the transport below stays
             // put instead of being pushed into a scroll.
             showLyrics && (resize.sized ? 'h-full' : 'h-full sm:h-auto'),
           )}
         >
+          {coverImage && (
+            <i
+              className={clsx('u474-gl', showLyrics && 'is-row')}
+              style={{ backgroundImage: `url("${coverImage}")` }}
+              aria-hidden='true'
+            />
+          )}
           {/* With lyrics the artwork steps aside into a thumbnail row so the
               transcript gets the vertical space; without them the cover keeps
               the full-width billing it has always had. */}
           <div
             className={clsx(
-              'flex w-full min-w-0',
+              'relative flex w-full min-w-0',
               showLyrics ? 'flex-row items-center gap-3' : 'flex-col items-center gap-4',
             )}
           >
@@ -619,8 +627,8 @@ const TTSPlayerSheet = ({
                 src={coverImage}
                 alt=''
                 className={clsx(
-                  'not-eink:shadow-lg eink-bordered w-auto shrink-0 rounded-xl object-cover',
-                  showLyrics ? 'h-12' : 'h-32',
+                  'u474-art eink-bordered w-auto! shrink-0 object-cover',
+                  showLyrics ? 'h-14!' : 'mt-2 h-36!',
                 )}
                 onError={() => setCoverFailed(true)}
               />
@@ -635,6 +643,11 @@ const TTSPlayerSheet = ({
               {sectionLabel && (
                 <span className='text-base-content/70 line-clamp-1 w-full text-sm'>
                   {sectionLabel}
+                  <span className='u474-eq' aria-hidden='true'>
+                    <i />
+                    <i />
+                    <i />
+                  </span>
                 </span>
               )}
             </div>
@@ -770,11 +783,7 @@ const TTSPlayerSheet = ({
                 onClick={onTogglePlay}
                 disabled={!clientsReady}
               >
-                {isPlaying ? (
-                  <MdOutlinePause size={iconSize32} />
-                ) : (
-                  <MdPlayArrow size={iconSize32} />
-                )}
+                <PlayPauseGlyph playing={isPlaying} height={iconSize32 * 0.62} />
                 {/* Inside the button's edge, so it reads against the fill rather
                   than against whatever the sheet puts behind it. */}
                 {buffering && <BufferingRing size={50} isEink={isEink} />}
