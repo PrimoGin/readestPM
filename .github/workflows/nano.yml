@@ -1,0 +1,43 @@
+name: Nano voices
+on:
+  push:
+    branches: [bench/voices]
+    paths-ignore: ['results/**']
+permissions:
+  contents: write
+jobs:
+  make:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: turbo speech to enrol from
+        run: |
+          sudo apt-get update -q && sudo apt-get install -qy ninja-build ffmpeg
+          cd engine && ./build-audiocpp.sh /tmp/lib armv8.2-a+dotprod+fp16 > /tmp/build.log 2>&1 || (tail -30 /tmp/build.log; exit 1)
+          cargo build --release --features bench 2>&1 | tail -1
+          mkdir -p /tmp/b/ref
+          for v in adam_bua doan_trang kim_thanh minh_duc minh_quan_pro minh_triet ngoc_huyen ngoc_linh ngoc_tran pham_tuyen quang_son quynh_anh thai_son thanh_binh thien_tam_duc thuc_doan thuy_dung xuan_vinh; do for n in 1 2 3; do
+            target/release/bench /tmp/lib/libaudiocpp.so /tmp/model $v ../refs/$n.txt /tmp/b/ref/$v-$n.wav 4 2>&1 | grep '^total'
+          done; done
+          rm -f /tmp/b/ref/*.mp3
+      - name: nano
+        run: |
+          set -o pipefail
+          pip install --break-system-packages -q uv
+          uv venv -q /tmp/n && uv pip install -q -p /tmp/n vieneu==3.8.7 onnx faster-whisper soundfile && /tmp/n/bin/python nano.py 2>&1 | tee /tmp/log.txt
+      - name: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > /tmp/notes.md <<'N'
+          Files the readestPM app downloads for its light offline voices. Not an app.
+
+          VieNeu-TTS v3 Nano by pnnbao-ump (Apache-2.0, https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Nano). Changed here: weights stored in half precision, and 18 more voices enrolled from speech made with the same author's VieNeu-TTS v3 Turbo preset voices.
+          N
+          gh release create nano-v1 /tmp/b/out/* --prerelease --target "$GITHUB_SHA" --title "Nano voices for readestPM (data, not an app)" --notes-file /tmp/notes.md
+      - name: keep the results
+        if: always()
+        run: |
+          mkdir -p results && rm -f results/* && for f in /tmp/b/listen/*.wav; do ffmpeg -v error -y -i $f -b:a 96k "results/$(basename ${f%.wav}).mp3"; done; cp /tmp/b/report.json /tmp/log.txt results/ || true
+          git add -f results && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm results && git push -q
