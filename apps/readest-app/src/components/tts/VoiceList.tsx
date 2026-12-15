@@ -88,7 +88,10 @@ const VoiceList: React.FC<VoiceListProps> = ({
   const matches = (voice: TTSVoice) =>
     (effectiveGender === 'all' || voice.gender === effectiveGender) &&
     (!needle ||
-      `${nameOf(voice)} ${getVoiceLanguageName(voice.lang)}`.toLowerCase().includes(needle));
+      [nameOf(voice), getVoiceLanguageName(voice.lang), ...(voice.traits ?? []).map((t) => _(t))]
+        .join(' ')
+        .toLowerCase()
+        .includes(needle));
   const shown = groups
     .map((group) => ({ group, voices: group.voices.filter(matches) }))
     .filter(({ voices }) => voices.length > 0);
@@ -177,6 +180,7 @@ const VoiceList: React.FC<VoiceListProps> = ({
                 getVoiceLanguageName(voice.lang),
                 voice.variant === 'multilingual' && _('Multilingual'),
                 voice.variant === 'expressive' && _('Expressive'),
+                ...(voice.traits ?? []).map((trait) => _(trait)),
               ]
                 .filter(Boolean)
                 .join(' · ')}

@@ -32,6 +32,9 @@ export type TTSVoice = {
   literalName?: boolean;
   // Shown as a badge and used to filter; absent when the engine does not say.
   gender?: 'female' | 'male';
+  // Short facts about the voice (its region, its style), shown translated
+  // after its language.
+  traits?: string[];
 };
 
 export type TTSVoicesGroup = {

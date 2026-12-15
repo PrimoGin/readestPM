@@ -34,6 +34,7 @@ import { useReaderStore } from '@/store/readerStore';
 import { useBookProgress } from '@/store/readerProgressStore';
 import { useBookData } from '@/store/bookDataStore';
 import { useSettingsStore } from '@/store/settingsStore';
+import { useVieneuStore } from '@/store/vieneuStore';
 import { TranslationFunc, useTranslation } from '@/hooks/useTranslation';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { useQuotaStats } from '@/hooks/useQuotaStats';
@@ -47,10 +48,12 @@ import { getPagePreviewText, getSampleText } from '@/services/tts/voicePreviewTe
 import Dialog from '@/components/Dialog';
 import {
   BoxedList,
+  NavigationRow,
   SettingsInput,
   SettingsRow,
   SettingsSelect,
 } from '@/components/settings/primitives';
+import OfflineVoices from '@/components/tts/OfflineVoices';
 import VoiceList, { getVoiceLanguageName } from '@/components/tts/VoiceList';
 import { TTSUtils } from '@/services/tts/TTSUtils';
 import { getBookLanguages } from '@/utils/book';
@@ -70,7 +73,7 @@ import { TTS_STOP_AT_CHAPTER_END } from '@/services/tts/TTSSessionManager';
 import type { UseTTSDownloadsResult } from '@/app/reader/hooks/useTTSDownloads';
 import type { UseTTSExportResult } from '@/app/reader/hooks/useTTSExport';
 
-type SheetView = 'main' | 'speed' | 'voice' | 'timer' | 'chapters' | 'export';
+type SheetView = 'main' | 'speed' | 'voice' | 'offline' | 'timer' | 'chapters' | 'export';
 
 // One section of the voice list: an engine, or one custom service / system
 // engine within it (those share an engine id). Mirrors the Settings voice
@@ -235,6 +238,8 @@ const TTSPlayerSheet = ({
   // ('' for the language being read).
   const [voiceLanguage, setVoiceLanguage] = useState('');
   const [voiceQuery, setVoiceQuery] = useState('');
+  const { status: offlineVoices, refresh: refreshOfflineVoices } = useVieneuStore();
+  const hasOfflineVoices = !!offlineVoices?.installed;
   const [rate, setRate] = useState(viewSettings?.ttsRate ?? 1.0);
   const [selectedVoice, setSelectedVoice] = useState('');
   // Previews read the page being read aloud, else a sample in the voice's
@@ -342,6 +347,7 @@ const TTSPlayerSheet = ({
     setRate(getViewSettings(bookKey)?.ttsRate ?? 1.0);
     setSelectedVoice(onGetVoiceId());
     setVoiceLanguage('');
+    void refreshOfflineVoices();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
@@ -368,7 +374,7 @@ const TTSPlayerSheet = ({
       current = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, ttsLang, voiceLanguage, clientsReady]);
+  }, [isOpen, ttsLang, voiceLanguage, clientsReady, hasOfflineVoices]);
 
   // The engine picker narrows the list to one section; the text filter (and
   // VoiceList's gender tabs) narrow it further. Same model as the Settings
@@ -540,7 +546,7 @@ const TTSPlayerSheet = ({
         <button
           type='button'
           aria-label={_('Go Back')}
-          onClick={() => setView('main')}
+          onClick={() => setView(view === 'offline' ? 'voice' : 'main')}
           className='btn btn-ghost btn-circle z-10 flex h-8 min-h-8 w-8 hover:bg-transparent focus:outline-hidden'
         >
           <MdArrowBackIosNew size={iconSize24 * 0.8} className='rtl:-scale-x-100' />
@@ -551,11 +557,13 @@ const TTSPlayerSheet = ({
               ? _('Speed')
               : view === 'voice'
                 ? _('Select Voice')
-                : view === 'chapters'
-                  ? _('Offline Audio')
-                  : view === 'export'
-                    ? _('Export MP3')
-                    : _('Set Timeout')}
+                : view === 'offline'
+                  ? _('Offline Voices')
+                  : view === 'chapters'
+                    ? _('Offline Audio')
+                    : view === 'export'
+                      ? _('Export MP3')
+                      : _('Set Timeout')}
           </span>
         </div>
       </div>
@@ -920,7 +928,9 @@ const TTSPlayerSheet = ({
           )}
         </div>
       )}
-      {view === 'export' && <TTSExportView chapters={downloads.chapters} exporter={exporter} />}
+      {view === 'export' && (
+        <TTSExportView chapters={downloads.chapters} lang={ttsLang} exporter={exporter} />
+      )}
       {view === 'chapters' && (
         <TTSChaptersView
           downloads={downloads}
@@ -980,6 +990,17 @@ const TTSPlayerSheet = ({
                 options={sections}
               />
             </SettingsRow>
+            {offlineVoices?.supported && (
+              <NavigationRow
+                title={_('Offline Voices')}
+                status={
+                  hasOfflineVoices
+                    ? _('VieNeu Turbo is on this phone')
+                    : _('Download VieNeu Turbo to read without internet')
+                }
+                onClick={() => setView('offline')}
+              />
+            )}
           </BoxedList>
           <div className='eink-bordered bg-base-100 focus-within:ring-base-content/15 eink:focus-within:ring-base-content flex h-9 w-full items-center rounded-lg focus-within:ring-2'>
             <MdSearch className='text-base-content/50 ms-3 h-4 w-4 shrink-0' />
@@ -1026,6 +1047,7 @@ const TTSPlayerSheet = ({
           />
         </div>
       )}
+      {view === 'offline' && <OfflineVoices />}
       {view === 'timer' && (
         <div className='flex w-full flex-col pb-4'>
           {timeoutOptions.map((option) => (

@@ -8,6 +8,7 @@ import { openMusicFile } from '@/services/tts/audioExportFile';
 import type { DownloadChapter } from '@/services/tts/downloadChapters';
 import { SpeechSynthesisPermanentError } from '@/services/tts/providers/types';
 import type { TTSController } from '@/services/tts/TTSController';
+import { synthesizeVieneu } from '@/services/tts/vieneu';
 import { useBookDataStore } from '@/store/bookDataStore';
 import { formatAuthors, formatTitle } from '@/utils/book';
 import { eventDispatcher } from '@/utils/event';
@@ -19,7 +20,8 @@ export interface UseTTSExportResult {
   progress: AudioExportProgress | null;
   // Chapters saved as their own file since the book was opened.
   saved: ReadonlySet<string>;
-  start: (chapters: DownloadChapter[], singleFile: boolean) => Promise<void>;
+  // `offline`: with the VieNeu voice on the phone instead of Edge.
+  start: (chapters: DownloadChapter[], singleFile: boolean, offline: boolean) => Promise<void>;
   stop: () => void;
 }
 
@@ -46,7 +48,7 @@ export const useTTSExport = (
   const stop = useCallback(() => abortRef.current?.abort(), []);
   useEffect(() => stop, [stop, bookKey]);
 
-  const start = async (chapters: DownloadChapter[], singleFile: boolean) => {
+  const start = async (chapters: DownloadChapter[], singleFile: boolean, offline: boolean) => {
     const controller = getController();
     const book = useBookDataStore.getState().getBookData(bookKey)?.book;
     if (!controller || !appService || !book || abortRef.current || !chapters.length) return;
@@ -55,7 +57,7 @@ export const useTTSExport = (
 
     const title = formatTitle(book.title);
     const folder = `Readest/${safeName(title)}`;
-    const { enumerator, getVoice } = controller.getAudioExportSource();
+    const { enumerator, getVoice } = controller.getAudioExportSource(offline);
     const speech = new EdgeSpeechTTS('wss');
     setProgress({ done: 0, total: chapters.length, fraction: 0, label: chapters[0]!.label });
     try {
@@ -70,8 +72,13 @@ export const useTTSExport = (
         author: formatAuthors(book.author),
         enumerateSection: (section) => enumerator.enumerateSection(section),
         synthesize: async (lang, text) => {
+          const voice = await getVoice(lang);
+          if (offline) {
+            const audio = await synthesizeVieneu(text, voice, 'mp3');
+            if (!audio.length) throw new SpeechSynthesisPermanentError('Nothing to say');
+            return audio;
+          }
           try {
-            const voice = await getVoice(lang);
             // Not createAudioData: that keeps the audio in memory for replay.
             const response = await speech.create({ lang, text, voice, rate: 1, pitch: 1 });
             return new Uint8Array(await response.arrayBuffer());
@@ -89,6 +96,9 @@ export const useTTSExport = (
         },
         onChapterSaved: (chapter) => setSaved((prev) => new Set(prev).add(chapter.key)),
         signal: abort.signal,
+        // The phone speaks one text at a time; the second is ready to go when
+        // the first is done, and short ones keep Stop and the progress lively.
+        ...(offline && { maxChunkBytes: 800, parallelRequests: 2 }),
       });
       eventDispatcher.dispatch('toast', {
         type: 'success',

@@ -1,11 +1,10 @@
 // Export a book's Read Aloud audio as MP3 files the user keeps.
 //
-// Text goes from the section enumerator to the Edge voice and straight into
-// a file. It never touches the per-book playback cache: an export is not an
+// Text goes from the section enumerator to the voice and straight into a file. It never touches the per-book playback cache: an export is not an
 // offline download for the player, which stays a separate feature.
 //
-// Edge answers with constant-bitrate MP3 frames and no header, so joining the
-// answers in order is a valid MP3.
+// Edge and the offline engine both answer with constant-bitrate MP3 frames and
+// no header, so joining the answers in order is a valid MP3.
 
 import type { DownloadChapter } from './downloadChapters';
 import { SpeechSynthesisPermanentError } from './providers/types';
@@ -51,6 +50,9 @@ export interface AudioExportOptions {
   // A chapter's own file was saved (never called with singleFile).
   onChapterSaved?: (chapter: DownloadChapter) => void;
   signal: AbortSignal;
+  // How much text one request carries, and how many run at once.
+  maxChunkBytes?: number;
+  parallelRequests?: number;
   retryDelayMs?: number;
 }
 
@@ -142,6 +144,7 @@ const wait = (ms: number, signal: AbortSignal) =>
 export const exportBookAudio = async (options: AudioExportOptions): Promise<void> => {
   const { chapters, chapterCount, singleFile, bookTitle, author, signal } = options;
   const retryDelayMs = options.retryDelayMs ?? 2000;
+  const parallel = options.parallelRequests ?? PARALLEL_REQUESTS;
   const digits = Math.max(2, String(chapterCount).length);
 
   // Null: the voice has nothing to say for this text.
@@ -196,9 +199,9 @@ export const exportBookAudio = async (options: AudioExportOptions): Promise<void
         ? { title: bookTitle, album: bookTitle, artist: author }
         : { title: label, album: bookTitle, artist: author, track: number };
 
-      const chunks = groupSentences(sentences);
-      for (let start = 0; start < chunks.length; start += PARALLEL_REQUESTS) {
-        const batch = chunks.slice(start, start + PARALLEL_REQUESTS);
+      const chunks = groupSentences(sentences, options.maxChunkBytes);
+      for (let start = 0; start < chunks.length; start += parallel) {
+        const batch = chunks.slice(start, start + parallel);
         for (const audio of await Promise.all(batch.map(synthesize))) {
           signal.throwIfAborted();
           if (audio?.length) await append(audio, fileName, tags);

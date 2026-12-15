@@ -5,7 +5,8 @@ name: Build APK (MP3 export)
 on:
   workflow_dispatch:
   push:
-    branches: [feat/export-mp3]
+    branches: [feat/export-mp3, feat/vieneu-turbo]
+    paths-ignore: ['.github/workflows/vieneu-engine.yml']
 
 permissions:
   contents: write
@@ -44,9 +45,9 @@ jobs:
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm --filter @readest/readest-app setup-vendors
 
-      - name: test the MP3 export
+      - name: test the added features
         working-directory: apps/readest-app
-        run: pnpm test --run src/__tests__/services/tts/audio-export.test.ts src/__tests__/components/tts src/__tests__/utils/style.test.ts
+        run: pnpm test --run src/__tests__/services/tts/audio-export.test.ts src/__tests__/components/tts src/__tests__/utils/style.test.ts src/__tests__/services/tts-vieneu-provider.test.ts src/__tests__/services/tts-controller-readest.test.ts src/__tests__/store/vieneu-store.test.ts
 
       - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
         with:
@@ -54,6 +55,17 @@ jobs:
       - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
         with:
           key: mp3-apk
+
+      # The offline voices' engine, built for phones with 2018 or later cores;
+      # the app checks the processor before loading it.
+      - name: build the offline voice engine
+        working-directory: apps/readest-app/src-tauri/crates/vieneu-tts
+        run: |
+          sudo apt-get update -q && sudo apt-get install -qy ninja-build
+          export NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          ./build-audiocpp.sh "$RUNNER_TEMP/engine" armv8.2-a+dotprod+fp16
+          "$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded \
+            "$RUNNER_TEMP/engine/libaudiocpp.so"
 
       - name: build
         working-directory: apps/readest-app
@@ -92,9 +104,14 @@ jobs:
           printf 'keyAlias=readest\npassword=%s\nstoreFile=%s\n' "$KEY_PASSWORD" "$keystore" \
             > src-tauri/gen/android/keystore.properties
 
+          libs=src-tauri/gen/android/app/src/main/jniLibs/arm64-v8a
+          mkdir -p "$libs"
+          cp "$RUNNER_TEMP/engine/libaudiocpp.so" "$libs/"
+
           pnpm tauri android build -t aarch64
-          cp src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk \
-            "$RUNNER_TEMP/Readest-MP3-arm64.apk"
+          apk=src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk
+          unzip -l "$apk" | grep lib/arm64-v8a/libaudiocpp.so
+          cp "$apk" "$RUNNER_TEMP/Readest-MP3-arm64.apk"
 
       - name: publish
         env:
@@ -104,4 +121,4 @@ jobs:
           gh release create "mp3-v$version-${{ github.run_number }}" "$RUNNER_TEMP/Readest-MP3-arm64.apk" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Readest MP3 $version (${{ github.run_number }})" \
-            --notes "Readest $version plus MP3 export, for arm64 Android 8 or later. Unofficial build; source is this repository (AGPL-3.0)."
+            --notes "Readest $version plus MP3 export and offline Vietnamese voices (VieNeu-TTS v3 Turbo, downloaded in the app), for arm64 Android 8 or later. Unofficial build; source is this repository (AGPL-3.0)."

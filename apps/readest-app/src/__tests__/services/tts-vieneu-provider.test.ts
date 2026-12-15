@@ -1,0 +1,90 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+
+const native = vi.hoisted(() => ({
+  status: { supported: true, installed: true },
+  spoken: [] as string[],
+  // Held sentences finish one by one, as the phone makes them.
+  finish: [] as (() => void)[],
+  hold: false,
+}));
+vi.mock('@/services/tts/vieneu', () => ({
+  VIENEU_TTS_ENGINE: 'vieneu-tts',
+  getVieneuStatus: async () => native.status,
+  unloadVieneu: async () => {},
+  synthesizeVieneu: async (text: string, voice: string, format: string) => {
+    native.spoken.push(`${voice}/${format}: ${text}`);
+    if (native.hold) await new Promise<void>((resolve) => native.finish.push(resolve));
+    if (text === 'lỗi') throw new Error('engine');
+    return new Uint8Array(text === '…' ? [] : [1, 2, 3]);
+  },
+}));
+
+import { SpeechSynthesisPermanentError } from '@/services/tts/providers/types';
+import { VIENEU_VOICES, VieneuSpeechProvider } from '@/services/tts/providers/vieneu';
+
+const request = (text: string, voice = 'xuan_vinh') => ({ lang: 'vi', text, voice, pitch: 1 });
+const live = () => new AbortController().signal;
+
+describe('VieneuSpeechProvider', () => {
+  let provider: VieneuSpeechProvider;
+  beforeEach(() => {
+    provider = new VieneuSpeechProvider();
+    native.status = { supported: true, installed: true };
+    native.spoken = [];
+    native.finish = [];
+    native.hold = false;
+  });
+
+  test('has voices only once the model is on the phone', async () => {
+    expect(await provider.getAllVoices()).toHaveLength(25);
+    expect(new Set(VIENEU_VOICES.map((v) => v.id)).size).toBe(25);
+    native.status = { supported: true, installed: false };
+    expect(await provider.init()).toBe(false);
+    expect(await provider.getAllVoices()).toEqual([]);
+  });
+
+  test('gives every caller its own copy of a sentence made once', async () => {
+    const [a, b] = await Promise.all([
+      provider.synthesize(request('Xin chào'), live()),
+      provider.synthesize(request('Xin chào'), live()),
+    ]);
+    const c = await provider.synthesize(request('Xin chào'), live());
+    expect(native.spoken).toEqual(['xuan_vinh/wav: Xin chào']);
+    expect(a.audio).not.toBe(b.audio);
+    expect(new Uint8Array(c.audio)).toEqual(new Uint8Array([1, 2, 3]));
+    expect(c.boundaries).toEqual([]);
+  });
+
+  test('skips waiting sentences that nobody wants any more', async () => {
+    native.hold = true;
+    const stale = new AbortController();
+    const first = provider.synthesize(request('một'), live());
+    const dropped = provider.synthesize(request('hai'), stale.signal);
+    const shared = provider.synthesize(request('ba'), stale.signal);
+    const wanted = provider.synthesize(request('ba'), live());
+    dropped.catch(() => {});
+    stale.abort();
+    await vi.waitFor(() => expect(native.finish).toHaveLength(1));
+    native.finish[0]!();
+    await first;
+    await expect(dropped).rejects.toThrow('Aborted');
+    await vi.waitFor(() => expect(native.finish).toHaveLength(2));
+    native.finish[1]!();
+    await Promise.all([shared, wanted]);
+    expect(native.spoken).toEqual(['xuan_vinh/wav: một', 'xuan_vinh/wav: ba']);
+    // The dropped sentence can still be asked for later.
+    native.hold = false;
+    await provider.synthesize(request('hai'), live());
+    expect(native.spoken).toHaveLength(3);
+  });
+
+  test('a silent text is skipped for good, a failure is tried again', async () => {
+    await expect(provider.synthesize(request('…'), live())).rejects.toBeInstanceOf(
+      SpeechSynthesisPermanentError,
+    );
+    await expect(provider.synthesize(request('lỗi'), live())).rejects.toThrow('engine');
+    await expect(provider.synthesize(request('lỗi'), live())).rejects.toThrow('engine');
+    expect(native.spoken).toHaveLength(3);
+  });
+});

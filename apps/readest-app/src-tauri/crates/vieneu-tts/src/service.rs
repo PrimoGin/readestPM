@@ -37,7 +37,7 @@ pub enum Format {
     Mp3,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Copy, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Measurement {
     pub threads: usize,
@@ -144,8 +144,9 @@ impl Service {
         }
     }
 
-    /// Speaks the same text with a few thread counts and keeps the fastest.
-    pub fn measure(&self, voice: &str) -> Result<Vec<Measurement>, String> {
+    /// Speaks the same text with a few thread counts, reporting each as it is
+    /// done, and keeps the fastest.
+    pub fn measure(&self, voice: &str, on_result: impl Fn(Measurement)) -> Result<(), String> {
         let voice_dir =
             install::voice_dir(&self.dir, voice).ok_or_else(|| format!("no voice {voice:?}"))?;
         let voice = Voice::in_dir(&voice_dir);
@@ -162,10 +163,12 @@ impl Service {
             let speech = candidate.synthesize(SAMPLE, &voice, SEED)?;
             let spent = start.elapsed().as_secs_f64();
             let seconds = speech.as_ref().map_or(0.0, Speech::seconds);
-            results.push(Measurement {
+            let result = Measurement {
                 threads,
                 speed: seconds / spent,
-            });
+            };
+            on_result(result);
+            results.push(result);
             *engine = Some(candidate);
         }
         *engine = None;
@@ -173,7 +176,7 @@ impl Service {
             std::fs::write(self.threads_file(), best.threads.to_string())
                 .map_err(|e| e.to_string())?;
         }
-        Ok(results)
+        Ok(())
     }
 
     fn open(&self, threads: usize) -> Result<Engine, String> {

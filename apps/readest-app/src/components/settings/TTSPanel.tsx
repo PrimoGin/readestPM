@@ -29,7 +29,10 @@ import {
   SettingsSelect,
   SettingsSwitchRow,
 } from './primitives';
+import OfflineVoices from '@/components/tts/OfflineVoices';
+import { useVieneuStore } from '@/store/vieneuStore';
 import CustomTTSServices from './CustomTTSServices';
+import SubPageHeader from './SubPageHeader';
 import TTSVoicesPage from './TTSVoicesPage';
 import TTSHighlightStyleEditor, { TTSHighlightStyle } from './theme/TTSHighlightStyleEditor';
 
@@ -46,6 +49,12 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
   const { token, user } = useAuth();
   const hasPremium = isCustomTTSAllowed(token);
   const [showCustomServices, setShowCustomServices] = useState(false);
+  const [showOfflineVoices, setShowOfflineVoices] = useState(false);
+  const { status: offlineVoices, refresh: refreshOfflineVoices } = useVieneuStore();
+  const hasOfflineVoices = !!offlineVoices?.installed;
+  useEffect(() => {
+    void refreshOfflineVoices();
+  }, [refreshOfflineVoices]);
   const [returnTo, setReturnTo] = useState(() => returnToVoices);
   const [showVoices, setShowVoices] = useState(returnTo !== null);
   // Spent on this mount: a later open of Settings starts on this panel again.
@@ -159,7 +168,7 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
     return () => {
       current = false;
     };
-  }, [appService, hasPremium]);
+  }, [appService, hasPremium, hasOfflineVoices]);
 
   const refreshDefaultVoiceName = async () => {
     const chosen = TTSUtils.getDefaultVoice(voiceLang);
@@ -246,6 +255,19 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
     );
   }
 
+  if (showOfflineVoices) {
+    return (
+      <div className='my-4 w-full'>
+        <SubPageHeader
+          parentLabel={_('TTS')}
+          currentLabel={_('Offline Voices')}
+          onBack={() => setShowOfflineVoices(false)}
+        />
+        <OfflineVoices />
+      </div>
+    );
+  }
+
   if (showCustomServices) {
     return (
       <div className='w-full'>
@@ -263,6 +285,17 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
           onClick={() => setShowVoices(true)}
           data-setting-id='settings.tts.voices'
         />
+        {offlineVoices?.supported && (
+          <NavigationRow
+            title={_('Offline Voices')}
+            status={
+              hasOfflineVoices
+                ? _('VieNeu Turbo is on this phone')
+                : _('Download VieNeu Turbo to read without internet')
+            }
+            onClick={() => setShowOfflineVoices(true)}
+          />
+        )}
         <NavigationRow
           title={_('Custom TTS Services')}
           status={_('Use your own OpenAI-compatible speech service')}

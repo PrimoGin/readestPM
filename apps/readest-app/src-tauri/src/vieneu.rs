@@ -99,6 +99,12 @@ pub async fn vieneu_synthesize(
 pub async fn vieneu_measure(
     state: State<'_, Vieneu>,
     voice: String,
-) -> Result<Vec<Measurement>, String> {
-    blocking(state, move |service| service.measure(&voice)).await
+    on_result: Channel<Measurement>,
+) -> Result<(), String> {
+    blocking(state, move |service| {
+        service.measure(&voice, |result| {
+            let _ = on_result.send(result);
+        })
+    })
+    .await
 }

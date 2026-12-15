@@ -1,19 +1,30 @@
 import React, { useState } from 'react';
 import { useTranslation } from '@/hooks/useTranslation';
+import SegmentedTabs from '@/components/lucian/SegmentedTabs';
 import { BoxedList, SettingsRow } from '@/components/settings/primitives';
+import { useVieneuStore } from '@/store/vieneuStore';
 import type { UseTTSExportResult } from '@/app/reader/hooks/useTTSExport';
 import type { DownloadChapter } from '@/services/tts/downloadChapters';
+import { TTSUtils } from '@/services/tts/TTSUtils';
+import { VIENEU_TTS_ENGINE } from '@/services/tts/vieneu';
 
 interface TTSExportViewProps {
   chapters: DownloadChapter[];
+  // The language being read.
+  lang: string;
   exporter: UseTTSExportResult;
 }
 
 // Pick chapters and turn them into MP3 files.
-const TTSExportView: React.FC<TTSExportViewProps> = ({ chapters, exporter }) => {
+const TTSExportView: React.FC<TTSExportViewProps> = ({ chapters, lang, exporter }) => {
   const _ = useTranslation();
   const { progress, saved, start, stop } = exporter;
   const [singleFile, setSingleFile] = useState(false);
+  const hasOfflineVoices = useVieneuStore((s) => !!s.status?.installed);
+  const [engine, setEngine] = useState<'edge' | 'vieneu'>(() =>
+    hasOfflineVoices && TTSUtils.getPreferredClient(lang) === VIENEU_TTS_ENGINE ? 'vieneu' : 'edge',
+  );
+  const offline = hasOfflineVoices && engine === 'vieneu';
   // Chapters already saved start unticked, so an interrupted export goes on
   // where it stopped.
   const [selected, setSelected] = useState<ReadonlySet<string>>(
@@ -57,6 +68,17 @@ const TTSExportView: React.FC<TTSExportViewProps> = ({ chapters, exporter }) => 
 
   return (
     <div className='flex w-full flex-col gap-3 pb-4'>
+      {hasOfflineVoices && (
+        <SegmentedTabs
+          label={_('Voice Engine')}
+          options={[
+            { value: 'edge', label: 'Edge' },
+            { value: 'vieneu', label: 'VieNeu Turbo' },
+          ]}
+          value={engine}
+          onChange={setEngine}
+        />
+      )}
       <BoxedList>
         <SettingsRow asLabel label={_('One file for the whole selection')}>
           <input
@@ -71,13 +93,15 @@ const TTSExportView: React.FC<TTSExportViewProps> = ({ chapters, exporter }) => 
         type='button'
         className='btn btn-contrast w-full rounded-lg'
         disabled={!chosen.length}
-        onClick={() => void start(chosen, singleFile)}
+        onClick={() => void start(chosen, singleFile, offline)}
       >
         {_('Export {{count}} chapters', { count: chosen.length })}
       </button>
       <div className='flex items-center justify-between px-2'>
         <span className='text-base-content/60 text-xs'>
-          {_('Uses the Edge voice. Needs internet.')}
+          {offline
+            ? _('Uses the VieNeu voice on this phone. No internet needed.')
+            : _('Uses the Edge voice. Needs internet.')}
         </span>
         <button
           type='button'

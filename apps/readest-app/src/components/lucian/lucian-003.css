@@ -1,0 +1,173 @@
+/* Lucian UX/UI Prompt #003 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#003 */
+.u003 {
+  position: relative;
+  width: 320px;
+  height: 230px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 26px;
+}
+.u003-file {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 268px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--ux-surface);
+  box-shadow:
+    0 0 0 1px var(--ux-line),
+    0 18px 30px -22px var(--ux-shadow-strong);
+  transform-origin: 50% 100%;
+  transition:
+    transform 0.7s var(--ux-spring),
+    opacity 0.5s var(--ux-ease),
+    filter 0.5s var(--ux-ease);
+}
+.u003-ic {
+  width: 40px;
+  height: 46px;
+  border-radius: 9px;
+  flex: none;
+  position: relative;
+  background: linear-gradient(160deg, #a48bff, #6a57f2);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+.u003-ic::after {
+  content: 'FIG';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 7px;
+  text-align: center;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #fff;
+}
+.u003-ic::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 0 9px 0 6px;
+  background: rgba(255, 255, 255, 0.35);
+}
+.u003-file b {
+  display: block;
+  font-size: 15px;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+}
+.u003-file small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--ux-ink-3);
+}
+.u003-file.is-gone {
+  transform: translateY(18px) scale(0.55) rotate(-6deg);
+  opacity: 0;
+  filter: blur(6px);
+}
+.u003-row {
+  position: relative;
+  height: 64px;
+  width: 268px;
+}
+.u003-btn {
+  --p: 0;
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: 999px;
+  padding: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: color-mix(in srgb, var(--ux-danger) 12%, var(--ux-surface));
+  color: var(--ux-danger);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ux-danger) 40%, transparent);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    transform 0.5s var(--ux-spring),
+    opacity 0.4s var(--ux-ease),
+    width 0.6s var(--ux-ease);
+}
+.u003-btn:focus-visible {
+  outline: 2px solid var(--ux-danger);
+  outline-offset: 4px;
+}
+.u003-lab {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 16.5px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.u003-lab svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.u003-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--ux-danger);
+  color: var(--ux-accent-ink);
+  clip-path: inset(0 calc(100% - var(--p) * 100%) 0 0 round 999px);
+}
+.u003-btn.is-holding {
+  transform: scale(0.97);
+  animation: u003-shake 0.12s linear infinite;
+  animation-play-state: var(--shake, paused);
+}
+@keyframes u003-shake {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  25% {
+    translate: -0.6px 0.3px;
+  }
+  75% {
+    translate: 0.6px -0.3px;
+  }
+}
+.u003-btn.is-gone {
+  opacity: 0;
+  transform: scale(0.9);
+  pointer-events: none;
+}
+
+/* Fits the sheet on a narrow phone, and leaves out Undo: the files are gone. */
+.u003 {
+  width: 100%;
+  height: auto;
+}
+.u003-file,
+.u003-row {
+  width: 100%;
+  max-width: 320px;
+}
+.u003-ic {
+  background: linear-gradient(160deg, #7b61ff, #3d8bff 60%, #1fb89a);
+}
+.u003-ic::after {
+  content: 'VN';
+}

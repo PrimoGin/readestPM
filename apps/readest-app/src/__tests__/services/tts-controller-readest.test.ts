@@ -23,6 +23,7 @@ const h = vi.hoisted(() => ({
   customInit: true,
   customVoices: null as TTSVoice[] | null,
   customArgs: [] as unknown[],
+  vieneuInit: false,
 }));
 
 function mockClient(name: string): TTSClient {
@@ -116,6 +117,20 @@ vi.mock('@/services/tts/BufferedTTSClient', () => ({
       h.customArgs = args;
       return;
     }
+    if ((args[0] as { id: string }).id === 'vieneu-tts') {
+      Object.assign(this, mockClient('vieneu-tts'), bufferedExtras());
+      (this['init'] as ReturnType<typeof vi.fn>).mockImplementation(async function (this: {
+        initialized: boolean;
+      }) {
+        this.initialized = h.vieneuInit;
+        return h.vieneuInit;
+      });
+      (this['getAllVoices'] as ReturnType<typeof vi.fn>).mockResolvedValue(VIENEU);
+      (this['getVoices'] as ReturnType<typeof vi.fn>).mockResolvedValue([
+        { id: 'vieneu-tts', name: 'VieNeu Turbo', voices: VIENEU },
+      ]);
+      return;
+    }
     h.bufferedArgs.push(args);
     Object.assign(this, mockClient('readest-tts'), bufferedExtras());
     (this['init'] as ReturnType<typeof vi.fn>).mockImplementation(async function (this: {
@@ -164,6 +179,7 @@ import { TTSUtils } from '@/services/tts/TTSUtils';
 import { CachingProvider } from '@/services/tts/providers/cache';
 import { createBookTTSCacheStore } from '@/services/tts/providers/bookCacheStore';
 
+const VIENEU: TTSVoice[] = [{ id: 'xuan_vinh', name: 'Xuân Vĩnh', lang: 'vi-VN' }];
 const CUSTOM_VOICES = [
   { id: 'svc:nova', name: 'nova', lang: 'mul' },
   { id: 'kok:af_heart', name: 'af_heart', lang: 'en-US' },
@@ -463,5 +479,41 @@ describe('custom TTS services', () => {
     expect(custom().setParagraphGap).toHaveBeenCalledWith(0.5);
     expect(custom().clearDownloads).toHaveBeenCalledTimes(1);
     expect(custom().shutdown).toHaveBeenCalled();
+  });
+});
+
+describe('the offline VieNeu voices', () => {
+  beforeEach(() => {
+    h.vieneuInit = false;
+  });
+
+  test('downloaded while a book is open, they can be picked at once', async () => {
+    await controller.init();
+    expect((await controller.getVoices('vi')).map((g) => g.id)).not.toContain('vieneu-tts');
+    h.vieneuInit = true;
+    expect((await controller.getVoices('vi')).map((g) => g.id)).toContain('vieneu-tts');
+    await controller.setVoice('xuan_vinh', 'vi');
+    expect(controller.ttsClient).toBe(controller.ttsVieneuClient);
+    expect(controller.ttsVieneuClient.setVoice).toHaveBeenCalledWith('xuan_vinh');
+  });
+
+  test('read only Vietnamese books, even when they are the remembered engine', async () => {
+    h.vieneuInit = true;
+    vi.mocked(TTSUtils.getPreferredClient).mockReturnValue('vieneu-tts');
+    await controller.init();
+    expect(controller.ttsClient).toBe(controller.ttsVieneuClient);
+    await controller.setLang('vi');
+    expect(controller.ttsClient).toBe(controller.ttsVieneuClient);
+    await controller.setLang('en');
+    expect(controller.ttsClient.name).toBe('edge-tts');
+  });
+
+  test('do not open the paid chapter downloads', async () => {
+    h.vieneuInit = true;
+    await controller.init();
+    await controller.getVoices('vi');
+    await controller.setVoice('xuan_vinh', 'vi');
+    await controller.clearDownloads();
+    expect(controller.ttsVieneuClient.clearDownloads).not.toHaveBeenCalled();
   });
 });
