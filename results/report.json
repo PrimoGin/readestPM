@@ -1,0 +1,176 @@
+[
+ {
+  "voice": "adam",
+  "wer": 9.7,
+  "like": 0.826,
+  "secs": 6.4
+ },
+ {
+  "voice": "adam_bua",
+  "wer": 0.0,
+  "like": 0.843,
+  "secs": 8.6
+ },
+ {
+  "voice": "ai_han",
+  "wer": 0.0,
+  "like": 0.838,
+  "secs": 9.5
+ },
+ {
+  "voice": "anh_khoi",
+  "wer": 0.0,
+  "like": 0.85,
+  "secs": 8.2
+ },
+ {
+  "voice": "doan_trang",
+  "wer": 0.0,
+  "like": 0.798,
+  "secs": 8.5
+ },
+ {
+  "voice": "duc_tri",
+  "wer": 0.0,
+  "like": 0.795,
+  "secs": 11.5
+ },
+ {
+  "voice": "huu_quan",
+  "wer": 3.2,
+  "like": 0.714,
+  "secs": 6.8
+ },
+ {
+  "voice": "kim_thanh",
+  "wer": 0.0,
+  "like": 0.854,
+  "secs": 10.8
+ },
+ {
+  "voice": "mai_anh",
+  "wer": 0.0,
+  "like": 0.834,
+  "secs": 8.6
+ },
+ {
+  "voice": "manh_dung",
+  "wer": 3.2,
+  "like": 0.826,
+  "secs": 6.9
+ },
+ {
+  "voice": "minh_duc",
+  "wer": 0.0,
+  "like": 0.865,
+  "secs": 9.6
+ },
+ {
+  "voice": "minh_quan",
+  "wer": 0.0,
+  "like": 0.708,
+  "secs": 7.7
+ },
+ {
+  "voice": "minh_quan_pro",
+  "wer": 0.0,
+  "like": 0.832,
+  "secs": 7.2
+ },
+ {
+  "voice": "minh_triet",
+  "wer": 0.0,
+  "like": 0.912,
+  "secs": 7.4
+ },
+ {
+  "voice": "my_duyen",
+  "wer": 0.0,
+  "like": 0.693,
+  "secs": 10.6
+ },
+ {
+  "voice": "ngoc_huyen",
+  "wer": 0.0,
+  "like": 0.862,
+  "secs": 8.1
+ },
+ {
+  "voice": "ngoc_linh",
+  "wer": 0.0,
+  "like": 0.843,
+  "secs": 8.0
+ },
+ {
+  "voice": "ngoc_tran",
+  "wer": 3.2,
+  "like": 0.868,
+  "secs": 8.4
+ },
+ {
+  "voice": "pham_tuyen",
+  "wer": 0.0,
+  "like": 0.844,
+  "secs": 7.7
+ },
+ {
+  "voice": "quang_son",
+  "wer": 19.4,
+  "like": 0.804,
+  "secs": 9.1
+ },
+ {
+  "voice": "quynh_anh",
+  "wer": 0.0,
+  "like": 0.73,
+  "secs": 7.7
+ },
+ {
+  "voice": "thai_son",
+  "wer": 0.0,
+  "like": 0.836,
+  "secs": 9.1
+ },
+ {
+  "voice": "thanh_binh",
+  "wer": 0.0,
+  "like": 0.866,
+  "secs": 6.4
+ },
+ {
+  "voice": "thien_tam_duc",
+  "wer": 0.0,
+  "like": 0.865,
+  "secs": 9.1
+ },
+ {
+  "voice": "thuc_doan",
+  "wer": 0.0,
+  "like": 0.869,
+  "secs": 8.9
+ },
+ {
+  "voice": "thuy_dung",
+  "wer": 0.0,
+  "like": 0.874,
+  "secs": 7.7
+ },
+ {
+  "voice": "truc_ly",
+  "wer": 0.0,
+  "like": 0.809,
+  "secs": 9.7
+ },
+ {
+  "voice": "xuan_tien",
+  "wer": 0.0,
+  "like": 0.786,
+  "secs": 7.7
+ },
+ {
+  "voice": "xuan_vinh",
+  "wer": 0.0,
+  "like": 0.829,
+  "secs": 7.8
+ }
+]

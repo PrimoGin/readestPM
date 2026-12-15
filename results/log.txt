@@ -1,0 +1,126 @@
+[0;93m2026-12-15 17:42:00.716697395 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+WARNING:root:Please consider to run pre-processing before quantization. Refer to example: https://github.com/microsoft/onnxruntime-inference-examples/blob/main/quantization/image_classification/cpu/ReadMe.md 
+WARNING:root:Please consider to run pre-processing before quantization. Refer to example: https://github.com/microsoft/onnxruntime-inference-examples/blob/main/quantization/image_classification/cpu/ReadMe.md 
+WARNING:root:Please consider to run pre-processing before quantization. Refer to example: https://github.com/microsoft/onnxruntime-inference-examples/blob/main/quantization/image_classification/cpu/ReadMe.md 
+text_encoder 26519943 -> 13309173 opset 17 {'Constant': 160, 'Add': 58, 'Mul': 54, 'Unsqueeze': 50, 'MatMul': 41, 'Transpose': 30, 'Cast': 20, 'Shape': 20, 'Gather': 17, 'Div': 16, 'Concat': 16, 'LayerNormalization': 16}
+   in [('ids', 'tensor(int64)', [1, 'L']), ('style', 'tensor(float)', [1, 50, 256])] out [('ctx', [1, 'L', 256])]
+duration_predictor 727809 -> 365850 opset 17 {'Constant': 6, 'Mul': 4, 'Gemm': 3, 'ReduceSum': 2, 'Sigmoid': 2, 'Div': 1, 'Not': 1, 'Cast': 1, 'Where': 1, 'Softmax': 1, 'Unsqueeze': 1, 'Concat': 1}
+   in [('ctx', 'tensor(float)', [1, 'L', 256]), ('ctx_mask', 'tensor(bool)', [1, 'L']), ('spk', 'tensor(float)', [1, 192])] out [('log_seconds', [1])]
+big constant /est/Constant_9 [256]
+big constant /est/Constant_12 [1, 256]
+vector_estimator 155132418 -> 77727010 opset 17 {'Constant': 410, 'Mul': 209, 'Add': 175, 'Unsqueeze': 114, 'Transpose': 100, 'MatMul': 96, 'Div': 54, 'Cast': 53, 'Shape': 44, 'Gather': 40, 'Concat': 39, 'LayerNormalization': 37}
+   in [('x', 'tensor(float)', [1, 144, 'T']), ('t', 'tensor(float)', [1]), ('ctx', 'tensor(float)', [1, 'L', 256]), ('ctx_mask', 'tensor(bool)', [1, 'L']), ('spk', 'tensor(float)', [1, 192]), ('style', 'tensor(float)', [1, 50, 256])] out [('v', ['Mulv_dim_0', 144, 'T'])]
+codec_decoder 99319941 -> 49702843 opset 17 {'Constant': 151, 'Add': 41, 'Transpose': 35, 'Mul': 32, 'Reshape': 29, 'MatMul': 20, 'Concat': 16, 'Cast': 15, 'Conv': 14, 'ConstantOfShape': 13, 'Slice': 13, 'Pad': 13}
+   in [('x', 'tensor(float)', [1, 144, 'T'])] out [('wav', ['Convwav_dim_0', 1, 'N'])]
+HALF vs FULL 154560 154560 diff 0.010780930519104004 snr dB 50.890724182128906
+int8 text 7016000
+int8 decoder 28856845
+big constant /est/Constant_9 [256]
+big constant /est/Constant_12 [1, 256]
+int8 size 39757063
+SPEED full 16 steps: 3.17x
+SPEED full 8 steps: 5.67x
+SPEED half 16 steps: 3.22x
+SPEED half 8 steps: 5.75x
+SPEED int8 16 steps: 5.35x
+SPEED int8 8 steps: 8.68x
+   adam_bua-1.wav like 0.846 wer 0.0 secs 8.5
+   adam_bua-2.wav like 0.8 wer 0.0 secs 8.7
+   adam_bua-3.wav like 0.804 wer 0.0 secs 8.8
+   doan_trang-1.wav like 0.806 wer 0.0 secs 8.5
+   doan_trang-2.wav like 0.827 wer 3.2 secs 9.9
+   doan_trang-3.wav like 0.824 wer 6.5 secs 9.8
+   kim_thanh-1.wav like 0.837 wer 0.0 secs 11.2
+   kim_thanh-2.wav like 0.847 wer 0.0 secs 11.1
+   kim_thanh-3.wav like 0.863 wer 0.0 secs 10.6
+   minh_duc-1.wav like 0.872 wer 0.0 secs 9.4
+   minh_duc-2.wav like 0.856 wer 0.0 secs 9.6
+   minh_duc-3.wav like 0.875 wer 0.0 secs 9.6
+   minh_quan_pro-1.wav like 0.816 wer 0.0 secs 7.2
+   minh_quan_pro-2.wav like 0.74 wer 0.0 secs 7.2
+   minh_quan_pro-3.wav like 0.764 wer 0.0 secs 7.2
+   minh_triet-1.wav like 0.916 wer 0.0 secs 7.4
+   minh_triet-2.wav like 0.901 wer 3.2 secs 7.8
+   minh_triet-3.wav like 0.89 wer 6.5 secs 7.5
+   ngoc_huyen-1.wav like 0.815 wer 0.0 secs 8.3
+   ngoc_huyen-2.wav like 0.851 wer 0.0 secs 8.2
+   ngoc_huyen-3.wav like 0.815 wer 0.0 secs 7.8
+   ngoc_linh-1.wav like 0.773 wer 0.0 secs 7.8
+   ngoc_linh-2.wav like 0.823 wer 3.2 secs 8.1
+   ngoc_linh-3.wav like 0.837 wer 0.0 secs 7.9
+   ngoc_tran-1.wav like 0.875 wer 19.4 secs 8.6
+   ngoc_tran-2.wav like 0.864 wer 0.0 secs 8.4
+   ngoc_tran-3.wav like 0.888 wer 22.6 secs 9.0
+   pham_tuyen-1.wav like 0.845 wer 0.0 secs 7.7
+   pham_tuyen-2.wav like 0.8 wer 0.0 secs 8.1
+   pham_tuyen-3.wav like 0.822 wer 6.5 secs 8.1
+   quang_son-1.wav like 0.773 wer 12.9 secs 8.2
+   quang_son-2.wav like 0.709 wer 0.0 secs 9.8
+   quang_son-3.wav like 0.808 wer 9.7 secs 9.0
+   quynh_anh-1.wav like 0.757 wer 0.0 secs 7.6
+   quynh_anh-2.wav like 0.767 wer 0.0 secs 7.6
+   quynh_anh-3.wav like 0.76 wer 0.0 secs 7.7
+   thai_son-1.wav like 0.835 wer 0.0 secs 8.9
+   thai_son-2.wav like 0.849 wer 0.0 secs 9.1
+   thai_son-3.wav like 0.824 wer 0.0 secs 9.3
+   thanh_binh-1.wav like 0.863 wer 0.0 secs 6.4
+   thanh_binh-2.wav like 0.797 wer 0.0 secs 7.3
+   thanh_binh-3.wav like 0.823 wer 0.0 secs 6.4
+   thien_tam_duc-1.wav like 0.857 wer 0.0 secs 9.0
+   thien_tam_duc-2.wav like 0.857 wer 0.0 secs 9.7
+   thien_tam_duc-3.wav like 0.881 wer 0.0 secs 9.1
+   thuc_doan-1.wav like 0.865 wer 0.0 secs 8.6
+   thuc_doan-2.wav like 0.882 wer 0.0 secs 9.2
+   thuc_doan-3.wav like 0.876 wer 0.0 secs 9.2
+   thuy_dung-1.wav like 0.845 wer 0.0 secs 7.2
+   thuy_dung-2.wav like 0.856 wer 0.0 secs 7.7
+   thuy_dung-3.wav like 0.85 wer 0.0 secs 7.5
+   xuan_vinh-1.wav like 0.775 wer 0.0 secs 7.5
+   xuan_vinh-2.wav like 0.778 wer 3.2 secs 8.0
+   xuan_vinh-3.wav like 0.835 wer 0.0 secs 7.8
+VOICE {"voice": "adam", "wer": 9.7, "like": 0.826, "secs": 6.4}
+VOICE {"voice": "adam_bua", "wer": 0.0, "like": 0.843, "secs": 8.6}
+VOICE {"voice": "ai_han", "wer": 0.0, "like": 0.838, "secs": 9.5}
+VOICE {"voice": "anh_khoi", "wer": 0.0, "like": 0.85, "secs": 8.2}
+VOICE {"voice": "doan_trang", "wer": 0.0, "like": 0.798, "secs": 8.5}
+VOICE {"voice": "duc_tri", "wer": 0.0, "like": 0.795, "secs": 11.5}
+VOICE {"voice": "huu_quan", "wer": 3.2, "like": 0.714, "secs": 6.8}
+VOICE {"voice": "kim_thanh", "wer": 0.0, "like": 0.854, "secs": 10.8}
+VOICE {"voice": "mai_anh", "wer": 0.0, "like": 0.834, "secs": 8.6}
+VOICE {"voice": "manh_dung", "wer": 3.2, "like": 0.826, "secs": 6.9}
+VOICE {"voice": "minh_duc", "wer": 0.0, "like": 0.865, "secs": 9.6}
+VOICE {"voice": "minh_quan", "wer": 0.0, "like": 0.708, "secs": 7.7}
+VOICE {"voice": "minh_quan_pro", "wer": 0.0, "like": 0.832, "secs": 7.2}
+VOICE {"voice": "minh_triet", "wer": 0.0, "like": 0.912, "secs": 7.4}
+VOICE {"voice": "my_duyen", "wer": 0.0, "like": 0.693, "secs": 10.6}
+VOICE {"voice": "ngoc_huyen", "wer": 0.0, "like": 0.862, "secs": 8.1}
+VOICE {"voice": "ngoc_linh", "wer": 0.0, "like": 0.843, "secs": 8.0}
+VOICE {"voice": "ngoc_tran", "wer": 3.2, "like": 0.868, "secs": 8.4}
+VOICE {"voice": "pham_tuyen", "wer": 0.0, "like": 0.844, "secs": 7.7}
+VOICE {"voice": "quang_son", "wer": 19.4, "like": 0.804, "secs": 9.1}
+VOICE {"voice": "quynh_anh", "wer": 0.0, "like": 0.73, "secs": 7.7}
+VOICE {"voice": "thai_son", "wer": 0.0, "like": 0.836, "secs": 9.1}
+VOICE {"voice": "thanh_binh", "wer": 0.0, "like": 0.866, "secs": 6.4}
+VOICE {"voice": "thien_tam_duc", "wer": 0.0, "like": 0.865, "secs": 9.1}
+VOICE {"voice": "thuc_doan", "wer": 0.0, "like": 0.869, "secs": 8.9}
+VOICE {"voice": "thuy_dung", "wer": 0.0, "like": 0.874, "secs": 7.7}
+VOICE {"voice": "truc_ly", "wer": 0.0, "like": 0.809, "secs": 9.7}
+VOICE {"voice": "xuan_tien", "wer": 0.0, "like": 0.786, "secs": 7.7}
+VOICE {"voice": "xuan_vinh", "wer": 0.0, "like": 0.829, "secs": 7.8}
+CONFIG half 16 wer 7.69 worst 12.5 like 0.814 min 0.705 speed 3.27
+CONFIG half 8 wer 7.06 worst 12.5 like 0.812 min 0.706 speed 5.9
+CONFIG int8 16 wer 6.44 worst 12.5 like 0.811 min 0.7 speed 5.82
+CONFIG int8 8 wer 7.07 worst 12.5 like 0.808 min 0.7 speed 10.04
+CONFIG int8 12 wer 6.86 worst 12.5 like 0.81 min 0.706 speed 7.29
+CONFIG int8dec 8 wer 6.87 worst 12.5 like 0.807 min 0.697 speed 11.88
+config {'dim': 512, 'n_blocks': 4, 't_scale': 1000.0, 'text_conv': 6, 'text_attn': 4, 'text_ffn': True, 'text_skip': True, 've_conv': 2, 'text_mult': 4, 'dur_attn_pool': True, 'n_style': 50, 'style_dim': 256, 'style_conv': 4, 'rope': True, 'soft_attn': True, 'loss': 'l1', 'step': 10000, 'weights': 'ema', 'latent_scale': 0.25, 'latent_dim': 24, 'group': 6, 'flow_fps': 15.625, 'sample_rate': 24000, 'latent_mean': [0.13890727611483136, -0.13309574985349126, -0.11205816217018973, -0.11297748382494684, -0.18527600033675304, -0.08897385313224515, -0.12180636634509173, -0.15749172029360317, -0.2606409891419003, -0.10214384919130223, -0.010901057135454117, -0.011725050934564085, 0.5120446419292695, 0.06387069270397264, -0.055695457979839894, 0.1114036366417339, -0.23515650815276756, -0.007840761999363875, -0.002412323989902976, 0.03336932937969914, -0.020932621271231463, -0.25093378486060836, 0.019337150806081855, 0.0606351782925217], 'latent_std': [0.5559272161055647, 0.620286225887302, 0.5138673716259314, 0.544040924845873, 0.5967750768416471, 0.591528478524644, 0.5132562207068648, 0.6036245085902558, 0.7342680708891451, 0.552143540496302, 0.5918031044717313, 0.493982298226479, 0.845329374134451, 0.6165397848076107, 0.5982130330266255, 0.5851740130043556, 0.7860731788024539, 0.6456386975931636, 0.5919169089482502, 0.5229639498582862, 0.5745385523600368, 0.5858547764651196, 0.5638392611403258, 0.5982619661954102], 'bos_id': 1, 'eos_id': 2, 'pad_id': 0, 'cfg_default': 3.0, 'steps_default': 16, 'ref_max_frames': 140, 'trained_with_cfg_dropout': True, 'emotion_tags': {'<|emotion_1|>': '①', '<|emotion_2|>': '②', '<|emotion_3|>': '③'}} vocab 81 {'null_spk': (192,), 'null_style': (50, 256), 'latent_mean': (24,), 'latent_std': (24,), 'latent_scale': ()}
+ASSET codec_decoder.onnx 49702843 ae99f99f290533f66d7339b39607fcbc12ea6100d94f618fe17220389e6f97dd
+ASSET codec_decoder_int8.onnx 28856845 417e8299d972e7c17ca2426d6259e3376965a26ca0602db22e9b782e1f9c4c37
+ASSET config.json 2826 220c77a128dc5f8f17a37cd171d78e1c0fd46ee2d552f61d613c2ab36b5c0b57
+ASSET duration_predictor.onnx 365850 f47c773424a662c402d77c9eb1e042bd52f917dc36370ae6e1bfd4c591da86b4
+ASSET text_encoder.onnx 13309173 363061bf693a7edda88852d31ff39643a1278affceb5d7d628e3fee43e7c0250
+ASSET text_encoder_int8.onnx 6876984 444e7861e712f6187a888165e54473a20ae2d0ff625a9cd156e8440eac936f78
+ASSET vector_estimator.onnx 77727010 d73177c707b570a9ac00f680d001259aec43c176aa1cf42bff9fd0f17b732650
+ASSET vector_estimator_int8.onnx 39757063 a76a015fa432b3ab7a94ce9127784e424d3301d922c874bb0c892259013bd587
+ASSET voices.bin 1559040 eae2729813d01bbf85449bbbe4c46599ed0084bfbf624bdb0ca914cf4c146bfb
