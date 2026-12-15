@@ -118,6 +118,13 @@ const renderSheet = (width: number, iconScale: number, audioTransport = false) =
         statusOf: vi.fn().mockReturnValue('none'),
         refresh: vi.fn().mockResolvedValue(undefined),
       }}
+      exporter={{
+        supported: false,
+        progress: null,
+        saved: new Set(),
+        start: vi.fn(),
+        stop: vi.fn(),
+      }}
       activeSectionIndex={null}
     />,
   );

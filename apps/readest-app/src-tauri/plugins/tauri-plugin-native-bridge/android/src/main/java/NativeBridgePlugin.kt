@@ -103,6 +103,13 @@ class SaveImageToGalleryRequestArgs {
 }
 
 @InvokeArg
+class SaveAudioToMusicRequestArgs {
+    var srcPath: String = ""
+    var fileName: String = ""
+    var folder: String = "Readest"
+}
+
+@InvokeArg
 class InstallPackageRequestArgs {
     var path: String? = null
 }
@@ -769,6 +776,62 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
             } catch (e: Exception) {
                 if (isActive) invoke.reject(e.message ?: "PDF cover rendering failed")
             }
+        }
+    }
+
+    @Command
+    fun save_audio_to_music(invoke: Invoke) {
+        val args = invoke.parseArgs(SaveAudioToMusicRequestArgs::class.java)
+        pluginScope.launch {
+            val ret = withContext(Dispatchers.IO) {
+                val r = JSObject()
+                try {
+                    val srcFile = File(args.srcPath)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        val resolver = activity.contentResolver
+                        val values = ContentValues().apply {
+                            put(MediaStore.Audio.Media.DISPLAY_NAME, args.fileName)
+                            put(MediaStore.Audio.Media.MIME_TYPE, "audio/mpeg")
+                            put(
+                                MediaStore.Audio.Media.RELATIVE_PATH,
+                                "${Environment.DIRECTORY_MUSIC}/${args.folder}"
+                            )
+                            put(MediaStore.Audio.Media.IS_PENDING, 1)
+                        }
+                        val itemUri = resolver.insert(
+                            MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+                            values
+                        ) ?: throw IOException("MediaStore rejected ${args.fileName}")
+                        try {
+                            val output = resolver.openOutputStream(itemUri)
+                                ?: throw IOException("Failed to open output stream")
+                            output.use { out -> srcFile.inputStream().use { it.copyTo(out) } }
+                            values.clear()
+                            values.put(MediaStore.Audio.Media.IS_PENDING, 0)
+                            resolver.update(itemUri, values, null, null)
+                        } catch (e: Exception) {
+                            resolver.delete(itemUri, null, null)
+                            throw e
+                        }
+                    } else {
+                        val music = Environment.getExternalStoragePublicDirectory(
+                            Environment.DIRECTORY_MUSIC
+                        )
+                        val target = File(File(music, args.folder).apply { mkdirs() }, args.fileName)
+                        srcFile.copyTo(target, overwrite = true)
+                        android.media.MediaScannerConnection.scanFile(
+                            activity, arrayOf(target.path), arrayOf("audio/mpeg"), null
+                        )
+                    }
+                    r.put("success", true)
+                } catch (e: Exception) {
+                    Log.e("NativeBridge", "Failed to save audio to Music", e)
+                    r.put("success", false)
+                    r.put("error", "${e.javaClass.simpleName}: ${e.message}")
+                }
+                r
+            }
+            if (isActive) invoke.resolve(ret)
         }
     }
 

@@ -1222,7 +1222,21 @@ export class TTSController extends EventTarget {
   getTTSDownloader(): TTSDownloader | null {
     const client = this.#downloadClient();
     if (!client.canDownload()) return null;
-    const enumerator: SectionEnumerator = {
+    return new TTSDownloader(this.#createSectionEnumerator(client), client);
+  }
+
+  // What an MP3 export reads: the book's text as it is spoken, and the Edge
+  // voice chosen for each language.
+  getAudioExportSource() {
+    const client = this.ttsEdgeClient;
+    return {
+      enumerator: this.#createSectionEnumerator(client),
+      getVoice: (lang: string) => client.getVoiceIdFromLang(lang),
+    };
+  }
+
+  #createSectionEnumerator(client: BufferedTTSClient): SectionEnumerator {
+    return {
       enumerateSection: async (sectionIndex: number) => {
         const sections = this.view.book.sections;
         const section = sections?.[sectionIndex];
@@ -1285,7 +1299,6 @@ export class TTSController extends EventTarget {
         }
       },
     };
-    return new TTSDownloader(enumerator, client);
   }
 
   // Per-section download status keyed by section index, for the podcast UI.

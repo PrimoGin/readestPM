@@ -1,0 +1,103 @@
+# Builds this fork's Android APK (arm64) and attaches it to a release.
+# Upstream's release.yml needs upstream's secrets, so it is not used here.
+name: Build APK (MP3 export)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/export-mp3]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-mp3-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
+      KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: submodules
+        run: git submodule update --init --recursive
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: zulu
+          java-version: '17'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          packages: 'platform-tools'
+      - run: sdkmanager "ndk;28.2.13676358"
+
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm --filter @readest/readest-app setup-vendors
+
+      - name: test the MP3 export
+        working-directory: apps/readest-app
+        run: pnpm test --run src/__tests__/services/tts/audio-export.test.ts src/__tests__/components/tts
+
+      - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+        with:
+          key: mp3-apk
+
+      - name: build
+        working-directory: apps/readest-app
+        env:
+          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/28.2.13676358
+        run: |
+          set -euo pipefail
+          # The official updater would offer an APK signed with another key.
+          printf 'NEXT_PUBLIC_APP_PLATFORM=tauri\nNEXT_PUBLIC_DISABLE_UPDATER=true\n' > .env.local
+
+          rm -rf src-tauri/gen/android
+          pnpm tauri android init
+          pnpm tauri icon ../../data/icons/readest-book.png
+          git checkout .
+
+          strings=src-tauri/gen/android/app/src/main/res/values/strings.xml
+          sed -i 's#>Readest<#>Readest MP3<#' "$strings"
+          grep -q 'Readest MP3' "$strings"
+
+          keystore="$RUNNER_TEMP/release.jks"
+          if [ -n "$KEY_BASE64" ]; then
+            base64 -d <<< "$KEY_BASE64" > "$keystore"
+          else
+            echo "::warning::No signing key in the repository secrets: this APK is signed with a one-off key, so a later build cannot update it in place."
+            KEY_PASSWORD=$(openssl rand -hex 16)
+            echo "::add-mask::$KEY_PASSWORD"
+            KEY_ALIAS=readest
+            keytool -genkeypair -keystore "$keystore" -storepass "$KEY_PASSWORD" -keypass "$KEY_PASSWORD" \
+              -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Readest MP3"
+          fi
+          printf 'keyAlias=%s\npassword=%s\nstoreFile=%s\n' "$KEY_ALIAS" "$KEY_PASSWORD" "$keystore" \
+            > src-tauri/gen/android/keystore.properties
+
+          pnpm tauri android build -t aarch64
+          cp src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk \
+            "$RUNNER_TEMP/Readest-MP3-arm64.apk"
+
+      - name: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -r .version apps/readest-app/package.json)
+          gh release create "mp3-v$version-${{ github.run_number }}" "$RUNNER_TEMP/Readest-MP3-arm64.apk" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Readest MP3 $version (${{ github.run_number }})" \
+            --notes "Readest $version plus MP3 export, for arm64 Android 8 or later. Unofficial build; source is this repository (AGPL-3.0)."

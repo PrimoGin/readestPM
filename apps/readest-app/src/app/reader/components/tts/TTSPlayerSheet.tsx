@@ -2,6 +2,7 @@ import clsx from 'clsx';
 import { type ChangeEvent, useEffect, useMemo, useState } from 'react';
 import {
   MdAlarm,
+  MdAudioFile,
   MdArrowBackIosNew,
   MdCheck,
   MdClose,
@@ -64,10 +65,12 @@ import { TTSLyrics, useTTSLyrics } from './useTTSLyrics';
 import { usePlayerResize } from './usePlayerResize';
 import SpeedRuler, { formatRate } from './SpeedRuler';
 import TTSChaptersView from './TTSChaptersView';
+import TTSExportView from './TTSExportView';
 import { TTS_STOP_AT_CHAPTER_END } from '@/services/tts/TTSSessionManager';
 import type { UseTTSDownloadsResult } from '@/app/reader/hooks/useTTSDownloads';
+import type { UseTTSExportResult } from '@/app/reader/hooks/useTTSExport';
 
-type SheetView = 'main' | 'speed' | 'voice' | 'timer' | 'chapters';
+type SheetView = 'main' | 'speed' | 'voice' | 'timer' | 'chapters' | 'export';
 
 // One section of the voice list: an engine, or one custom service / system
 // engine within it (those share an engine id). Mirrors the Settings voice
@@ -146,6 +149,7 @@ type TTSPlayerSheetProps = {
   onGetLyricPage: (index: number) => Promise<PageInfo | null>;
   onPlayFromLyric: (index: number) => Promise<void>;
   downloads: UseTTSDownloadsResult;
+  exporter: UseTTSExportResult;
   activeSectionIndex: number | null;
 };
 
@@ -195,6 +199,7 @@ const TTSPlayerSheet = ({
   onGetLyricPage,
   onPlayFromLyric,
   downloads,
+  exporter,
   activeSectionIndex,
 }: TTSPlayerSheetProps) => {
   const _ = useTranslation();
@@ -548,7 +553,9 @@ const TTSPlayerSheet = ({
                 ? _('Select Voice')
                 : view === 'chapters'
                   ? _('Offline Audio')
-                  : _('Set Timeout')}
+                  : view === 'export'
+                    ? _('Export MP3')
+                    : _('Set Timeout')}
           </span>
         </div>
       </div>
@@ -892,8 +899,28 @@ const TTSPlayerSheet = ({
               <MdChevronRight size={iconSize24} className='shrink-0 rtl:-scale-x-100' />
             </button>
           )}
+          {!isNarrating && exporter.supported && downloads.chapters.length > 0 && (
+            <button
+              type='button'
+              aria-label={_('Export MP3')}
+              onClick={() => setView('export')}
+              className='not-eink:bg-base-200 eink-bordered flex w-full items-center gap-3 rounded-xl px-3 py-2.5'
+            >
+              <MdAudioFile size={iconSize24} className='shrink-0' />
+              <div className='flex min-w-0 flex-1 flex-col items-start'>
+                <span className='text-sm font-semibold'>{_('Export MP3')}</span>
+                <span className='text-base-content/60 line-clamp-1 text-start text-xs'>
+                  {exporter.progress
+                    ? _('Exporting…')
+                    : _('Save the book as audio files on this device')}
+                </span>
+              </div>
+              <MdChevronRight size={iconSize24} className='shrink-0 rtl:-scale-x-100' />
+            </button>
+          )}
         </div>
       )}
+      {view === 'export' && <TTSExportView chapters={downloads.chapters} exporter={exporter} />}
       {view === 'chapters' && (
         <TTSChaptersView
           downloads={downloads}

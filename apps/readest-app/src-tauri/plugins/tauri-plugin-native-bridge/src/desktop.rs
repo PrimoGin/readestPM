@@ -74,6 +74,13 @@ impl<R: Runtime> NativeBridge<R> {
         Err(crate::Error::UnsupportedPlatformError)
     }
 
+    pub fn save_audio_to_music(
+        &self,
+        _payload: SaveAudioToMusicRequest,
+    ) -> crate::Result<SaveAudioToMusicResponse> {
+        Err(crate::Error::UnsupportedPlatformError)
+    }
+
     pub fn use_background_audio(&self, _payload: UseBackgroundAudioRequest) -> crate::Result<()> {
         Err(crate::Error::UnsupportedPlatformError)
     }

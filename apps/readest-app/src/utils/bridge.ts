@@ -154,6 +154,14 @@ export async function copyURIToPath(request: CopyURIRequest): Promise<CopyURIRes
   return result;
 }
 
+export async function saveAudioToMusic(request: {
+  srcPath: string;
+  fileName: string;
+  folder: string;
+}): Promise<{ success: boolean; error?: string }> {
+  return await invoke('plugin:native-bridge|save_audio_to_music', { payload: request });
+}
+
 export async function saveImageToGallery(
   request: SaveImageToGalleryRequest,
 ): Promise<SaveImageToGalleryResponse> {

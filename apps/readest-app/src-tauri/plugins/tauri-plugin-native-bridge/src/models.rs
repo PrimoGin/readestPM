@@ -68,6 +68,23 @@ pub struct SaveImageToGalleryResponse {
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct SaveAudioToMusicRequest {
+    /// Absolute path of the finished MP3 on disk.
+    pub src_path: String,
+    pub file_name: String,
+    /// Folder under the system Music folder, e.g. `Readest/Some Book`.
+    pub folder: String,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveAudioToMusicResponse {
+    pub success: bool,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct UseBackgroundAudioRequest {
     pub enabled: bool,
 }

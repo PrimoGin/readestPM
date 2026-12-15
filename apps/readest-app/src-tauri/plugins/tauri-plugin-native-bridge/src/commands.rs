@@ -47,6 +47,14 @@ pub(crate) async fn save_image_to_gallery<R: Runtime>(
 }
 
 #[command]
+pub(crate) async fn save_audio_to_music<R: Runtime>(
+    app: AppHandle<R>,
+    payload: SaveAudioToMusicRequest,
+) -> Result<SaveAudioToMusicResponse> {
+    app.native_bridge().save_audio_to_music(payload)
+}
+
+#[command]
 pub(crate) async fn use_background_audio<R: Runtime>(
     app: AppHandle<R>,
     payload: UseBackgroundAudioRequest,

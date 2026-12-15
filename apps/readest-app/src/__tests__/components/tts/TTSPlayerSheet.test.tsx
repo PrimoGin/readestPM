@@ -179,6 +179,13 @@ const makeProps = (overrides: Record<string, unknown> = {}) => ({
   onGetActiveIndex: vi.fn().mockReturnValue(-1),
   onGetLyricPage: vi.fn().mockResolvedValue(null),
   onPlayFromLyric: vi.fn().mockResolvedValue(undefined),
+  exporter: {
+    supported: false,
+    progress: null,
+    saved: new Set<string>(),
+    start: vi.fn(),
+    stop: vi.fn(),
+  },
   downloads: {
     supported: false,
     chapters: [],
@@ -966,6 +973,27 @@ describe('TTSPlayerSheet', () => {
     fireEvent.click(screen.getByLabelText('Offline Audio'));
     expect(routerPush).toHaveBeenCalledWith(expect.stringContaining('/auth?redirect='));
     expect(screen.queryByText('chapters-view')).toBeNull();
+  });
+
+  test('MP3 export row: opens for a free user and exports the ticked chapters', () => {
+    mockQuota.userProfilePlan = 'free';
+    const start = vi.fn();
+    const chapters = ['One', 'Two'].map((label, i) => ({
+      key: label,
+      label,
+      depth: 0,
+      startSection: i,
+      endSection: i + 1,
+    }));
+    const props = makeProps({
+      downloads: makeDownloads({ chapters }),
+      exporter: { supported: true, progress: null, saved: new Set(), start, stop: vi.fn() },
+    });
+    render(<TTSPlayerSheet {...props} />);
+    fireEvent.click(screen.getByLabelText('Export MP3'));
+    fireEvent.click(screen.getByLabelText('One'));
+    fireEvent.click(screen.getByText(/^Export .* chapters$/));
+    expect(start).toHaveBeenCalledWith([chapters[1]], false);
   });
 
   // Books with recorded narration (EPUB 3 Media Overlays) surface the narrator

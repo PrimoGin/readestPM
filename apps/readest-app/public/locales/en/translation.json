@@ -155,5 +155,7 @@
   "Back {{count}} Seconds_one": "Back {{count}} Second",
   "Back {{count}} Seconds_other": "Back {{count}} Seconds",
   "Forward {{count}} Seconds_one": "Forward {{count}} Second",
-  "Forward {{count}} Seconds_other": "Forward {{count}} Seconds"
+  "Forward {{count}} Seconds_other": "Forward {{count}} Seconds",
+  "Export {{count}} chapters_one": "Export {{count}} chapter",
+  "Export {{count}} chapters_other": "Export {{count}} chapters"
 }

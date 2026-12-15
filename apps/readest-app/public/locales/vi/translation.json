@@ -3108,5 +3108,14 @@
   "Unable to register Readest with this server. Check the server address.": "Không thể đăng ký Readest với máy chủ này. Hãy kiểm tra địa chỉ máy chủ.",
   "The sign-in didn’t finish. Start it again from Settings.": "Đăng nhập chưa hoàn tất. Hãy bắt đầu lại từ Cài đặt.",
   "Sign-in did not complete in time": "Đăng nhập không hoàn tất kịp thời",
-  "Updating X-Ray…": "Đang cập nhật X-Ray…"
+  "Updating X-Ray…": "Đang cập nhật X-Ray…",
+  "Export MP3": "Xuất MP3",
+  "Exporting…": "Đang xuất…",
+  "Save the book as audio files on this device": "Lưu sách thành file audio trên máy",
+  "Export {{count}} chapters_other": "Xuất {{count}} chương",
+  "One file for the whole selection": "Gộp thành một file",
+  "Uses the Edge voice. Needs internet.": "Dùng giọng Edge. Cần có mạng.",
+  "Keep the app and this book open until the export is done.": "Giữ app và cuốn sách này mở cho đến khi xuất xong.",
+  "MP3 saved in {{folder}}": "Đã lưu MP3 vào {{folder}}",
+  "MP3 export failed: {{error}}": "Xuất MP3 thất bại: {{error}}"
 }

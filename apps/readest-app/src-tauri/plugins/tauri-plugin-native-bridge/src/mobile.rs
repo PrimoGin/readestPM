@@ -69,6 +69,17 @@ impl<R: Runtime> NativeBridge<R> {
 }
 
 impl<R: Runtime> NativeBridge<R> {
+    pub fn save_audio_to_music(
+        &self,
+        payload: SaveAudioToMusicRequest,
+    ) -> crate::Result<SaveAudioToMusicResponse> {
+        self.0
+            .run_mobile_plugin("save_audio_to_music", payload)
+            .map_err(Into::into)
+    }
+}
+
+impl<R: Runtime> NativeBridge<R> {
     pub fn use_background_audio(&self, payload: UseBackgroundAudioRequest) -> crate::Result<()> {
         self.0
             .run_mobile_plugin("use_background_audio", payload)
