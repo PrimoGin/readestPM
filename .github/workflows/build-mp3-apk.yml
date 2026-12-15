@@ -19,9 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
-      KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-      KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      # "<password>:<keystore, base64>", one line; the key alias is readest.
+      SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -76,17 +75,21 @@ jobs:
           grep -q 'Readest MP3' "$strings"
 
           keystore="$RUNNER_TEMP/release.jks"
-          if [ -n "$KEY_BASE64" ]; then
-            base64 -d <<< "$KEY_BASE64" > "$keystore"
+          if [ -n "$SIGNING_KEY" ]; then
+            # A phone keyboard may add spaces or line breaks to the pasted text.
+            SIGNING_KEY=$(tr -d '[:space:]' <<< "$SIGNING_KEY")
+            KEY_PASSWORD=${SIGNING_KEY%%:*}
+            echo "::add-mask::$KEY_PASSWORD"
+            base64 -d <<< "${SIGNING_KEY#*:}" > "$keystore"
+            keytool -list -keystore "$keystore" -storepass "$KEY_PASSWORD" -alias readest > /dev/null
           else
-            echo "::warning::No signing key in the repository secrets: this APK is signed with a one-off key, so a later build cannot update it in place."
+            echo "::warning::No ANDROID_SIGNING_KEY secret: this APK is signed with a one-off key, so a later build cannot update it in place."
             KEY_PASSWORD=$(openssl rand -hex 16)
             echo "::add-mask::$KEY_PASSWORD"
-            KEY_ALIAS=readest
             keytool -genkeypair -keystore "$keystore" -storepass "$KEY_PASSWORD" -keypass "$KEY_PASSWORD" \
-              -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Readest MP3"
+              -alias readest -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Readest MP3"
           fi
-          printf 'keyAlias=%s\npassword=%s\nstoreFile=%s\n' "$KEY_ALIAS" "$KEY_PASSWORD" "$keystore" \
+          printf 'keyAlias=readest\npassword=%s\nstoreFile=%s\n' "$KEY_PASSWORD" "$keystore" \
             > src-tauri/gen/android/keystore.properties
 
           pnpm tauri android build -t aarch64
