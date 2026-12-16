@@ -39,7 +39,7 @@ Với code hiện tại: `tsc` không lỗi, Biome trên `src/pm` không lỗi, 
 - `ExportService.kt`, `NativeBridgePlugin.kt` và `models.rs`, `mobile.rs`, `desktop.rs` của `tauri-plugin-native-bridge`: hai thông báo riêng cho MP3 và truyện, nút Tạm dừng, thông báo tải xong.
 - `browser_fetch.rs`: tách riêng lỗi mất kết nối và lỗi quá giờ.
 - `crates/vieneu-tts/src/zero_text.rs`: cắt câu và đổi số thành chữ cho ZeroTTS. **Chưa khai báo `mod` nên chưa từng được biên dịch.** Còn thiếu phần BPE (hằng số `BOS`, `END_OF_TEXT`, `MAX_TOKENS` đã chờ sẵn), crate `unicode-normalization`, và `split_after` trong `text.rs` phải là `pub(crate)`.
-- `.github/trial/mirror.py`, `.github/workflows/voices-release.yml`: chép file giọng vào pre-release `voices-v1`, kèm kích thước và SHA-256. Workflow chỉ chạy khi đẩy lên nhánh `trial/zerotts`, nên phải đưa hai file này sang nhánh đó.
+- `.github/trial/mirror.py`, `.github/workflows/voices-release.yml`: chép file giọng vào pre-release `voices-v1`, kèm kích thước và SHA-256. Workflow chạy khi đẩy lên nhánh `voices` (hoặc chạy tay); ghi chú kích thước, SHA-256, `tokenizer.json`, `tokens.json` nằm ở nhánh `voices-notes`.
 
 ## 5. Lỗi và rủi ro còn lại
 

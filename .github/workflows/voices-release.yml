@@ -2,9 +2,12 @@
 # app can fetch them from here (crates/vieneu-tts/src/install.rs).
 name: Voices release
 
+# Runs on a push to the voices branch, or by hand. Not on trial/zerotts: the
+# ZeroTTS trial runs there too and keeps its recordings on trial/zerotts-audio.
 on:
+  workflow_dispatch:
   push:
-    branches: [trial/zerotts]
+    branches: [voices]
 
 permissions:
   contents: write
@@ -32,7 +35,7 @@ jobs:
       - name: keep the notes on a branch of their own
         run: |
           cd /tmp/out
-          git init -q -b trial/zerotts-audio
+          git init -q -b voices-notes
           git add .
           git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Notes on the voices release"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" trial/zerotts-audio
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" voices-notes
