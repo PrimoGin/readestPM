@@ -147,17 +147,13 @@ describe('library search actions', () => {
         await page.viewport(width, 900);
         document.documentElement.dir = dir;
         const clear = vi.fn();
-        const select = vi.fn();
-        const { queryByRole, getByRole } = renderHeader('Dune', 'books', clear, select);
-        expect(queryByRole('button', { name: 'Import Books' })).toBeNull();
+        const { getByRole } = renderHeader('Dune', 'books', clear);
         const clearBounds = getByRole('button', { name: 'Clear Search' }).getBoundingClientRect();
-        const selectBounds = getByRole('button', { name: 'Select Books' }).getBoundingClientRect();
+        const importBounds = getByRole('button', { name: 'Import Books' }).getBoundingClientRect();
         const distance = Math.abs(
-          (clearBounds.left + clearBounds.right - selectBounds.left - selectBounds.right) / 2,
+          (clearBounds.left + clearBounds.right - importBounds.left - importBounds.right) / 2,
         );
-        expect(distance).toBeGreaterThanOrEqual(clearBounds.width / 2 + 22);
-        await page.getByRole('button', { name: 'Select Books' }).click();
-        expect(select).toHaveBeenCalledOnce();
+        expect(distance).toBeGreaterThanOrEqual((clearBounds.width + importBounds.width) / 2);
         await page.getByRole('button', { name: 'Clear Search' }).click();
         expect(clear).toHaveBeenCalledWith('');
         await page.getByRole('button', { name: 'Import Books' }).click();
@@ -186,28 +182,6 @@ describe('library search actions', () => {
           expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
         });
       }
-      it(`centers Select Books between Import and the input end at ${width}px in ${dir}`, async () => {
-        await page.viewport(width, 900);
-        document.documentElement.dir = dir;
-        const { getByRole } = renderHeader();
-        const input = getByRole('textbox').getBoundingClientRect();
-        const plusButton = getByRole('button', { name: 'Import Books' });
-        const selectButton = getByRole('button', { name: 'Select Books' });
-        const plus = plusButton.getBoundingClientRect();
-        const select = selectButton.getBoundingClientRect();
-        const plusCenter = (plus.left + plus.right) / 2;
-        const selectCenter = (select.left + select.right) / 2;
-        expect(selectCenter).toBeCloseTo(
-          (plusCenter + (dir === 'ltr' ? input.right : input.left)) / 2,
-          0,
-        );
-        const plusHitWidth = Number.parseFloat(getComputedStyle(plusButton, '::before').width);
-        const selectHitWidth = Number.parseFloat(getComputedStyle(selectButton, '::before').width);
-        expect(selectHitWidth).toBeGreaterThanOrEqual(44);
-        expect(Math.abs(selectCenter - plusCenter)).toBeGreaterThanOrEqual(
-          (plusHitWidth + selectHitWidth) / 2,
-        );
-      });
     }
   }
 });
