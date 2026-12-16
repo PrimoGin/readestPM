@@ -1,6 +1,11 @@
 import clsx from 'clsx';
-import React, { useEffect, useMemo, useState } from 'react';
-import { Virtuoso, VirtuosoGrid } from 'react-virtuoso';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Virtuoso,
+  VirtuosoGrid,
+  type VirtuosoGridHandle,
+  type VirtuosoHandle,
+} from 'react-virtuoso';
 import SegmentedTabs from '@/components/lucian/SegmentedTabs';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -15,6 +20,7 @@ import { eventDispatcher } from '@/utils/event';
 import { makeSafeFilename } from '@/utils/misc';
 import { type BookText, openBookText } from './bookText';
 import { playableVoice, readerOf, useBookVoices, voiceForBook } from './bookVoices';
+import { ChapterField } from './ChapterField';
 import { type ExportChapter, useExportQueue } from './exportQueue';
 import { useLookStore } from './lookStore';
 import { BigButton, CheckMark, Choices, SwitchRow } from './ui';
@@ -163,6 +169,17 @@ const ExportPanel: React.FC<{
     });
   const selectRange = (from: number, to: number) =>
     setSelected(new Set(chapters.slice(Math.max(0, from - 1), to).map(({ key }) => key)));
+  const grid = useRef<VirtuosoGridHandle>(null);
+  const list = useRef<VirtuosoHandle>(null);
+  const toField = useRef<HTMLInputElement>(null);
+  // A range typed in: either end first, the grid moves to show it.
+  const chooseRange = (a: number, b: number) => {
+    const from = Math.min(a, b);
+    selectRange(from, Math.max(a, b));
+    const index = from - 1;
+    grid.current?.scrollToIndex({ index, align: 'start' });
+    list.current?.scrollToIndex({ index, align: 'start' });
+  };
   const first = chosen[0] ? numberOf(chosen[0]) : 1;
   const last = chosen.length ? numberOf(chosen[chosen.length - 1]!) : 1;
 
@@ -374,36 +391,20 @@ const ExportPanel: React.FC<{
       )}
 
       <div className='pm-card flex items-center gap-2 p-3'>
-        <label className='min-w-0 flex-1'>
-          <small className='block ps-1'>{_('From chapter')}</small>
-          <input
-            type='number'
-            inputMode='numeric'
-            className='pm-input'
-            min={1}
-            max={chapters.length}
-            value={chosen.length ? first : ''}
-            onChange={(event) => {
-              const from = Number(event.target.value);
-              if (from >= 1) selectRange(from, Math.max(from, last));
-            }}
-          />
-        </label>
-        <label className='min-w-0 flex-1'>
-          <small className='block ps-1'>{_('To chapter')}</small>
-          <input
-            type='number'
-            inputMode='numeric'
-            className='pm-input'
-            min={1}
-            max={chapters.length}
-            value={chosen.length ? last : ''}
-            onChange={(event) => {
-              const to = Number(event.target.value);
-              if (to >= 1) selectRange(Math.min(first, to), to);
-            }}
-          />
-        </label>
+        <ChapterField
+          label={_('From chapter')}
+          value={chosen.length ? first : null}
+          max={chapters.length}
+          next={toField}
+          onCommit={(from) => chooseRange(from, chosen.length ? Math.max(from, last) : from)}
+        />
+        <ChapterField
+          ref={toField}
+          label={_('To chapter')}
+          value={chosen.length ? last : null}
+          max={chapters.length}
+          onCommit={(to) => chooseRange(chosen.length ? first : to, to)}
+        />
         <button
           type='button'
           className='pm-button self-end'
@@ -415,6 +416,7 @@ const ExportPanel: React.FC<{
 
       {ring ? (
         <VirtuosoGrid
+          ref={grid}
           style={{ height: Math.min(Math.ceil(chapters.length / 6), 4) * 58, flex: 'none' }}
           data={chapters}
           listClassName='grid grid-cols-6 gap-1.5'
@@ -435,6 +437,7 @@ const ExportPanel: React.FC<{
       ) : (
         <div className='pm-card shrink-0 overflow-hidden'>
           <Virtuoso
+            ref={list}
             style={{ height: listHeight }}
             data={chapters}
             fixedItemHeight={ROW_HEIGHT}
