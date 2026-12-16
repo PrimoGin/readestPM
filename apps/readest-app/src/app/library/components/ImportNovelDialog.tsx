@@ -17,6 +17,7 @@ import {
 } from '@/services/novel/novelImport';
 import { type NovelRecord, novelSourceOf } from '@/services/novel/novelRecord';
 import type { NovelJob } from '@/services/novel/novelStore';
+import { canFetchInBackground } from '@/services/novel/backgroundPages';
 import { extendNovel, findNews, readNovelRecord } from '@/services/novel/novelUpdate';
 import { loadNovelSpeed, type NovelSpeed, saveNovelSpeed } from '@/services/novel/pace';
 import type { WebBrowserPage } from '@/services/webBrowser/webBrowser';
@@ -787,7 +788,9 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
                   ? _('The chapters so far are kept. You can go on any time.')
                   : progress.done === progress.total
                     ? _('Preparing your book…')
-                    : _('You can close this and read another book. Keep the app open.')}
+                    : canFetchInBackground() && !current.job.renderChapters
+                      ? _('You can close this, read another book or turn the screen off.')
+                      : _('You can close this and read another book. Keep the app open.')}
                 {current.state === 'downloading' && !!current.minutesLeft && (
                   <> {_('About {{count}} minutes left.', { count: current.minutesLeft })}</>
                 )}

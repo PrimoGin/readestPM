@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { create } from 'zustand';
 import type { VieneuModel } from '@/services/tts/vieneu';
-import { allowBackgroundWork } from '@/utils/bridge';
+import { askForBackgroundOnce as askForBackground } from '@/services/novel/backgroundPages';
 
 // The books waiting to become MP3 files. The queue runs in Rust
 // (src-tauri/src/export_queue.rs) and goes on without this page.
@@ -61,19 +61,6 @@ interface ExportQueueState extends Snapshot {
   start(): Promise<void>;
   pause(): Promise<void>;
 }
-
-const ASKED_KEY = 'pmAskedBackground';
-
-// The phone's question is shown once; its settings can be changed any time.
-const askForBackground = async () => {
-  if (localStorage.getItem(ASKED_KEY)) return;
-  localStorage.setItem(ASKED_KEY, '1');
-  try {
-    await allowBackgroundWork();
-  } catch (error) {
-    console.warn('Could not ask for background work', error);
-  }
-};
 
 export const useExportQueue = create<ExportQueueState>((set) => ({
   running: false,

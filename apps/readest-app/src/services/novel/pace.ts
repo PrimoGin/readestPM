@@ -2,6 +2,8 @@
 // site that turns requests down, or takes long, is asked less often until it
 // answers well again.
 
+import { setBackgroundPace } from './backgroundPages';
+
 export type NovelSpeed = 'gentle' | 'fast' | 'fastest';
 export const NOVEL_SPEEDS: NovelSpeed[] = ['gentle', 'fast', 'fastest'];
 
@@ -30,6 +32,7 @@ export const saveNovelSpeed = (speed: NovelSpeed) => {
     // Kept as it was.
   }
   nextTurnAt = 0;
+  setBackgroundPace(GAP_MS[speed] + extra);
 };
 
 /** The time between two requests now. */

@@ -17,6 +17,7 @@ import {
   removeNovelJob,
   saveNovelJob,
 } from './novelStore';
+import { canFetchInBackground, type RunStatus, showNovelNotice } from './backgroundPages';
 import { resetPace } from './pace';
 
 // Downloads go on while other books are read: they belong to the app, not to
@@ -88,12 +89,43 @@ export const useNovelDownloads = create<NovelDownloadsState>((set, get) => {
       if (running?.controller === controller) change(id, changes);
     };
     change(id, { state: 'downloading', error: null, minutesLeft: null });
+    const title = job.toc.title;
+    let toldSlowed = false;
+    const onStatus = ({ slowed }: RunStatus) => {
+      if (!slowed || toldSlowed) return;
+      toldSlowed = true;
+      eventDispatcher.dispatch('toast', {
+        type: 'info',
+        message: i18n.t(
+          _('The site could not keep up, so “{{title}}” downloads more slowly now.'),
+          {
+            title,
+          },
+        ),
+        timeout: 5000,
+      });
+    };
+    const background =
+      canFetchInBackground() && !job.renderChapters
+        ? {
+            id,
+            title,
+            labels: {
+              pause: i18n.t(_('Pause')),
+              waiting: i18n.t(_('Waiting for the network')),
+              finished: i18n.t(_('Downloaded. Open the app to finish.')),
+              stopped: i18n.t(_('Stopped. Open the app to go on.')),
+            },
+            onStatus,
+          }
+        : undefined;
     try {
       const chapters = await downloadChapters(links, {
         signal: controller.signal,
         renderChapters: job.renderChapters,
         stopAfter: STOP_AFTER,
         keeper: keeperOf(id),
+        background,
         onProgress: (done, total) => {
           const now = Date.now();
           if (!started.at) Object.assign(started, { at: now, done });
@@ -108,6 +140,20 @@ export const useNovelDownloads = create<NovelDownloadsState>((set, get) => {
       });
       results.set(id, chapters);
       const some = chapters.some(({ html }) => html);
+      const missing = chapters.filter(({ html }) => !html).length;
+      if (background) {
+        void showNovelNotice(
+          title,
+          !some
+            ? i18n.t(_('No chapters could be downloaded.'))
+            : missing
+              ? i18n.t(_('Done, {{count}} chapters missing. Tap to try them again.'), {
+                  count: missing,
+                })
+              : i18n.t(_('Done. Tap to add it to the bookshelf.')),
+          id,
+        );
+      }
       if (some && get().watched !== id) {
         eventDispatcher.dispatch('toast', {
           type: 'success',
@@ -126,7 +172,7 @@ export const useNovelDownloads = create<NovelDownloadsState>((set, get) => {
       if (isNovelImportCancelled(error)) {
         report({ state: 'paused' });
       } else {
-        if (document.hidden) stoppedUnseen.add(id);
+        if (document.hidden && !background) stoppedUnseen.add(id);
         report({
           state: 'paused',
           error:

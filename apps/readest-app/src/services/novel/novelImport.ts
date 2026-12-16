@@ -23,7 +23,13 @@ import type { ConvertedBook, EpubChapter, EpubImage } from '@/services/send/conv
 import { joinChapterListPages, parseChapterListPage, parseWorkMetadata } from './chapterList';
 import type { ChapterListPage, NovelChapterLink, NovelToc, WorkMetadata } from './chapterList';
 import { dropRepeatedTitle, removeLines } from './novelClean';
-import { siteAnswered, siteRefused, takeTurn } from './pace';
+import { currentGap, siteAnswered, siteRefused, takeTurn } from './pace';
+import {
+  type BackgroundRequest,
+  clearBackgroundPages,
+  fetchInBackground,
+  type RunStatus,
+} from './backgroundPages';
 import { NOVEL_FILE, NOVEL_SOURCE, type NovelRecord } from './novelRecord';
 
 /** Hard cap — a runaway TOC heuristic must not schedule tens of thousands of
@@ -95,6 +101,11 @@ export interface NovelDownloadOptions {
   keeper?: ChapterKeeper;
   /** Give up after this many failed chapters in a row. */
   stopAfter?: number;
+  /** Fetch the pages in the app itself, so they come with the screen off.
+   *  Not for chapters that must be rendered. */
+  background?: Pick<BackgroundRequest, 'id' | 'title' | 'labels'> & {
+    onStatus?: (status: RunStatus) => void;
+  };
   /** Runtime translator for text baked into the EPUB (failure placeholders).
    *  Strings are declared with `stubTranslation` so the i18n scanner sees
    *  them; pass the app's `_` to localize. */
@@ -545,6 +556,123 @@ export async function downloadChapters(
       }
     };
 
+    /** The chapter's text out of its page, rendering the page when the
+     *  fetched one has none. */
+    const readInto = async (
+      chapter: NovelChapter,
+      link: NovelChapterLink,
+      first: () => Promise<{ page: FetchedPage; rendered: boolean }>,
+    ) => {
+      let { page, rendered } = await first();
+      let html = extractChapterHtml(page.html, link.title, page.finalUrl);
+      if (html === null && renderPage && !rendered) {
+        assertNovelUrlAllowed(page.finalUrl);
+        page = await renderPage(page.finalUrl, signal);
+        html = extractChapterHtml(page.html, link.title, page.finalUrl);
+      }
+      if (html === null) {
+        chapter.failure = 'empty';
+        return;
+      }
+      const content = html;
+      const finalUrl = page.finalUrl;
+      const bundled = assetQueue.then(async () => {
+        if (signal.aborted) throw abortError();
+        const bundle = await bundleAssets(content, finalUrl, {
+          maxBytes: remainingAssetBytes,
+          signal,
+        });
+        remainingAssetBytes -= bundle.images.reduce(
+          (sum, image) => sum + image.bytes.byteLength,
+          0,
+        );
+        return bundle;
+      });
+      assetQueue = bundled.catch(() => {});
+      const bundle = await bundled;
+      chapter.html = bundle.html;
+      chapter.images = bundle.images;
+    };
+
+    const counted = async () => {
+      done++;
+      onProgress?.(done, total);
+      // Extraction is main-thread CPU work (Tauri IPC can't run in a Worker) —
+      // yield between chapters so a long download doesn't freeze the UI.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+
+    if (options.background && !options.renderChapters && !options.fetchPage && missing.length) {
+      const waiting = new Map(missing.map((index) => [links[index]!.url, index]));
+      const pages = fetchInBackground(
+        {
+          ...options.background,
+          urls: [...waiting.keys()],
+          headers: pageNavigateHeaders(),
+          gapMs: currentGap(),
+          had: done,
+          total,
+        },
+        signal,
+        options.background.onStatus,
+      );
+      let ended: RunStatus;
+      while (true) {
+        const next = await pages.next();
+        if (next.done) {
+          ended = next.value;
+          break;
+        }
+        const { url, page } = next.value;
+        const index = waiting.get(url);
+        if (index === undefined) continue;
+        waiting.delete(url);
+        const link = links[index]!;
+        const chapter: NovelChapter = { ...link, html: null, images: [] };
+        try {
+          if (!page) throw new ConversionError('The site did not answer.', 'fetch_failed');
+          assertNovelUrlAllowed(page.finalUrl);
+          await readInto(chapter, link, async () => {
+            if (page.status >= 200 && page.status < 300) {
+              return {
+                page: {
+                  html: decodeHtmlBody(page.bytes, page.contentType),
+                  finalUrl: page.finalUrl,
+                },
+                rendered: false,
+              };
+            }
+            if (!renderPage || isLikelyBotBlock(page.status)) {
+              throw new ConversionError(
+                `Could not fetch the page (HTTP ${page.status}).`,
+                'fetch_failed',
+              );
+            }
+            return { page: await renderPage(link.url, signal), rendered: true };
+          });
+        } catch (err) {
+          if (isNovelImportCancelled(err) || signal.aborted) throw abortError();
+          chapter.failure = 'unreachable';
+        }
+        results[index] = chapter;
+        if (chapter.html !== null) await keeper?.keep(chapter);
+        await counted();
+      }
+      if (ended.state === 'paused') throw abortError();
+      if (ended.state === 'refused') throw new NovelStoppedError();
+      if (ended.state === 'offline') {
+        throw new ConversionError(
+          'The phone was offline for a long time. Continue when it is back online.',
+          'fetch_transient',
+        );
+      }
+      for (const index of waiting.values()) {
+        results[index] = { ...links[index]!, html: null, images: [], failure: 'unreachable' };
+      }
+      void clearBackgroundPages(options.background.id);
+      return results;
+    }
+
     const worker = async () => {
       while (true) {
         if (signal.aborted) throw abortError();
@@ -555,54 +683,24 @@ export async function downloadChapters(
         const chapter: NovelChapter = { ...link, html: null, images: [] };
         try {
           assertNovelUrlAllowed(link.url);
-          let page: FetchedPage;
-          let rendered = false;
-          try {
-            if (options.renderChapters && renderPage) {
-              page = await renderPage(link.url, signal);
-              rendered = true;
-            } else {
-              page = await fetchChapter(link.url);
+          await readInto(chapter, link, async () => {
+            try {
+              if (options.renderChapters && renderPage) {
+                return { page: await renderPage(link.url, signal), rendered: true };
+              }
+              return { page: await fetchChapter(link.url), rendered: false };
+            } catch (err) {
+              if (
+                signal.aborted ||
+                isNovelImportCancelled(err) ||
+                !renderPage ||
+                options.renderChapters ||
+                isTransientFetchError(err)
+              )
+                throw err;
+              return { page: await renderPage(link.url, signal), rendered: true };
             }
-          } catch (err) {
-            if (
-              signal.aborted ||
-              isNovelImportCancelled(err) ||
-              !renderPage ||
-              options.renderChapters ||
-              isTransientFetchError(err)
-            )
-              throw err;
-            page = await renderPage(link.url, signal);
-            rendered = true;
-          }
-          let html = extractChapterHtml(page.html, link.title, page.finalUrl);
-          if (html === null && renderPage && !rendered) {
-            assertNovelUrlAllowed(page.finalUrl);
-            page = await renderPage(page.finalUrl, signal);
-            html = extractChapterHtml(page.html, link.title, page.finalUrl);
-          }
-          if (html === null) {
-            chapter.failure = 'empty';
-          } else {
-            const content = html;
-            const bundled = assetQueue.then(async () => {
-              if (signal.aborted) throw abortError();
-              const bundle = await bundleAssets(content, page.finalUrl, {
-                maxBytes: remainingAssetBytes,
-                signal,
-              });
-              remainingAssetBytes -= bundle.images.reduce(
-                (sum, image) => sum + image.bytes.byteLength,
-                0,
-              );
-              return bundle;
-            });
-            assetQueue = bundled.catch(() => {});
-            const bundle = await bundled;
-            chapter.html = bundle.html;
-            chapter.images = bundle.images;
-          }
+          });
         } catch (err) {
           if (isNovelImportCancelled(err) || signal.aborted) {
             controller.abort();
@@ -618,8 +716,7 @@ export async function downloadChapters(
           stopped = true;
           return;
         }
-        done++;
-        onProgress?.(done, total);
+        await counted();
         // Extraction is main-thread CPU work (Tauri IPC can't run in a Worker) —
         // yield between chapters so a long download doesn't freeze the UI.
         await new Promise((resolve) => setTimeout(resolve, 0));

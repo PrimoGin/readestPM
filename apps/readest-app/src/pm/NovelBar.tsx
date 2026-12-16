@@ -1,6 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useScreenWakeLock } from '@/hooks/useScreenWakeLock';
 import { useTranslation } from '@/hooks/useTranslation';
+import { canFetchInBackground, novelNoticeOpened } from '@/services/novel/backgroundPages';
 import { useNovelDownloads } from '@/services/novel/novelDownloads';
 import './pm.css';
 
@@ -9,9 +10,26 @@ const NovelBar: React.FC<{ onOpen: (id: string) => void }> = ({ onOpen }) => {
   const _ = useTranslation();
   const { downloads, load } = useNovelDownloads();
   useEffect(() => void load(), [load]);
+  const opener = useRef(onOpen);
+  opener.current = onOpen;
+  // A tap on the notice of a finished download opens that novel.
+  useEffect(() => {
+    const look = () => {
+      if (document.hidden) return;
+      void novelNoticeOpened().then(async (id) => {
+        if (!id) return;
+        await load();
+        opener.current(id);
+      });
+    };
+    look();
+    document.addEventListener('visibilitychange', look);
+    return () => document.removeEventListener('visibilitychange', look);
+  }, [load]);
   const active = downloads.find(({ state }) => state === 'downloading');
-  // A phone whose screen goes off also cuts the download.
-  useScreenWakeLock(!!active, true);
+  // Without the app's own fetching, a phone whose screen goes off also cuts
+  // the download.
+  useScreenWakeLock(!!active && !canFetchInBackground(), true);
   const shown = active ?? downloads.find(({ state }) => state === 'ready') ?? downloads[0];
   if (!shown) return null;
 
