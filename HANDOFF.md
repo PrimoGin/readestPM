@@ -1,6 +1,6 @@
-# HANDOFF: readestPM 1.4.3
+# HANDOFF: readestPM 1.4.4
 
-Cập nhật: 16/12/2026. Bản mới nhất là 1.4.3, build từ nhánh `wip-1.4` gộp vào `feat/vieneu-turbo` (anh Sơn đã nói "build"). Phiên sau làm tiếp trên `wip-1.4`.
+Cập nhật: 17/12/2026. Bản mới nhất là 1.4.4, build từ nhánh `wip-1.4` gộp vào `feat/vieneu-turbo` (anh Sơn đã nói "build"). Phiên sau làm tiếp trên `wip-1.4`.
 
 ## 0. Các bản trong ngày 16/12/2026
 
@@ -10,6 +10,7 @@ Cập nhật: 16/12/2026. Bản mới nhất là 1.4.3, build từ nhánh `wip-1
 | 1.4.1 | `readestpm-v1.4.1-8` | Bộ giọng Nhẹ (Nano) chép vào release `voices-v1`; app tải Nano từ `voices-v1` trước (`install.rs`: `{MIRROR}/nano-{file}`, rồi nguồn gốc) |
 | 1.4.2 | `readestpm-v1.4.2-9` | Sửa 3 lỗi anh Sơn báo sau khi thử 1.4.1, xem dưới |
 | 1.4.3 | `readestpm-v1.4.3-10` | Ô chọn chương khi xuất MP3, màn Bộ nhớ; xem dưới |
+| 1.4.4 | `readestpm-v1.4.4-11` | Thời gian xuất MP3 dự kiến, tự xuất tiếp, giữ màn hình sáng; xem dưới |
 
 Sửa trong 1.4.2:
 
@@ -22,6 +23,13 @@ Trong 1.4.3:
 - **Ô Từ chương, Đến chương khi xuất MP3** (`src/pm/ChapterField.tsx`, dùng trong `ExportPanel.tsx`): số chỉ áp dụng khi bấm Tiếp hoặc Đi, hoặc rời ô; Tiếp ở ô đầu chuyển sang ô sau; hai đầu ngược thì đổi chỗ; quá số chương thì lấy chương cuối; bảng chương cuộn tới đầu khoảng chọn. Trước đây mỗi chữ số gõ vào đổi khoảng chọn ngay.
 - **Màn Bộ nhớ** (Cài đặt > Bộ nhớ, chỉ trên Android): `src/pm/storage.ts` đo và chia 7 nhóm, `src/pm/StoragePage.tsx` hiện và xóa. Tick sẵn: âm thanh đọc lưu tạm theo sách (`Cache/tts-cache/<hash>`, trừ sách đang mở), APK cập nhật trong `Cache`, tệp tạm (phần còn lại của `Cache` và `Temp`, chia thành bộ nhớ đệm trình duyệt, ảnh bìa thu nhỏ, bản dịch, tệp khác), việc xuất MP3 đã xong. Không tick sẵn: bộ giọng offline, sách trong thư viện (xóa kiểu purge và đánh dấu đã xóa), MP3 trong `Music/readestPM`. Xóa xong thì hỏi xác nhận bằng khung của app, nhóm không lấy lại được có lời nhắc riêng.
 - **Lệnh native mới** trong `tauri-plugin-native-bridge`: `list_music_files` và `delete_music_files` (MediaStore; file lưu trước khi cài lại app không còn là của app nên báo là không xóa được), `clear_web_cache` (`WebView.clearCache(true)`, giữ cookie nên giữ đăng nhập). Test: `src/__tests__/pm/storage.test.ts`, `storage-page.test.tsx`, `chapter-field.test.tsx`.
+
+Trong 1.4.4:
+
+- **Thời gian xuất dự kiến.** Hàng chờ (`crates/vieneu-tts/src/queue.rs`) đo số chữ mỗi giây của từng bộ giọng trên máy (nửa giờ gần nhất, lưu ở `export-queue/paces.json`), lệnh `export_speeds`. Màn xuất (`ExportPanel.tsx`) hiện thời gian cho các chương đã chọn (ước tính `GUESSED_SPEEDS` trong `src/pm/timeLeft.ts` khi máy chưa xuất lần nào; Turbo chưa có ước tính). Hàng chờ (`QueueList.tsx`) và thông báo (`export_queue.rs`, chữ do JS gửi qua `TimeLabels`) hiện thời gian còn lại.
+- **Tự xuất tiếp khi mở lại app.** Tệp đánh dấu `export-queue/going`: tạo khi bắt đầu, xóa khi bấm Tạm dừng, khi xuất xong hết, khi một việc lỗi. Mở app mà tệp còn (app bị máy đóng lúc đang xuất) thì `PmShell.tsx` gọi lệnh `export_resume` một lần và báo "Đang xuất MP3 tiếp từ chỗ bị dừng". Lần xuất bị cắt khi đang chạy 1.4.3 chưa có tệp này nên không tự chạy tiếp, phải bấm Chạy tiếp một lần.
+- **Công tắc Giữ màn hình sáng** trong Hàng chờ (`look.exportScreenOn`, mặc định tắt). Khi bật và đang xuất, `src/pm/keepScreenOn.ts` gọi `set_screen_wake_lock`, nay có bản Android trong `NativeBridgePlugin.kt` (`FLAG_KEEP_SCREEN_ON`). Chỉ giữ khi đang ở các tab của readestPM (PmShell); mở sách đọc thì theo cài đặt của màn đọc.
+- Test: `src/__tests__/pm/export-resume.test.ts`, `time-left.test.ts`; Rust `queue::tests::knows_when_the_app_was_closed_under_it`, `a_failure_is_not_retried_by_itself`.
 
 Kho giọng: release `voices-v1` (pre-release) có ZeroTTS, Turbo, 25 giọng, `sea_g2p.bin`, `LICENSES.txt` và các file `nano-*`. Release `nano-v1` không còn dùng; anh Sơn tự xoá vì phiên làm việc không được phép xoá release. Thay đổi release chỉ làm qua workflow (ví dụ `.github/workflows/voices-nano.yml` trên nhánh `voices-nano`).
 
@@ -54,7 +62,7 @@ Kiểm tra trên máy làm việc: `tsc`, Biome, toàn bộ vitest (19.390 test)
 2. Chưa có nhãn "Thiếu N chương" trong Chi tiết sách. Lấp chương thiếu hiện dùng nút "Thử lại chương thiếu" và luồng cập nhật truyện.
 3. Cần anh Sơn thử trên máy: tải truyện khi tắt màn hình, xuất MP3 khi tắt màn hình (kể cả lúc đang tải truyện), "Tải truyện này" trong Kho truyện, đổi icon khi rời app, tốc độ ZeroTTS, sao lưu rồi nhập lại giọng.
 4. Trang cần trình duyệt để hiện nội dung vẫn phải mở app mới tải được.
-5. Chưa thử trên máy thật: khung chọn mới của 1.4.2 trên WebView của Huawei, giọng ZeroTTS khi nghe sách, phông dòng tên chương, ô chọn chương và màn Bộ nhớ của 1.4.3 (nhất là xóa MP3 trong Music và bộ nhớ đệm trình duyệt, chỉ biên dịch trong GitHub Actions).
+5. Chưa thử trên máy thật: khung chọn mới của 1.4.2 trên WebView của Huawei, giọng ZeroTTS khi nghe sách, phông dòng tên chương, ô chọn chương và màn Bộ nhớ của 1.4.3 (nhất là xóa MP3 trong Music và bộ nhớ đệm trình duyệt, chỉ biên dịch trong GitHub Actions). Của 1.4.4: thời gian dự kiến có sát thực tế không, tự xuất tiếp sau khi máy đóng app, công tắc giữ màn hình sáng qua 卓易通 (code Rust phần Android và Kotlin chỉ biên dịch trong GitHub Actions).
 6. Release `nano-v1` chờ anh Sơn tự xoá.
 7. Nếu anh muốn, số trang ở chân trang cũng có thể theo phông chữ đọc như dòng tên chương.
 
@@ -68,7 +76,7 @@ Kiểm tra trên máy làm việc: `tsc`, Biome, toàn bộ vitest (19.390 test)
 4. Nếu bước tải `onnxruntime` hỏng với lỗi 429 (Maven quá tải), chạy lại các job hỏng là được.
 5. Kết quả là release `readestpm-v<phiên bản>-<số lần build>` có file `readestPM-arm64.apk`. App tự thấy bản mới.
 
-Trước khi đẩy, hook `pre-push` chạy kiểm tra định dạng, lint và toàn bộ test, mất khoảng 10 phút. Đừng sửa file trong lúc đó. Hook cần Node 24 trong `PATH`, nếu không nó thất bại mà không báo gì.
+Trước khi đẩy, hook `pre-push` chạy kiểm tra định dạng, lint và toàn bộ test, mất khoảng 10 phút. Đừng sửa file trong lúc đó. Hook cần Node 24 trong `PATH`, nếu không nó thất bại mà không báo gì. Trên máy mới, chạy `pnpm --filter @readest/readest-app setup-vendors` trước, không thì 4 test PDF hỏng vì thiếu `public/vendor/pdfjs`.
 
 ### Ký
 
@@ -76,7 +84,7 @@ Trước khi đẩy, hook `pre-push` chạy kiểm tra định dạng, lint và 
 - GitHub không cho đọc lại secret, nên cần giữ một bản sao khoá ở nơi riêng. Mất khoá là không cài đè lên bản cũ được nữa.
 - Thiếu secret thì workflow ký bằng khoá tạm: APK đó không cài đè được lên bản đang dùng.
 - Không bao giờ commit file `.jks`, `keystore.properties` hay mật khẩu.
-- Kiểm tra chữ ký: `apksigner verify --print-certs readestPM-arm64.apk`, so với APK bản 1.3. SHA-256 chứng chỉ của 1.3 đến 1.4.2: `6071fadd972559b7c83c28191d02f63192df99f22d9f894dc365311ab1041984`.
+- Kiểm tra chữ ký: `apksigner verify --print-certs readestPM-arm64.apk`, so với APK bản 1.3. SHA-256 chứng chỉ của 1.3 đến 1.4.4: `6071fadd972559b7c83c28191d02f63192df99f22d9f894dc365311ab1041984`.
 
 ### Chạy thử khi phát triển
 
