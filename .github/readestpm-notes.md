@@ -1,3 +1,5 @@
+- 1.4.3: màn Bộ nhớ trong Cài đặt: xem app dùng bao nhiêu chỗ, chọn rồi xóa âm thanh lưu tạm, tệp cập nhật, tệp tạm, bộ nhớ đệm trình duyệt, giọng, sách và MP3 đã xuất
+- Ô Từ chương, Đến chương khi xuất MP3: số chỉ áp dụng khi gõ xong, không còn nhảy lung tung
 - 1.4.2: ZeroTTS đọc sách đúng giọng anh chọn, không còn tự về giọng Mai Chi
 - Các ô chọn và câu hỏi Có/Không mở bằng khung theo màu của app, không còn khung của Android
 - Dòng tên chương đầu trang dùng cùng phông với chữ đang đọc
