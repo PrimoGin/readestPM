@@ -1,7 +1,10 @@
-- Kho truyện: mở trang truyện ngay trong app, tìm truyện rồi bấm Tải truyện này (có sẵn truyendich.vn, thêm trang khác tuỳ ý)
-- Tải nhanh hơn, chọn mức Nhẹ, Nhanh hoặc Tối đa; tự giảm tốc khi trang từ chối
-- Tải nền: đóng cửa sổ và đọc sách khác trong lúc tải, tiến độ hiện ở tủ sách
-- Lấy ảnh bìa từ trang truyện, đổi được ảnh khác; truyện đã nhập có thêm bìa khi cập nhật
-- Đổi tên mục nhập: Từ link truyện, Từ RSS (báo, blog); dán nhầm link truyện vào RSS vẫn nhận
+- Giọng ZeroTTS: 8 giọng riêng (4 nữ, 4 nam), đọc offline, xuất MP3 được
+- Tải giọng từ GitHub của anh trước, máy chủ gốc chỉ dùng khi cần
+- Sao lưu bộ giọng đã tải ra tệp zip, nhập lại từ tệp mà không phải tải lại
+- Chọn giọng theo bộ: Tất cả, Nhẹ, Nặng, ZeroTTS; giọng đang dùng nằm trên cùng khi danh sách dài
+- Edge TTS và giọng trình duyệt ẩn sau công tắc "Giọng trực tuyến" (mặc định tắt) khi đã có giọng offline
+- Tải truyện cả khi tắt màn hình; xong thì báo, thiếu chương thì chạm để tải lại
+- Báo khi trang truyện chậm lại và app tự giảm tốc độ tải
+- Thanh tab chuyển mượt hơn
 
 Bản dùng riêng dựa trên Readest (AGPL-3.0), mã nguồn ở kho này. Cần Android 8 trở lên, máy arm64.
