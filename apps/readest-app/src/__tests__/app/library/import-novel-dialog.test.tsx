@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ImportNovelDialog from '@/app/library/components/ImportNovelDialog';
 import type { NovelToc } from '@/services/novel/chapterList';
-import type { NovelBook, NovelDownloadOptions } from '@/services/novel/novelImport';
+import type { NovelBook, NovelChapter, NovelDownloadOptions } from '@/services/novel/novelImport';
+import type { Book } from '@/types/book';
 
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (key: string, options?: Record<string, string | number>) => {
@@ -39,12 +40,22 @@ vi.mock('@/services/webBrowser/webBrowserOptions', () => ({
   getWebBrowserOptions: () => ({ labels: {} }),
 }));
 const fetchNovelTocMock = vi.fn();
-const downloadNovelMock = vi.fn();
+const downloadChaptersMock = vi.fn();
+const buildNovelMock = vi.fn();
 vi.mock('@/services/novel/novelImport', () => ({
   fetchNovelToc: (...args: unknown[]) => fetchNovelTocMock(...args),
-  downloadNovel: (...args: unknown[]) => downloadNovelMock(...args),
+  downloadChapters: (...args: unknown[]) => downloadChaptersMock(...args),
+  buildNovel: (...args: unknown[]) => buildNovelMock(...args),
+  NovelStoppedError: class extends Error {},
   isNovelImportCancelled: (err: unknown) =>
     err instanceof DOMException && err.name === 'AbortError',
+}));
+const readNovelRecordMock = vi.fn();
+const extendNovelMock = vi.fn();
+vi.mock('@/services/novel/novelUpdate', async (original) => ({
+  findNews: (await original<typeof import('@/services/novel/novelUpdate')>()).findNews,
+  readNovelRecord: (...args: unknown[]) => readNovelRecordMock(...args),
+  extendNovel: (...args: unknown[]) => extendNovelMock(...args),
 }));
 
 const toc: NovelToc = {
@@ -66,6 +77,12 @@ const book: NovelBook = {
   failures: 0,
 };
 
+const chapterOf = (link: { title: string; url: string }): NovelChapter => ({
+  ...link,
+  html: `<h1>${link.title}</h1><p>Text of ${link.title}</p>`,
+  images: [],
+});
+
 const setup = () => {
   const onClose = vi.fn();
   const onImport = vi.fn(async () => {});
@@ -83,13 +100,17 @@ const goToPreview = async () => {
 
 beforeEach(() => {
   fetchNovelTocMock.mockResolvedValue(toc);
-  downloadNovelMock.mockResolvedValue(book);
+  downloadChaptersMock.mockImplementation(async (links: NovelToc['chapters']) =>
+    links.map(chapterOf),
+  );
+  buildNovelMock.mockResolvedValue(book);
 });
 
 afterEach(() => {
   cleanup();
   fetchNovelTocMock.mockReset();
-  downloadNovelMock.mockReset();
+  downloadChaptersMock.mockReset();
+  buildNovelMock.mockReset();
 });
 
 describe('ImportNovelDialog', () => {
@@ -154,7 +175,7 @@ describe('ImportNovelDialog', () => {
     await goToPreview();
 
     const titleInput = screen.getByRole('textbox', { name: 'Book title' }) as HTMLInputElement;
-    expect(titleInput.value).toBe('My Novel Chapters 1 - 6');
+    expect(titleInput.value).toBe('My Novel');
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Chapter 1' }));
     expect(titleInput.value).toBe('My Novel Chapters 2 - 6');
@@ -163,20 +184,24 @@ describe('ImportNovelDialog', () => {
     expect(titleInput.value).toBe('My Novel Volume 2');
     fireEvent.click(screen.getByRole('button', { name: 'Import' }));
 
-    await waitFor(() => expect(downloadNovelMock).toHaveBeenCalled());
-    expect(downloadNovelMock).toHaveBeenCalledWith(
+    await waitFor(() => expect(buildNovelMock).toHaveBeenCalled());
+    expect(downloadChaptersMock).toHaveBeenCalledWith(
+      toc.chapters.slice(2),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    expect(buildNovelMock).toHaveBeenCalledWith(
       {
         ...toc,
         title: 'My Novel Volume 2',
         chapters: toc.chapters.slice(2),
       },
+      toc.chapters.slice(2).map(chapterOf),
       'https://n.example.org/toc',
       expect.objectContaining({
         identityKey: [
           'https://n.example.org/toc',
           ...toc.chapters.slice(2).map((chapter) => chapter.url),
         ].join('\n'),
-        signal: expect.any(AbortSignal),
       }),
     );
   });
@@ -198,8 +223,8 @@ describe('ImportNovelDialog', () => {
 
   it('keeps one progress indicator as the selected chapters complete', async () => {
     let report!: NonNullable<NovelDownloadOptions['onProgress']>;
-    downloadNovelMock.mockImplementation(
-      (_toc: NovelToc, _url: string, options: NovelDownloadOptions) => {
+    downloadChaptersMock.mockImplementation(
+      (_links: NovelToc['chapters'], options: NovelDownloadOptions) => {
         report = options.onProgress!;
         return new Promise(() => {});
       },
@@ -237,7 +262,7 @@ describe('ImportNovelDialog', () => {
     const checkboxes = screen.getAllByRole('checkbox') as HTMLInputElement[];
     expect(checkboxes.every((checkbox) => checkbox.checked)).toBe(true);
     const titleInput = screen.getByRole('textbox', { name: 'Book title' }) as HTMLInputElement;
-    expect(titleInput.value).toBe('My Novel Chapters 1 - 6');
+    expect(titleInput.value).toBe('My Novel');
     fireEvent.click(screen.getByRole('checkbox', { name: 'Chapter 1' }));
     expect(titleInput.value).toBe('My Novel Chapters 2 - 6');
   });
@@ -246,18 +271,19 @@ describe('ImportNovelDialog', () => {
     const { onClose, onImport } = setup();
     await goToPreview();
     fireEvent.click(screen.getByText('Import'));
-    await waitFor(() => expect(onImport).toHaveBeenCalledWith(book.file));
-    expect(downloadNovelMock).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'My Novel Chapters 1 - 6' }),
+    await waitFor(() => expect(onImport).toHaveBeenCalledWith(book.file, undefined));
+    expect(buildNovelMock).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'My Novel' }),
+      expect.anything(),
       'https://n.example.org/toc',
       expect.objectContaining({ identityKey: 'https://n.example.org/toc' }),
     );
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('returns to the preview when the download is cancelled', async () => {
-    downloadNovelMock.mockImplementation(
-      (_toc: NovelToc, _url: string, opts: NovelDownloadOptions) =>
+  it('pauses, and goes on with the same chapters', async () => {
+    downloadChaptersMock.mockImplementationOnce(
+      (_links: NovelToc['chapters'], opts: NovelDownloadOptions) =>
         new Promise((_resolve, reject) => {
           opts.signal?.addEventListener('abort', () =>
             reject(new DOMException('cancelled', 'AbortError')),
@@ -268,14 +294,19 @@ describe('ImportNovelDialog', () => {
     await goToPreview();
     fireEvent.click(screen.getByText('Import'));
     await screen.findByText('Downloading chapters…');
-    fireEvent.click(screen.getByText('Cancel'));
-    await screen.findByText('Import');
+    fireEvent.click(screen.getByText('Pause'));
+    await screen.findByText('Paused');
     expect(onImport).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Resume'));
+    await waitFor(() => expect(onImport).toHaveBeenCalled());
+    expect(downloadChaptersMock.mock.calls[1]![0]).toEqual(toc.chapters);
   });
 
   it('stays open with an error when every chapter fails', async () => {
-    downloadNovelMock.mockResolvedValue({ ...book, failures: 6 });
+    downloadChaptersMock.mockResolvedValue(
+      toc.chapters.map((link) => ({ ...link, html: null, images: [], failure: 'unreachable' })),
+    );
     const { onImport } = setup();
     await goToPreview();
     fireEvent.click(screen.getByText('Import'));
@@ -303,7 +334,12 @@ it('uses the signed-in chapter list and its navigated URL', async () => {
   );
   fireEvent.click(screen.getByRole('button', { name: 'Import' }));
   await waitFor(() =>
-    expect(downloadNovelMock).toHaveBeenCalledWith(expect.anything(), page.url, expect.anything()),
+    expect(buildNovelMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      page.url,
+      expect.objectContaining({ renderChapters: true }),
+    ),
   );
 });
 
@@ -320,4 +356,77 @@ it('closing the sign-in browser without capturing does not fetch chapters', asyn
     ).toBe(false),
   );
   expect(fetchNovelTocMock).not.toHaveBeenCalled();
+});
+
+it('picks a range of chapters by number', async () => {
+  setup();
+  await goToPreview();
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'To chapter' }), {
+    target: { value: '4' },
+  });
+  expect(screen.getByText('4 selected')).toBeTruthy();
+  // From the beginning it is still the novel, and can grow.
+  expect((screen.getByRole('textbox', { name: 'Book title' }) as HTMLInputElement).value).toBe(
+    'My Novel',
+  );
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'From chapter' }), {
+    target: { value: '3' },
+  });
+  expect(screen.getByText('2 selected')).toBeTruthy();
+});
+
+it('shows missing chapters and ad lines before importing', async () => {
+  const ad = '<p>Read more at example.org</p>';
+  downloadChaptersMock.mockImplementation(async (links: NovelToc['chapters']) =>
+    links.map((link, i) =>
+      i === 2
+        ? { ...link, html: null, images: [], failure: 'empty' }
+        : { ...chapterOf(link), html: `${chapterOf(link).html}${ad}` },
+    ),
+  );
+  const { onImport } = setup();
+  await goToPreview();
+  fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+  await screen.findByText('1 chapters are missing');
+  expect(screen.getByText('Locked or empty')).toBeTruthy();
+  expect(onImport).not.toHaveBeenCalled();
+  expect(screen.getByText('Read more at example.org')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+  await waitFor(() => expect(onImport).toHaveBeenCalled());
+  expect(buildNovelMock.mock.calls[0]![3]).toMatchObject({
+    removedLines: ['read more at example.org'],
+  });
+});
+
+it('adds new chapters to the book on the shelf', async () => {
+  const shelved = {
+    hash: 'h1',
+    metaHash: 'm1',
+    title: 'Mine',
+    metadata: { source: 'urn:readestpm:novel:https://n.example.org/toc' },
+  } as unknown as Book;
+  readNovelRecordMock.mockResolvedValue({
+    version: 1,
+    sourceUrl: 'https://n.example.org/toc',
+    renderChapters: false,
+    removedLines: [],
+    chapters: toc.chapters.slice(0, 4),
+  });
+  extendNovelMock.mockResolvedValue(book);
+  const onImport = vi.fn(async () => {});
+  render(
+    <ImportNovelDialog
+      isOpen
+      onClose={vi.fn()}
+      onImport={onImport}
+      novels={[shelved]}
+      openBook={async () => book.file}
+      bookToUpdate={shelved}
+    />,
+  );
+  await screen.findByText('2 new chapters');
+  fireEvent.click(screen.getByRole('button', { name: 'Add to Book' }));
+  await waitFor(() => expect(onImport).toHaveBeenCalledWith(book.file, shelved));
+  expect(downloadChaptersMock.mock.calls[0]![0]).toEqual(toc.chapters.slice(4));
+  expect(buildNovelMock).not.toHaveBeenCalled();
 });

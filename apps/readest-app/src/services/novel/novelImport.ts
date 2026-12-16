@@ -20,15 +20,21 @@ import {
 } from '@/services/send/conversion/httpHeaders';
 import { ConversionError } from '@/services/send/conversion/types';
 import type { ConvertedBook, EpubChapter, EpubImage } from '@/services/send/conversion/types';
-import { parseChapterList, parseWorkMetadata } from './chapterList';
-import type { NovelChapterLink, NovelToc, WorkMetadata } from './chapterList';
+import { joinChapterListPages, parseChapterListPage, parseWorkMetadata } from './chapterList';
+import type { ChapterListPage, NovelChapterLink, NovelToc, WorkMetadata } from './chapterList';
+import { dropRepeatedTitle, removeLines } from './novelClean';
+import { NOVEL_FILE, NOVEL_SOURCE, type NovelRecord } from './novelRecord';
 
 /** Hard cap — a runaway TOC heuristic must not schedule tens of thousands of
  *  requests. Real novels top out around this size. */
-export const MAX_NOVEL_CHAPTERS = 2000;
+export const MAX_NOVEL_CHAPTERS = 5000;
+/** Hard cap on the pages one chapter list is read from. */
+const MAX_LIST_PAGES = 400;
 
 const PAGE_FETCH_TIMEOUT_MS = 15_000;
 const CHAPTER_CONCURRENCY = 4;
+/** Pages are asked for one after another, at the pace of a quick reader. */
+const PAGE_GAP_MS = 800;
 /** Below this many characters the "chapter" is a JS-challenge stub or an
  *  extraction miss, not prose. */
 const CHAPTER_QUALITY_FLOOR = 100;
@@ -49,6 +55,31 @@ export interface NovelBook extends ConvertedBook {
   failures: number;
 }
 
+/** Why a chapter is missing: the site did not answer, or the page has no text
+ *  (locked, or not a chapter). */
+export type ChapterFailure = 'unreachable' | 'empty';
+
+export interface NovelChapter extends NovelChapterLink {
+  /** Null when the chapter could not be read. */
+  html: string | null;
+  images: EpubImage[];
+  failure?: ChapterFailure;
+}
+
+/** Keeps the chapters that are already here, so a stopped download goes on. */
+export interface ChapterKeeper {
+  load(): Promise<Map<string, NovelChapter>>;
+  keep(chapter: NovelChapter): Promise<void>;
+}
+
+/** The site stopped answering; asking on would only annoy it. */
+export class NovelStoppedError extends Error {
+  constructor() {
+    super('The site stopped sending chapters');
+    this.name = 'NovelStoppedError';
+  }
+}
+
 export interface NovelDownloadOptions {
   onProgress?: (done: number, total: number) => void;
   signal?: AbortSignal;
@@ -60,6 +91,9 @@ export interface NovelDownloadOptions {
   renderPage?: FetchPage;
   /** Sign-in imports render every chapter, including sites with long public previews. */
   renderChapters?: boolean;
+  keeper?: ChapterKeeper;
+  /** Give up after this many failed chapters in a row. */
+  stopAfter?: number;
   /** Runtime translator for text baked into the EPUB (failure placeholders).
    *  Strings are declared with `stubTranslation` so the i18n scanner sees
    *  them; pass the app's `_` to localize. */
@@ -128,6 +162,32 @@ const withTransientRetry =
       await new Promise((resolve) => setTimeout(resolve, TRANSIENT_BACKOFF_MS * (attempt + 1)));
       if (signal?.aborted) throw abortError();
     }
+  };
+
+let nextPageAt = 0;
+
+/** Waits for this request's turn, so that one site is asked at a steady pace. */
+const paced =
+  (fetchPage: FetchPage): FetchPage =>
+  async (url, signal) => {
+    const now = Date.now();
+    const at = Math.max(now, nextPageAt);
+    nextPageAt = at + PAGE_GAP_MS;
+    if (at > now) {
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(resolve, at - now);
+        signal?.addEventListener(
+          'abort',
+          () => {
+            clearTimeout(timer);
+            reject(abortError());
+          },
+          { once: true },
+        );
+      });
+    }
+    signal?.throwIfAborted();
+    return fetchPage(url, signal);
   };
 
 /**
@@ -241,31 +301,92 @@ export interface FetchNovelTocOptions {
   /** The chapter list captured after the user signs in and navigates. */
   page?: FetchedPage;
   fetchPage?: FetchPage;
+  /** Reads list pages with the browser when plain requests are turned down. */
+  renderPage?: FetchPage;
+  /** Pages of the chapter list read so far. */
+  onPage?: (done: number, total: number) => void;
   signal?: AbortSignal;
 }
 
-/** Fetch a TOC page and parse it into a capped, ordered chapter list. */
+/** Fetch a chapter list, all its pages, into a capped, ordered list. */
 export async function fetchNovelToc(
   url: string,
   options: FetchNovelTocOptions = {},
 ): Promise<NovelToc> {
-  const fetchPage = withTransientRetry(options.fetchPage ?? defaultFetchPage);
-  const { html, finalUrl } = options.page ?? (await fetchPage(url, options.signal));
-  assertNovelUrlAllowed(finalUrl);
-  const toc = parseChapterList(html, finalUrl);
-  if (!toc) {
+  const fetchPage = withTransientRetry(options.fetchPage ?? paced(defaultFetchPage));
+  const { signal, onPage } = options;
+  const renderPage =
+    options.renderPage ??
+    (options.page && !options.fetchPage
+      ? (address: string, stop?: AbortSignal) => renderNovelPage(address, stop)
+      : undefined);
+  const fetchListPage = async (address: string): Promise<FetchedPage> => {
+    try {
+      return await fetchPage(address, signal);
+    } catch (error) {
+      if (isNovelImportCancelled(error) || signal?.aborted) throw abortError();
+      if (renderPage) return await renderPage(address, signal);
+      throw new ConversionError(
+        _('A page of the chapter list could not be read. Try again in a moment.'),
+        'fetch_failed',
+      );
+    }
+  };
+
+  const start = options.page ?? (await fetchPage(url, signal));
+  assertNovelUrlAllowed(start.finalUrl);
+  let listUrl = start.finalUrl;
+  let first = parseChapterListPage(start.html, listUrl);
+  if (first?.pager && first.pager.current > 1) {
+    // The link was to a later page: the list starts at page 1.
+    const page = await fetchListPage(first.pager.firstUrl);
+    assertNovelUrlAllowed(page.finalUrl);
+    listUrl = page.finalUrl;
+    first = parseChapterListPage(page.html, listUrl);
+  }
+  if (!first) {
     throw new ConversionError(
       'No chapter list found on this page. Open the novel’s table-of-contents page and try again.',
       'parse_failed',
     );
   }
+
+  const pages: ChapterListPage[] = [first];
+  const known = new Set(first.entries.map((entry) => entry.url.href));
+  const visited = new Set([listUrl]);
+  let last = first.pager?.last ?? 1;
+  let nextUrl = first.pager ? pageUrlOf(first, 2, last) : first.nextUrl;
+  onPage?.(1, last);
+  while (nextUrl && !visited.has(nextUrl)) {
+    if (pages.length >= MAX_LIST_PAGES || known.size >= MAX_NOVEL_CHAPTERS) break;
+    visited.add(nextUrl);
+    const fetched = await fetchListPage(nextUrl);
+    assertNovelUrlAllowed(fetched.finalUrl);
+    const page = parseChapterListPage(fetched.html, fetched.finalUrl, first.shape);
+    const before = known.size;
+    for (const entry of page?.entries ?? []) known.add(entry.url.href);
+    // A site that answers every page number with the same list.
+    if (!page || known.size === before) break;
+    pages.push(page);
+    if (first.pager && page.pager?.prefix === first.pager.prefix) {
+      last = Math.max(last, page.pager.last);
+    }
+    onPage?.(pages.length, Math.max(last, pages.length));
+    nextUrl = first.pager ? pageUrlOf(first, pages.length + 1, last) : page.nextUrl;
+  }
+
+  const toc = joinChapterListPages(pages, listUrl);
   const chapters = toc.chapters.slice(0, MAX_NOVEL_CHAPTERS);
   return {
     ...toc,
-    ...(await backfillMetadata(toc, chapters, fetchPage, options.signal)),
+    ...(await backfillMetadata(toc, chapters, fetchPage, signal)),
     chapters,
+    listUrl: listUrl.replace(/#.*$/, ''),
   };
 }
+
+const pageUrlOf = ({ pager }: ChapterListPage, number: number, last: number): string | null =>
+  pager && number <= last ? `${pager.prefix}${number}${pager.suffix}` : null;
 
 /**
  * A chapter-index page is often just a list of links, with the work's real
@@ -357,23 +478,21 @@ export function extractChapterHtml(
   if (heading && normalizeTitle(heading.textContent || '') === normalizeTitle(chapterTitle)) {
     heading.remove();
   }
+  dropRepeatedTitle(body, chapterTitle);
   return `<h1>${escapeHtml(chapterTitle)}</h1>\n${sanitizeHtml(body.innerHTML)}`;
 }
 
 /**
- * Download every chapter of a parsed novel TOC and assemble a single EPUB.
- * Individual chapter failures become placeholder pages (with the source URL)
- * rather than aborting a long download; `failures` reports the count.
+ * Download the chapters of a list. Chapters that cannot be read come back
+ * without text rather than ending a long download.
  */
-export async function downloadNovel(
-  toc: NovelToc,
-  sourceUrl: string,
+export async function downloadChapters(
+  links: NovelChapterLink[],
   options: NovelDownloadOptions = {},
-): Promise<NovelBook> {
-  const fetchPage = withTransientRetry(options.fetchPage ?? defaultFetchPage);
-  const fetchCover = options.fetchCover ?? defaultFetchCover;
+): Promise<NovelChapter[]> {
+  const fetchPage = withTransientRetry(options.fetchPage ?? paced(defaultFetchPage));
   const translate = options.translate ?? ((key: string) => key);
-  const { onProgress, identityKey = sourceUrl } = options;
+  const { onProgress, keeper, stopAfter = Infinity } = options;
   const controller = new AbortController();
   const signal = controller.signal;
   const onAbort = () => controller.abort();
@@ -382,20 +501,31 @@ export async function downloadNovel(
   try {
     signal.throwIfAborted();
 
-    const chapters = toc.chapters.slice(0, MAX_NOVEL_CHAPTERS);
-    const total = chapters.length;
-    const results: EpubChapter[] = new Array(total);
-    const images: EpubImage[][] = new Array(total);
+    const total = links.length;
+    const kept = await keeper?.load();
+    const results: NovelChapter[] = new Array(total);
+    const missing: number[] = [];
     let remainingAssetBytes = MAX_TOTAL_ASSET_BYTES;
+    for (const [index, link] of links.entries()) {
+      const chapter = kept?.get(link.url);
+      if (chapter?.html) {
+        results[index] = { ...chapter, ...link };
+        for (const image of chapter.images) remainingAssetBytes -= image.bytes.byteLength;
+      } else {
+        missing.push(index);
+      }
+    }
     let assetQueue: Promise<unknown> = Promise.resolve();
     const renderPage =
       options.renderPage ??
       (!options.fetchPage
         ? (url: string, signal?: AbortSignal) => renderNovelPage(url, signal, translate)
         : undefined);
-    let failures = 0;
-    let done = 0;
+    let failedInARow = 0;
+    let stopped = false;
+    let done = total - missing.length;
     let cursor = 0;
+    if (done) onProgress?.(done, total);
 
     const fetchChapter = async (url: string): Promise<FetchedPage> => {
       try {
@@ -414,11 +544,12 @@ export async function downloadNovel(
 
     const worker = async () => {
       while (true) {
-        if (signal?.aborted) throw abortError();
-        const index = cursor++;
-        if (index >= total) return;
-        const link = chapters[index]!;
-        let html: string | null = null;
+        if (signal.aborted) throw abortError();
+        if (stopped) return;
+        const index = missing[cursor++];
+        if (index === undefined) return;
+        const link = links[index]!;
+        const chapter: NovelChapter = { ...link, html: null, images: [] };
         try {
           assertNovelUrlAllowed(link.url);
           let page: FetchedPage;
@@ -432,7 +563,7 @@ export async function downloadNovel(
             }
           } catch (err) {
             if (
-              signal?.aborted ||
+              signal.aborted ||
               isNovelImportCancelled(err) ||
               !renderPage ||
               options.renderChapters ||
@@ -442,16 +573,18 @@ export async function downloadNovel(
             page = await renderPage(link.url, signal);
             rendered = true;
           }
-          html = extractChapterHtml(page.html, link.title, page.finalUrl);
+          let html = extractChapterHtml(page.html, link.title, page.finalUrl);
           if (html === null && renderPage && !rendered) {
             assertNovelUrlAllowed(page.finalUrl);
             page = await renderPage(page.finalUrl, signal);
             html = extractChapterHtml(page.html, link.title, page.finalUrl);
           }
-          if (html !== null) {
+          if (html === null) {
+            chapter.failure = 'empty';
+          } else {
             const content = html;
             const bundled = assetQueue.then(async () => {
-              if (signal?.aborted) throw abortError();
+              if (signal.aborted) throw abortError();
               const bundle = await bundleAssets(content, page.finalUrl, {
                 maxBytes: remainingAssetBytes,
                 signal,
@@ -464,24 +597,24 @@ export async function downloadNovel(
             });
             assetQueue = bundled.catch(() => {});
             const bundle = await bundled;
-            html = bundle.html;
-            images[index] = bundle.images;
+            chapter.html = bundle.html;
+            chapter.images = bundle.images;
           }
         } catch (err) {
           if (isNovelImportCancelled(err) || signal.aborted) {
             controller.abort();
             throw abortError();
           }
-          html = null;
+          chapter.failure = 'unreachable';
         }
-        if (html === null) {
-          failures++;
-          html =
-            `<h1>${escapeHtml(link.title)}</h1>` +
-            `<p>${escapeHtml(translate(_('This chapter could not be downloaded.')))}</p>` +
-            `<p><a href="${escapeHtml(link.url)}">${escapeHtml(link.url)}</a></p>`;
+        results[index] = chapter;
+        if (chapter.html !== null) {
+          failedInARow = 0;
+          await keeper?.keep(chapter);
+        } else if (chapter.failure === 'unreachable' && ++failedInARow >= stopAfter) {
+          stopped = true;
+          return;
         }
-        results[index] = { title: link.title, html };
         done++;
         onProgress?.(done, total);
         // Extraction is main-thread CPU work (Tauri IPC can't run in a Worker) —
@@ -490,59 +623,124 @@ export async function downloadNovel(
       }
     };
     await Promise.all(Array.from({ length: Math.min(CHAPTER_CONCURRENCY, total) }, worker));
-
-    let cover: EpubImage | undefined;
-    if (toc.coverUrl) {
-      const fetched = await fetchCover(toc.coverUrl, sourceUrl);
-      if (fetched) {
-        const ext = fetched.mime.split('/')[1]?.replace('jpeg', 'jpg') || 'jpg';
-        cover = { path: `cover.${ext}`, bytes: fetched.bytes, mime: fetched.mime };
-      }
-    }
-    if (!cover) {
-      const siteName = (() => {
-        try {
-          return new URL(sourceUrl).hostname.replace(/^www\./, '');
-        } catch {
-          return '';
-        }
-      })();
-      cover = generateCoverSvg({ title: toc.title, author: toc.author, siteName });
-    }
-
-    // Sample prose (not placeholder text) for language detection.
-    let sample = '';
-    for (const chapter of results) {
-      sample += ` ${stripTags(chapter.html)}`;
-      if (sample.length >= 2048) break;
-    }
-    const language = detectLanguage(`${toc.title} ${sample}`.slice(0, 2048)) || 'en';
-
-    signal.throwIfAborted();
-    const blob = await buildEpub(
-      results,
-      {
-        title: toc.title,
-        author: toc.author,
-        language,
-        identifier: stableIdentifier(identityKey),
-      },
-      [
-        ...new Map(
-          images
-            .flat()
-            .filter(Boolean)
-            .map((image) => [image.path, image]),
-        ).values(),
-      ],
-      cover,
-    );
-    const file = new File([blob], `${safeFileName(toc.title)}.epub`, {
-      type: 'application/epub+zip',
-    });
-    signal.throwIfAborted();
-    return { file, title: toc.title, author: toc.author, chapterCount: total, failures };
+    if (stopped) throw new NovelStoppedError();
+    return results;
   } finally {
     options.signal?.removeEventListener('abort', onAbort);
   }
+}
+
+export interface BuildNovelOptions
+  extends Pick<
+    NovelDownloadOptions,
+    'identityKey' | 'fetchCover' | 'renderChapters' | 'translate' | 'signal'
+  > {
+  /** Lines to leave out of every chapter, see `findRepeatedLines`. */
+  removedLines?: string[];
+}
+
+/** A chapter's text as it goes into the book. */
+export const chapterForBook = (
+  chapter: NovelChapter,
+  removedLines: string[],
+  translate: (key: string) => string,
+): EpubChapter => ({
+  title: chapter.title,
+  html:
+    chapter.html === null
+      ? `<h1>${escapeHtml(chapter.title)}</h1>` +
+        `<p>${escapeHtml(translate(_('This chapter could not be downloaded.')))}</p>` +
+        `<p><a href="${escapeHtml(chapter.url)}">${escapeHtml(chapter.url)}</a></p>`
+      : removeLines(chapter.html, removedLines),
+});
+
+export const uniqueImages = (images: EpubImage[]): EpubImage[] => [
+  ...new Map(images.map((image) => [image.path, image])).values(),
+];
+
+/** Assemble downloaded chapters into one EPUB that remembers where it is from. */
+export async function buildNovel(
+  toc: NovelToc,
+  chapters: NovelChapter[],
+  sourceUrl: string,
+  options: BuildNovelOptions = {},
+): Promise<NovelBook> {
+  const fetchCover = options.fetchCover ?? defaultFetchCover;
+  const translate = options.translate ?? ((key: string) => key);
+  const { identityKey = sourceUrl, removedLines = [], renderChapters = false, signal } = options;
+  signal?.throwIfAborted();
+
+  let cover: EpubImage | undefined;
+  if (toc.coverUrl) {
+    const fetched = await fetchCover(toc.coverUrl, sourceUrl);
+    if (fetched) {
+      const ext = fetched.mime.split('/')[1]?.replace('jpeg', 'jpg') || 'jpg';
+      cover = { path: `cover.${ext}`, bytes: fetched.bytes, mime: fetched.mime };
+    }
+  }
+  if (!cover) {
+    const siteName = (() => {
+      try {
+        return new URL(sourceUrl).hostname.replace(/^www\./, '');
+      } catch {
+        return '';
+      }
+    })();
+    cover = generateCoverSvg({ title: toc.title, author: toc.author, siteName });
+  }
+
+  // Sample prose (not placeholder text) for language detection.
+  let sample = '';
+  for (const { html } of chapters) {
+    if (html) sample += ` ${stripTags(html)}`;
+    if (sample.length >= 2048) break;
+  }
+  const language = detectLanguage(`${toc.title} ${sample}`.slice(0, 2048)) || 'en';
+
+  const record: NovelRecord = {
+    version: 1,
+    sourceUrl,
+    renderChapters,
+    removedLines,
+    chapters: chapters.map(({ title, url, html }) => ({
+      title,
+      url,
+      ...(html === null && { missing: true }),
+    })),
+  };
+  signal?.throwIfAborted();
+  const blob = await buildEpub(
+    chapters.map((chapter) => chapterForBook(chapter, removedLines, translate)),
+    {
+      title: toc.title,
+      author: toc.author,
+      language,
+      identifier: stableIdentifier(identityKey),
+      source: `${NOVEL_SOURCE}${sourceUrl}`,
+    },
+    uniqueImages(chapters.flatMap(({ images }) => images)),
+    cover,
+    [{ path: NOVEL_FILE, text: JSON.stringify(record) }],
+  );
+  const file = new File([blob], `${safeFileName(toc.title)}.epub`, {
+    type: 'application/epub+zip',
+  });
+  signal?.throwIfAborted();
+  return {
+    file,
+    title: toc.title,
+    author: toc.author,
+    chapterCount: chapters.length,
+    failures: chapters.filter(({ html }) => html === null).length,
+  };
+}
+
+/** Download every chapter of a parsed novel TOC and assemble a single EPUB. */
+export async function downloadNovel(
+  toc: NovelToc,
+  sourceUrl: string,
+  options: NovelDownloadOptions = {},
+): Promise<NovelBook> {
+  const links = toc.chapters.slice(0, MAX_NOVEL_CHAPTERS);
+  return buildNovel(toc, await downloadChapters(links, options), sourceUrl, options);
 }

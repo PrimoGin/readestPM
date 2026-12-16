@@ -11,6 +11,7 @@ import { useThemeStore } from '@/store/themeStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useMetadataEdit } from './useMetadataEdit';
 import { DeleteAction } from '@/types/system';
+import { novelSourceOf } from '@/services/novel/novelRecord';
 import { eventDispatcher } from '@/utils/event';
 import { isAbsOfflineCapable } from '@/utils/audiobook';
 import { isWebAppPlatform } from '@/services/environment';
@@ -51,6 +52,8 @@ export interface BookDetailModalProps {
   handleBookOfflineDownload?: (book: Book) => void;
   offlinePremiumLabel?: string;
   onMetadataValueClick?: (type: MetadataValueType, value: string) => void;
+  /** Looks for new chapters of a book made from a web novel. */
+  handleNovelUpdate?: (book: Book) => void;
 }
 
 // Purge is no longer a standalone menu action — it is an opt-in toggle on the
@@ -82,6 +85,7 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
   handleBookOfflineDownload,
   offlinePremiumLabel,
   onMetadataValueClick,
+  handleNovelUpdate,
 }) => {
   const _ = useTranslation();
   const { envConfig, appService } = useEnv();
@@ -404,6 +408,14 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
           }
           offlinePremiumLabel={offlinePremiumLabel}
           onMetadataValueClick={onMetadataValueClick}
+          onUpdateChapters={
+            handleNovelUpdate && fileSize !== null && novelSourceOf(book)
+              ? () => {
+                  dismiss();
+                  handleNovelUpdate(book);
+                }
+              : undefined
+          }
         />
       )}
     </div>

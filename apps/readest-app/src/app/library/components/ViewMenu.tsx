@@ -29,10 +29,11 @@ import SortPriorityList from './SortPriorityList';
 import { ensureLibraryGroupByType } from '../utils/libraryUtils';
 
 interface ViewMenuProps {
+  onSelectBooks?: () => void;
   setIsDropdownOpen?: (isOpen: boolean) => void;
 }
 
-const ViewMenu: React.FC<ViewMenuProps> = ({ setIsDropdownOpen }) => {
+const ViewMenu: React.FC<ViewMenuProps> = ({ onSelectBooks, setIsDropdownOpen }) => {
   const _ = useTranslation();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -226,6 +227,17 @@ const ViewMenu: React.FC<ViewMenuProps> = ({ setIsDropdownOpen }) => {
       style={{ marginRight: appService?.isMobile || window.innerWidth < 640 ? '-40px' : 0 }}
       onCancel={() => setIsDropdownOpen?.(false)}
     >
+      {onSelectBooks && (
+        <MenuItem
+          label={_('Select Books')}
+          buttonClass='min-h-11'
+          onClick={() => {
+            onSelectBooks();
+            setIsDropdownOpen?.(false);
+          }}
+          transient
+        />
+      )}
       <MenuItem
         label={_('Bookshelves')}
         buttonClass='min-h-11'

@@ -62,13 +62,15 @@ export async function buildEpub(
   metadata: EpubBuildMetadata,
   images: EpubImage[] = [],
   coverImage?: EpubImage,
+  // Files beside the book's own, such as notes on where it came from.
+  extraFiles: { path: string; text: string }[] = [],
 ): Promise<Blob> {
   if (chapters.length === 0) {
     throw new Error('buildEpub: no chapters');
   }
   await configureZip();
   const { BlobWriter, TextReader, Uint8ArrayReader, ZipWriter } = await import('@zip.js/zip.js');
-  const { title, author, language, identifier } = metadata;
+  const { title, author, language, identifier, source } = metadata;
 
   const zipWriter = new ZipWriter(new BlobWriter('application/epub+zip'), {
     extendedTimestamp: false,
@@ -82,6 +84,10 @@ export async function buildEpub(
   </rootfiles>
 </container>`;
   await zipWriter.add('META-INF/container.xml', new TextReader(containerXml), zipWriteOptions);
+
+  for (const { path, text } of extraFiles) {
+    await zipWriter.add(path, new TextReader(text), zipWriteOptions);
+  }
 
   // Prefer a heading-based nested navMap when the caller supplied one —
   // the EPUB reader's TOC sidebar then mirrors the article's section
@@ -138,7 +144,9 @@ export async function buildEpub(
 
   for (let i = 0; i < chapters.length; i++) {
     const chapter = chapters[i]!;
-    const xhtml = `<?xml version="1.0" encoding="UTF-8"?>
+    const xhtml =
+      chapter.xhtml ??
+      `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" lang="${escapeXml(language)}" xml:lang="${escapeXml(language)}">
   <head>
@@ -180,7 +188,7 @@ export async function buildEpub(
     <dc:title>${escapeXml(title)}</dc:title>
     <dc:language>${escapeXml(language)}</dc:language>
     <dc:creator>${escapeXml(author)}</dc:creator>
-    <dc:identifier id="book-id">${escapeXml(identifier)}</dc:identifier>
+    <dc:identifier id="book-id">${escapeXml(identifier)}</dc:identifier>${source ? `\n    <dc:source>${escapeXml(source)}</dc:source>` : ''}
     ${coverMeta}
   </metadata>
   <manifest>

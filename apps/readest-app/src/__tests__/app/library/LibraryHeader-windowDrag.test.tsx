@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import LibraryHeader from '@/app/library/components/LibraryHeader';
+import { DropdownProvider } from '@/context/DropdownContext';
 
 const startDragging = vi.fn().mockResolvedValue(undefined);
 
@@ -54,7 +55,13 @@ vi.mock('@tauri-apps/api/window', () => ({
 vi.mock('@/app/library/components/SettingsMenu', () => ({ default: () => null }));
 vi.mock('@/app/library/components/ImportMenu', () => ({ default: () => null }));
 vi.mock('@/app/library/components/LibrarySearchOptionsMenu', () => ({ default: () => null }));
-vi.mock('@/app/library/components/ViewMenu', () => ({ default: () => null }));
+vi.mock('@/app/library/components/ViewMenu', () => ({
+  default: ({ onSelectBooks }: { onSelectBooks?: () => void }) => (
+    <button type='button' onClick={onSelectBooks}>
+      Select Books
+    </button>
+  ),
+}));
 
 const renderHeader = (isSelectMode: boolean, onToggleSelectMode = vi.fn()) =>
   render(
@@ -75,6 +82,7 @@ const renderHeader = (isSelectMode: boolean, onToggleSelectMode = vi.fn()) =>
       onSearchQueryChange={vi.fn()}
       onSearchTargetChange={vi.fn()}
     />,
+    { wrapper: DropdownProvider },
   );
 
 const pressHeader = async (header: Element) => {
@@ -95,6 +103,7 @@ describe('LibraryHeader window drag (#6917)', () => {
     vi.stubGlobal('innerWidth', 390);
     const toggle = vi.fn();
     const { getByRole } = renderHeader(false, toggle);
+    fireEvent.click(getByRole('button', { name: 'View Menu' }));
     fireEvent.click(getByRole('button', { name: 'Select Books' }));
     expect(toggle).toHaveBeenCalledOnce();
   });

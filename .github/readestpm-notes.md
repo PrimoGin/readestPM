@@ -1,7 +1,8 @@
-- Phông giao diện: theo sách, Inter, theo máy hoặc phông khác (Cài đặt, Giao diện)
-- Mục lục có số từ, thời gian nghe và dấu chương đã qua
-- Xuất MP3 gộp 10 chương một tệp
-- Menu tủ sách rõ viền hơn; ẩn Đăng nhập và Truyền tệp đám mây, bật lại trong Cài đặt
-- Trang Giới thiệu readestPM
+- Nhập truyện từ web: tự đọc hết các trang mục lục, tối đa 5.000 chương, chọn từ chương đến chương
+- Tạm dừng và tải tiếp, kể cả sau khi tắt app
+- Cập nhật chương mới cho truyện đã nhập, giữ chỗ đọc và ghi chú
+- Báo chương thiếu để tải lại, lọc dòng quảng cáo lặp lại
+- Xuất tiếp 10 chương MP3 bằng một nút
+- Tủ sách gọn hơn: hình chim vừa khung, thanh tìm kiếm rộng hơn, Chọn sách nằm trong menu ba chấm
 
 Bản dùng riêng dựa trên Readest (AGPL-3.0), mã nguồn ở kho này. Cần Android 8 trở lên, máy arm64.

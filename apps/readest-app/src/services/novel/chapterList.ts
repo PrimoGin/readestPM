@@ -26,6 +26,8 @@ export interface NovelToc {
    * page is often just a list of links, so a chapter page may know better.
    */
   weak: { title: boolean; author: boolean };
+  /** The list's first page, when it was fetched from one. */
+  listUrl?: string;
 }
 
 export interface WorkMetadata {
@@ -51,9 +53,16 @@ const CHAPTER_TEXT_PATTERNS = [
   /\bch\.?\s*[0-9]+\b/i,
   /\bepisode\s*[0-9]+/i,
   /^[0-9]+\s*[、.．:：\-]/,
+  // Vietnamese: "Chương 32", "Hồi 5", "C 32 : Giao Dịch".
+  /(?:^|[\s\-–—:.([])(?:chương|chuong|hồi|tiết)\s*[0-9]+/i,
+  /^c\s*\.?\s*[0-9]+\s*[:：.\-–]/i,
 ];
 
-const isChapterText = (text: string): boolean => CHAPTER_TEXT_PATTERNS.some((p) => p.test(text));
+// Vietnamese letters may be typed as a base letter and its marks.
+const isChapterText = (text: string): boolean => {
+  const composed = text.normalize('NFC');
+  return CHAPTER_TEXT_PATTERNS.some((p) => p.test(composed));
+};
 
 /** Collapse digit runs so `/book/1/482.html` and `/book/1/7.html` compare equal. */
 const hrefTemplate = (url: URL): string => url.origin + url.pathname.replace(/[0-9]+/g, '#');
@@ -227,6 +236,7 @@ const chapterNumber = (entry: LinkEntry, readPath = true): number | null => {
   if (numeral) return /^[0-9]/.test(numeral) ? parseInt(numeral, 10) : parseChineseNumber(numeral);
   const numbered =
     text.match(/(?:\bchapter|\bch\.?|\bepisode)\s*([0-9]+)/i) ||
+    text.normalize('NFC').match(/(?:\bchương|\bchuong|\bhồi|\btiết|^c\s*\.?)\s*([0-9]+)/i) ||
     text.match(/^([0-9]+)\s*[、.．:：\-]/);
   if (numbered?.[1]) return parseInt(numbered[1], 10);
   if (!readPath) return null;
@@ -266,7 +276,8 @@ const metaContent = (doc: Document, selectors: string[]): string | null => {
 /** "斗破苍穹最新章节_笔趣阁" → "斗破苍穹"; "Title - Read Online" → "Title". */
 const cleanTitleTag = (raw: string): string => {
   const first = raw.split(/\s*[|_｜]\s*|\s+[-–—]\s+/)[0]?.trim() || raw.trim();
-  return first.replace(/(最新章节列表|最新章节|章节列表|章节目录|全文阅读|无弹窗)+$/, '').trim();
+  const work = first.normalize('NFC').replace(/^đọc truyện(?: online)?\s+/i, '');
+  return work.replace(/(最新章节列表|最新章节|章节列表|章节目录|全文阅读|无弹窗)+$/, '').trim();
 };
 
 /** Meta tags that name the work itself, as opposed to the page or the site. */
@@ -300,15 +311,24 @@ const cleanAuthorName = (raw: string): string => {
  * link that usually wraps it (`作者：<a>NAME</a></span>日期：…`) without the
  * neighbouring field bleeding into it.
  */
+// A Vietnamese name has spaces: it ends at a separator or at the next field.
+const VI_AUTHOR_LABEL = /tác giả\s*[:：]\s*/i;
+const VI_NEXT_FIELD =
+  /(?:thể loại|trạng thái|tình trạng|nguồn|số chương|cập nhật|lượt|dịch giả|nhóm dịch|đánh giá)/i;
+const cleanVietnameseName = (raw: string): string =>
+  (raw.normalize('NFC').split(/[,;|/\n]/)[0] ?? '').split(VI_NEXT_FIELD)[0]!.trim().slice(0, 60);
+
 const bylineAuthor = (doc: Document): string | null => {
   const body = doc.body;
   if (!body) return null;
   const walker = doc.createTreeWalker(body, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const text = node.textContent || '';
-    const label = text.match(AUTHOR_LABEL);
+    const text = (node.textContent || '').normalize('NFC');
+    const vietnamese = text.match(VI_AUTHOR_LABEL);
+    const label = vietnamese ?? text.match(AUTHOR_LABEL);
     if (label?.index === undefined) continue;
-    let name = cleanAuthorName(text.slice(label.index + label[0].length));
+    const clean = vietnamese ? cleanVietnameseName : cleanAuthorName;
+    let name = clean(text.slice(label.index + label[0].length).trimStart());
     if (!name) {
       // The label can end its own node, with the name in a following one, and
       // markup indentation often puts whitespace nodes in between. Only the
@@ -317,7 +337,7 @@ const bylineAuthor = (doc: Document): string | null => {
       for (let ahead = walker.nextNode(); ahead; ahead = walker.nextNode()) {
         const candidate = (ahead.textContent || '').trim();
         if (!candidate) continue;
-        name = cleanAuthorName(candidate);
+        name = clean(candidate);
         break;
       }
     }
@@ -394,15 +414,124 @@ export function parseWorkMetadata(html: string, _pageUrl?: string): WorkMetadata
   };
 }
 
-/**
- * Parse a web-novel TOC page into title/author/cover metadata plus an ordered
- * chapter list. Returns `null` when the page doesn't look like a chapter list
- * (fewer than `MIN_CHAPTER_LINKS` chapter-like links).
- */
-export function parseChapterList(html: string, pageUrl: string): NovelToc | null {
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-  const links = collectLinks(doc, pageUrl);
+/** The numbered pages a long chapter list is split into. */
+export interface ListPager {
+  /** Address of page n: `prefix + n + suffix`. */
+  prefix: string;
+  suffix: string;
+  current: number;
+  /** The highest page linked so far; some sites only link the next few. */
+  last: number;
+  firstUrl: string;
+}
 
+const pageAddress = (url: URL) => `${url.origin}${url.pathname}${url.search}`;
+
+const LAST_NUMBER = /^(.*?)([0-9]+)([^0-9]*)$/;
+
+/** `/tien-nghich/` and `/tien-nghich.html` both name the list `/tien-nghich`. */
+const listSlug = (pathname: string) => pathname.replace(/\/+$/, '').replace(/\.[a-z]+$/i, '');
+
+const pageNumberIn = (url: URL, { prefix, suffix }: Pick<ListPager, 'prefix' | 'suffix'>) => {
+  const address = pageAddress(url);
+  if (!address.startsWith(prefix) || !address.endsWith(suffix)) return null;
+  const middle = address.slice(prefix.length, address.length - suffix.length);
+  return /^[0-9]{1,4}$/.test(middle) ? parseInt(middle, 10) : null;
+};
+
+/**
+ * Page links are named by a number that is also the last number of their
+ * address (`2` → `/tien-nghich/trang-2/`, `?page=2`), and belong to the page
+ * they are on.
+ */
+const findPager = (links: LinkEntry[], pageUrl: string): ListPager | null => {
+  const here = new URL(pageUrl);
+  const slug = `${here.origin}${listSlug(here.pathname)}`;
+  const counts = new Map<string, { prefix: string; suffix: string; count: number }>();
+  for (const { text, url } of links) {
+    const named = text.match(/^(?:trang\s*|page\s*)?([0-9]{1,4})$/i);
+    const parts = pageAddress(url).match(LAST_NUMBER);
+    if (!named || !parts || parseInt(parts[2]!, 10) !== parseInt(named[1]!, 10)) continue;
+    const shape = { prefix: parts[1]!, suffix: parts[3]! };
+    const samePage = url.origin === here.origin && url.pathname === here.pathname;
+    if (!samePage && pageNumberIn(here, shape) === null && !shape.prefix.startsWith(slug)) continue;
+    const key = `${shape.prefix}#${shape.suffix}`;
+    const found = counts.get(key);
+    if (found) found.count++;
+    else counts.set(key, { ...shape, count: 1 });
+  }
+  const best = [...counts.values()].sort((a, b) => b.count - a.count)[0];
+  if (!best) return null;
+  const pages = links.flatMap(({ url }) => pageNumberIn(url, best) ?? []);
+  const current = pageNumberIn(here, best) ?? 1;
+  const first = links.find(({ text }) => /^(?:trang\s*|page\s*)?1$/i.test(text));
+  return {
+    prefix: best.prefix,
+    suffix: best.suffix,
+    current,
+    last: Math.max(current, ...pages),
+    firstUrl: current === 1 ? pageUrl : (first?.url.href ?? `${best.prefix}1${best.suffix}`),
+  };
+};
+
+const NEXT_PAGE_TEXT =
+  /^(?:trang sau|trang tiếp(?: theo)?|trang kế(?: tiếp)?|sau|tiếp|next(?: page)?|下一页|下一頁|下页)?\s*[›>→»]*$/i;
+
+/** The next page of a list whose pages are not numbered. */
+const findNextPage = (doc: Document, pageUrl: string): string | null => {
+  const here = new URL(pageUrl);
+  const marked = [...doc.querySelectorAll('link[rel~="next"], a[rel~="next"]')];
+  const named = [...doc.querySelectorAll('a[href]')].filter((el) => {
+    const text = (el.textContent || '').normalize('NFC').replace(/\s+/g, ' ').trim();
+    return text !== '' && text !== '»' && NEXT_PAGE_TEXT.test(text);
+  });
+  for (const el of [...marked, ...named]) {
+    const href = el.getAttribute('href');
+    if (!href || href.startsWith('#')) continue;
+    try {
+      const url = new URL(href, pageUrl);
+      url.hash = '';
+      if (url.origin === here.origin && pageAddress(url) !== pageAddress(here)) return url.href;
+    } catch {
+      /* not an address */
+    }
+  }
+  return null;
+};
+
+/** Where the chapters stand on one page, to find them on the next ones. */
+interface ListShape {
+  container: string;
+  template: string | undefined;
+}
+
+/** One page of a chapter list, in the page's own order. */
+export interface ChapterListPage {
+  doc: Document;
+  entries: LinkEntry[];
+  datedOnly: Set<LinkEntry>;
+  shape: ListShape;
+  pager: ListPager | null;
+  nextUrl: string | null;
+}
+
+const elementPath = (el: Element): string => {
+  const path: string[] = [];
+  for (let node: Element | null = el; node; node = node.parentElement) {
+    const classes = [...node.classList].filter((name) => !/[0-9]/.test(name)).sort();
+    path.unshift([node.tagName, node.id && `#${node.id}`, ...classes].filter(Boolean).join('.'));
+  }
+  return path.join('>');
+};
+
+const uniqueEntries = (entries: LinkEntry[]): LinkEntry[] => {
+  const seen = new Set<string>();
+  return entries.filter(({ url }) => !seen.has(url.href) && !!seen.add(url.href));
+};
+
+const readChapters = (
+  links: LinkEntry[],
+): Pick<ChapterListPage, 'entries' | 'datedOnly' | 'shape'> | null => {
   // Chapter-like links: recognizable chapter titles, or — when titles carry
   // no numbers ("Prologue", "The End") — the page's dominant href template.
   let candidates = links.filter((entry) => isChapterText(entry.text));
@@ -437,10 +566,79 @@ export function parseChapterList(html: string, pageUrl: string): NovelToc | null
     if (!matched) datedOnly.add(entry);
   }
   if (contained.length < MIN_CHAPTER_LINKS) return null;
-
-  const ordered = orderChapters(contained, datedOnly);
   return {
-    ...extractMetadata(doc, pageUrl),
-    chapters: ordered.map((entry) => ({ title: entry.text, url: entry.url.href })),
+    entries: contained,
+    datedOnly,
+    shape: { container: elementPath(container), template },
   };
+};
+
+/**
+ * Read one page of a chapter list. `shape` comes from the first page: later
+ * pages are read from the same place, so a last page with two chapters left is
+ * still read, and its "latest chapters" box is not.
+ */
+export function parseChapterListPage(
+  html: string,
+  pageUrl: string,
+  shape?: ListShape,
+): ChapterListPage | null {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const all = collectLinks(doc, pageUrl);
+  let pager = findPager(all, pageUrl);
+  const chapterLinks = pager
+    ? all.filter(({ url, text }) => pageNumberIn(url, pager!) === null || isChapterText(text))
+    : all;
+
+  if (shape) {
+    const isChapter = ({ text, template }: LinkEntry) =>
+      isChapterText(text) || template === shape.template;
+    let entries: LinkEntry[] = [];
+    const tag = shape.container.split('>').pop()!.split('.')[0]!;
+    for (const el of doc.querySelectorAll(tag)) {
+      if (elementPath(el) !== shape.container) continue;
+      const inside = chapterLinks.filter((link) => el.contains(link.el) && isChapter(link));
+      if (inside.length > entries.length) entries = inside;
+    }
+    if (entries.length) {
+      entries = uniqueEntries(entries);
+      const nextUrl = pager ? null : findNextPage(doc, pageUrl);
+      return { doc, entries, datedOnly: new Set(), shape, pager, nextUrl };
+    }
+  }
+
+  let found = readChapters(chapterLinks);
+  // Chapters named only by their numbers look like page links.
+  if (pager && (!found || found.entries.length <= all.length - chapterLinks.length)) {
+    const everything = readChapters(all);
+    if (everything && (!found || everything.entries.length > found.entries.length)) {
+      found = everything;
+      pager = null;
+    }
+  }
+  if (!found) return null;
+  return { doc, ...found, pager, nextUrl: pager ? null : findNextPage(doc, pageUrl) };
+}
+
+/** Puts the pages of one list together, in reading order. */
+export function joinChapterListPages(pages: ChapterListPage[], pageUrl: string): NovelToc {
+  const entries = uniqueEntries(pages.flatMap((page) => page.entries));
+  const datedOnly = new Set(pages.flatMap((page) => [...page.datedOnly]));
+  return {
+    ...extractMetadata(pages[0]!.doc, pageUrl),
+    chapters: orderChapters(entries, datedOnly).map((entry) => ({
+      title: entry.text,
+      url: entry.url.href,
+    })),
+  };
+}
+
+/**
+ * Parse a web-novel TOC page into title/author/cover metadata plus an ordered
+ * chapter list. Returns `null` when the page doesn't look like a chapter list
+ * (fewer than `MIN_CHAPTER_LINKS` chapter-like links).
+ */
+export function parseChapterList(html: string, pageUrl: string): NovelToc | null {
+  const page = parseChapterListPage(html, pageUrl);
+  return page && joinChapterListPages([page], pageUrl);
 }

@@ -19,6 +19,8 @@ export interface ConvertedBook {
 export interface EpubChapter {
   title: string;
   html: string;
+  /** A whole chapter file from an earlier build, taken over unchanged. */
+  xhtml?: string;
 }
 
 /** An image resource embedded directly in the EPUB. Path is relative to
@@ -36,6 +38,8 @@ export interface EpubBuildMetadata {
   /** Stable EPUB `dc:identifier` — derive deterministically so re-converting
    *  the same source yields the same bytes and dedups on import. */
   identifier: string;
+  /** Goes into `dc:source`. */
+  source?: string;
   /** Optional in-chapter heading TOC. When present, `toc.ncx` `navMap`
    *  uses these instead of a single chapter-level navPoint — the EPUB
    *  reader's sidebar then shows the article's section structure. */

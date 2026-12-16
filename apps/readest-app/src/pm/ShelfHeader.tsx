@@ -25,9 +25,15 @@ const ShelfHeader: React.FC<{ book: Book; onOpen: (book: Book, readAloud: boolea
     return (
       <div className='pm px-4 pb-4 pt-1'>
         <div className='pm-panel !p-5'>
-          <img src={`/pm/${look.bird}.png`} alt='' className='pm-bird !h-48 !w-52' />
-          <b className='mt-36 block text-sm'>{_('Reading Now')}</b>
-          <span className='pm-title line-clamp-2 !text-[2.125rem]'>{title}</span>
+          <img
+            src={`/pm/${look.bird}.png`}
+            alt=''
+            className='pm-bird !end-4 !top-3.5 !h-32 !w-36'
+          />
+          <b className='mt-[6.25rem] block text-sm'>{_('Reading Now')}</b>
+          <span className='pm-title line-clamp-2 py-1 !text-[1.75rem] !leading-[1.25] !tracking-[-0.025em]'>
+            {title}
+          </span>
           <span className='text-sm font-medium'>{percent ?? _('Not started')}</span>
           <div className='mt-3 flex gap-2.5'>
             <button type='button' className='pm-panel-button' onClick={() => onOpen(book, true)}>

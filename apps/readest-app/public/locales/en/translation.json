@@ -181,5 +181,17 @@
   "{{count}} words_one": "{{count}} word",
   "{{count}} words_other": "{{count}} words",
   "{{count}} files, the first one_one": "Saved as",
-  "{{count}} files, the first one_other": "{{count}} files, the first one"
+  "{{count}} files, the first one_other": "{{count}} files, the first one",
+  "{{count}} chapters added_one": "{{count}} chapter added",
+  "{{count}} chapters added_other": "{{count}} chapters added",
+  "{{count}} new chapters_one": "{{count}} new chapter",
+  "{{count}} new chapters_other": "{{count}} new chapters",
+  "{{count}} missing chapters to try again_one": "{{count}} missing chapter to try again",
+  "{{count}} missing chapters to try again_other": "{{count}} missing chapters to try again",
+  "About {{count}} minutes left._one": "About a minute left.",
+  "About {{count}} minutes left._other": "About {{count}} minutes left.",
+  "{{count}} chapters are missing_one": "{{count}} chapter is missing",
+  "{{count}} chapters are missing_other": "{{count}} chapters are missing",
+  "Next {{count}} Chapters_one": "Next Chapter",
+  "Next {{count}} Chapters_other": "Next {{count}} Chapters"
 }

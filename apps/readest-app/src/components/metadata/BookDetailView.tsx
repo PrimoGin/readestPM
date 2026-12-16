@@ -64,6 +64,7 @@ interface BookDetailViewProps {
   /** Set when the offline download needs an upgrade; shown as a badge. */
   offlinePremiumLabel?: string;
   onMetadataValueClick?: (type: MetadataValueType, value: string) => void;
+  onUpdateChapters?: () => void;
 }
 
 const BookDetailView: React.FC<BookDetailViewProps> = ({
@@ -84,6 +85,7 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
   onDownloadOffline,
   offlinePremiumLabel,
   onMetadataValueClick,
+  onUpdateChapters,
 }) => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
@@ -349,6 +351,16 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
           </div>
         </div>
       </div>
+
+      {onUpdateChapters && (
+        <button
+          type='button'
+          className='btn btn-contrast btn-sm min-h-11 w-full'
+          onClick={onUpdateChapters}
+        >
+          {_('Update Chapters')}
+        </button>
+      )}
 
       <div className='text-base-content my-4'>
         <div className='metadata-others'>

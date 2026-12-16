@@ -74,6 +74,19 @@ const loadForm = (): Form => {
   }
 };
 
+// The last chapter of each book that was put into the queue, so that the next
+// ten can follow. By metadata: a web novel's file changes as it grows.
+const EXPORTED_KEY = 'pmExportedTo';
+const bookKey = (book: Book) => book.metaHash ?? book.hash;
+const loadExported = (): Record<string, number> => {
+  try {
+    return JSON.parse(localStorage.getItem(EXPORTED_KEY) ?? '{}') as Record<string, number>;
+  } catch {
+    return {};
+  }
+};
+const NEXT_CHAPTERS = 10;
+
 const ROW_HEIGHT = 52;
 
 // Picks chapters of one book and puts them into the export queue.
@@ -88,14 +101,15 @@ const ExportPanel: React.FC<{
   const { look } = useLookStore();
   const { models, refresh } = useVieneuStore();
   const bookVoices = useBookVoices();
-  const { add, start } = useExportQueue();
+  const { entries, add, start } = useExportQueue();
   const [text, setText] = useState<BookText | null>(null);
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [form, setForm] = useState(loadForm);
   const [model, setModel] = useState<VieneuModel | null>(null);
   // Chapters read so far while the queue entry is being prepared.
-  const [prepared, setPrepared] = useState<number | null>(null);
+  const [prepared, setPrepared] = useState<{ done: number; of: number } | null>(null);
+  const [exported, setExported] = useState(loadExported);
 
   const hash = book.hash;
   useEffect(() => {
@@ -154,10 +168,10 @@ const ExportPanel: React.FC<{
 
   const titleOf = (chapter: DownloadChapter) => chapter.label.trim() || String(numberOf(chapter));
   const bookTitle = formatTitle(book.title);
-  const filesFor = (list: DownloadChapter[]) =>
+  const filesFor = (list: DownloadChapter[], split = form.split) =>
     planFiles(
       list.map((chapter) => ({ number: numberOf(chapter), title: titleOf(chapter) })),
-      { split: form.split, count: chapters.length, bookTitle },
+      { split, count: chapters.length, bookTitle },
       (from, to) =>
         from === to
           ? _('{{title}}, chapter {{number}}', { title: bookTitle, number: from })
@@ -168,12 +182,18 @@ const ExportPanel: React.FC<{
             }),
     );
 
-  const queue = async () => {
+  const exportedTo = Math.max(
+    exported[bookKey(book)] ?? 0,
+    ...entries.filter((entry) => entry.bookHash === hash).map(({ lastNumber }) => lastNumber),
+  );
+  const following = chapters.slice(exportedTo, exportedTo + NEXT_CHAPTERS);
+
+  const queue = async (chosen: DownloadChapter[], split = form.split) => {
     if (!text || !voice || !appService || prepared !== null) return;
-    setPrepared(0);
+    setPrepared({ done: 0, of: chosen.length });
     try {
       const ready: ExportChapter[] = [];
-      const files = filesFor(chosen);
+      const files = filesFor(chosen, split);
       for (const [i, chapter] of chosen.entries()) {
         ready.push({
           number: numberOf(chapter),
@@ -181,7 +201,7 @@ const ExportPanel: React.FC<{
           ...files[i]!,
           texts: await text.textOf(chapter),
         });
-        setPrepared(ready.length);
+        setPrepared({ done: ready.length, of: chosen.length });
       }
       const cover = getCoverFilename(book);
       const hasCover = form.tags && (await appService.exists(cover, 'Books'));
@@ -198,6 +218,9 @@ const ExportPanel: React.FC<{
         },
         hasCover ? await appService.resolveFilePath(cover, 'Books') : null,
       );
+      const reached = { ...loadExported(), [bookKey(book)]: ready[ready.length - 1]!.number };
+      localStorage.setItem(EXPORTED_KEY, JSON.stringify(reached));
+      setExported(reached);
       await start();
       setSelected(new Set());
       eventDispatcher.dispatch('toast', {
@@ -315,6 +338,35 @@ const ExportPanel: React.FC<{
           value={voice.model}
           onChange={setModel}
         />
+      )}
+
+      {voice && exportedTo > 0 && (
+        <div className='pm-card pm-row py-2.5 pe-2.5 ps-4'>
+          <div className='min-w-0 flex-1'>
+            <b className='block'>
+              {_('Exported up to chapter {{number}}', { number: exportedTo })}
+            </b>
+            <small className='block'>
+              {following.length
+                ? _('Next, in one file: {{first}} to {{last}}', {
+                    first: exportedTo + 1,
+                    last: exportedTo + following.length,
+                  })
+                : _('That was the last one')}
+            </small>
+          </div>
+          {following.length > 0 && (
+            <button
+              type='button'
+              className='pm-button'
+              style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
+              disabled={prepared !== null}
+              onClick={() => void queue(following, 'ten')}
+            >
+              {_('Next {{count}} Chapters', { count: following.length })}
+            </button>
+          )}
+        </div>
       )}
 
       <div className='pm-card flex items-center gap-2 p-3'>
@@ -442,11 +494,11 @@ const ExportPanel: React.FC<{
             detail={
               prepared === null
                 ? _('{{count}} chapters', { count: chosen.length })
-                : `${prepared}/${chosen.length}`
+                : `${prepared.done}/${prepared.of}`
             }
-            progress={prepared === null ? null : prepared / Math.max(1, chosen.length)}
+            progress={prepared === null ? null : prepared.done / Math.max(1, prepared.of)}
             disabled={!voice}
-            onClick={() => void queue()}
+            onClick={() => void queue(chosen)}
           />
         </div>
       )}

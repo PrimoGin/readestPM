@@ -137,7 +137,9 @@ import ImportFromFolderDialog, {
 import WebSourcesDialog from './components/WebSourcesDialog';
 import ImportNovelDialog from './components/ImportNovelDialog';
 import ImportPastedTextDialog from './components/ImportPastedTextDialog';
+import { moveBookVoice } from '@/pm/bookVoices';
 import PmShell from '@/pm/PmShell';
+import { novelSourceOf } from '@/services/novel/novelRecord';
 import NowPlayingBar from './components/NowPlayingBar';
 import { convertToEpubWithWorker } from '@/services/send/conversion/conversionWorker';
 import type { WebBrowserPage } from '@/services/webBrowser/webBrowser';
@@ -313,6 +315,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   const [showAddFeed, setShowAddFeed] = useState(false);
   const [showWebSources, setShowWebSources] = useState(false);
   const [showImportNovel, setShowImportNovel] = useState(false);
+  const [novelToUpdate, setNovelToUpdate] = useState<Book | null>(null);
   const [showImportPastedText, setShowImportPastedText] = useState(false);
   const [importMenuAnchor, setImportMenuAnchor] = useState<HTMLElement | null>(null);
   const [loading, setLoading] = useState(false);
@@ -1442,10 +1445,43 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   // The dialog fetches the chapter list and assembles the EPUB itself
   // (with its own progress/cancel UI) — from here on the built file takes
   // exactly the local-file import path, same as a clipped page.
-  const handleImportNovelFile = async (file: File) => {
+  // `replaced` is the same novel with fewer chapters: the import recognizes it
+  // by its metadata and moves its place, notes and status to the new file.
+  const handleImportNovelFile = async (file: File, replaced?: Book) => {
     setIsSelectMode(false);
-    const groupId = searchParams?.get('group') || '';
-    await importBooks([{ file }], groupId);
+    const before = replaced && { ...replaced };
+    const { importedCount } = await importBooks(
+      [{ file }],
+      before ? undefined : searchParams?.get('group') || '',
+    );
+    if (!importedCount) throw new Error(_('The book could not be added to the shelf.'));
+    if (!before) return;
+    const after = useLibraryStore
+      .getState()
+      .library.find((book) => !book.deletedAt && book.metaHash === before.metaHash);
+    if (!after) return;
+    moveBookVoice(before.hash, after.hash);
+    // The file has the novel's own title; the shelf may have the reader's.
+    if (before.metadata && (before.title !== after.title || before.author !== after.author)) {
+      await handleUpdateMetadata(after, { ...before.metadata }, before.tags ?? []);
+    }
+  };
+
+  const webNovels = React.useMemo(
+    () =>
+      libraryBooks.filter((book) => !book.deletedAt && book.downloadedAt && novelSourceOf(book)),
+    [libraryBooks],
+  );
+
+  const openNovelFile = async (book: Book) => {
+    if (!appService) throw new Error('No app service');
+    const { file } = await appService.loadBookContent(book);
+    return file;
+  };
+
+  const handleNovelUpdate = (book: Book) => {
+    setNovelToUpdate(book);
+    setShowImportNovel(true);
   };
 
   const handleImportPastedText = async (file: File) => {
@@ -2061,6 +2097,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     handleBookOfflineDownload: isTauriAppPlatform() ? handleBookOfflineDownload : undefined,
     offlinePremiumLabel,
     onMetadataValueClick: handleMetadataValueClick,
+    handleNovelUpdate: isTauriAppPlatform() ? handleNovelUpdate : undefined,
   };
   // The pinned Book Details sits on the end edge and takes its safe-area inset from the shelf.
   const detailsEdge = getDirFromUILanguage() === 'rtl' ? 'left' : 'right';
@@ -2365,8 +2402,14 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
       />
       <ImportNovelDialog
         isOpen={showImportNovel}
-        onClose={() => setShowImportNovel(false)}
+        onClose={() => {
+          setShowImportNovel(false);
+          setNovelToUpdate(null);
+        }}
         onImport={handleImportNovelFile}
+        novels={webNovels}
+        openBook={openNovelFile}
+        bookToUpdate={novelToUpdate}
       />
       <ImportPastedTextDialog
         isOpen={showImportPastedText}

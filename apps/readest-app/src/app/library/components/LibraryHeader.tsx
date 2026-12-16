@@ -3,9 +3,8 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { FaChevronDown, FaSearch } from 'react-icons/fa';
 import { MdClose, MdHistory, MdManageSearch } from 'react-icons/md';
 import { PiPlus } from 'react-icons/pi';
-import { PiSelectionAll, PiSelectionAllFill } from 'react-icons/pi';
+import { PiList } from 'react-icons/pi';
 import { PiDotsThreeCircle } from 'react-icons/pi';
-import { MdOutlineMenu } from 'react-icons/md';
 import { IoMdCloseCircle } from 'react-icons/io';
 
 import { useEnv } from '@/context/EnvContext';
@@ -242,11 +241,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
               spellCheck='false'
               className={clsx(
                 'window-drag-input search-input input h-9 w-full rounded-full ps-10 sm:h-7',
-                searchTarget === 'text'
-                  ? 'pe-20'
-                  : searchQuery
-                    ? 'pe-40 max-[361px]:pe-28'
-                    : 'pe-32',
+                searchTarget === 'text' ? 'pe-20' : searchQuery ? 'pe-20' : 'pe-12',
                 'bg-base-300/45 border-0',
                 'font-sans text-sm font-light',
                 'placeholder:text-base-content/50 truncate',
@@ -283,7 +278,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
           <div
             className={clsx(
               'text-base-content/50 absolute flex items-center gap-1',
-              searchTarget === 'text' ? 'end-14' : 'end-7',
+              searchTarget === 'text' ? 'end-14' : 'end-1',
             )}
           >
             {searchQuery && (
@@ -298,20 +293,13 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
             )}
             {searchTarget !== 'text' && (
               <>
-                <span
-                  className={clsx(
-                    'bg-base-content/50 mx-2 h-4 w-[0.5px]',
-                    searchQuery && 'max-[361px]:hidden',
-                  )}
-                ></span>
                 <Dropdown
                   label={_('Import Books')}
-                  containerClassName={searchQuery ? 'max-[361px]:hidden' : undefined}
                   className={clsx(
                     'exclude-title-bar-mousedown dropdown-bottom dropdown-center cursor-pointer',
                   )}
-                  buttonClassName='p-0 h-6 min-h-6 w-6 flex touch-target items-center justify-center bg-transparent!'
-                  toggleButton={<PiPlus role='none' className='m-0.5 h-5 w-5' />}
+                  buttonClassName='btn btn-ghost touch-target bg-base-content/10! text-base-content flex h-7 min-h-7 w-7 items-center justify-center rounded-full p-0 sm:h-6 sm:min-h-6 sm:w-6'
+                  toggleButton={<PiPlus role='none' className='h-4 w-4' />}
                 >
                   <ImportMenu
                     onImportBooksFromFiles={onImportBooksFromFiles}
@@ -323,18 +311,6 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
                     onOpenFeeds={onOpenFeeds}
                   />
                 </Dropdown>
-                <button
-                  onClick={onToggleSelectMode}
-                  aria-label={_('Select Books')}
-                  title={_('Select Books')}
-                  className='touch-target focus-visible:ring-base-content/15 ms-3 flex h-8 min-h-8 w-8 items-center justify-center rounded-full focus-visible:outline-hidden focus-visible:ring-2'
-                >
-                  {isSelectMode ? (
-                    <PiSelectionAllFill role='none' className='text-base-content/60 h-6 w-6' />
-                  ) : (
-                    <PiSelectionAll role='none' className='text-base-content/60 h-6 w-6' />
-                  )}
-                </button>
               </>
             )}
           </div>
@@ -444,13 +420,13 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
               buttonClassName='btn btn-ghost h-8 min-h-8 w-8 p-0'
               toggleButton={<PiDotsThreeCircle role='none' size={iconSize18} />}
             >
-              <ViewMenu />
+              <ViewMenu onSelectBooks={onToggleSelectMode} />
             </Dropdown>
             <Dropdown
               label={_('Settings Menu')}
               className='exclude-title-bar-mousedown dropdown-bottom dropdown-end'
               buttonClassName='btn btn-ghost h-8 min-h-8 w-8 p-0'
-              toggleButton={<MdOutlineMenu role='none' size={iconSize18} />}
+              toggleButton={<PiList role='none' size={iconSize18} />}
             >
               <SettingsMenu onPullLibrary={onPullLibrary} />
             </Dropdown>

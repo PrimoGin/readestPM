@@ -85,6 +85,15 @@ export const useBookVoices = create<BookVoicesState>((set, get) => {
   };
 });
 
+// A book whose file is replaced gets a new hash.
+export const moveBookVoice = (from: string, to: string) => {
+  const { own, setVoice, clearVoice } = useBookVoices.getState();
+  const voiceId = own[from];
+  if (!voiceId || from === to) return;
+  clearVoice(from);
+  setVoice(to, voiceId);
+};
+
 type Models = Record<VieneuModel, VieneuStatus> | null;
 
 // The chosen voice, or the same person in the model that is on the phone.
