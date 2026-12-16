@@ -19,6 +19,8 @@ export interface NovelToc {
   title: string;
   author: string;
   coverUrl: string | null;
+  /** Other pictures that may be the cover, best first, `coverUrl` included. */
+  coverUrls?: string[];
   chapters: NovelChapterLink[];
   /**
    * Fields that came from a page-level guess (the `<title>` tag, a site-wide
@@ -620,12 +622,95 @@ export function parseChapterListPage(
   return { doc, ...found, pager, nextUrl: pager ? null : findNextPage(doc, pageUrl) };
 }
 
+const NOT_A_COVER =
+  /logo|icon|avatar|banner|advert|\bads?\b|loading|spinner|pixel|captcha|qr|emoji/i;
+const COVER_PLACE = /book|cover|thumb|poster|info|story|novel|truyen|anh-bia|bia/i;
+
+const plain = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/gi, 'd')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+
+/**
+ * Pictures of a novel's page that may be its cover, best first. Pages name the
+ * cover after the novel, or put it beside the novel's title; the picture meant
+ * for sharing is often the site's logo, so it only counts as a guess.
+ */
+export const findCovers = (doc: Document, pageUrl: string, title: string): string[] => {
+  const name = plain(title);
+  const slug = plain(listSlug(new URL(pageUrl).pathname).split('/').pop() ?? '');
+  const scores = new Map<string, number>();
+  const add = (address: string | null | undefined, score: number) => {
+    if (!address || address.startsWith('data:')) return;
+    try {
+      const url = new URL(address, pageUrl);
+      if (!/^https?:$/.test(url.protocol)) return;
+      scores.set(url.href, Math.max(scores.get(url.href) ?? 0, score));
+    } catch {
+      /* not an address */
+    }
+  };
+
+  const shared = metaContent(doc, ['meta[property="og:image"]']);
+  if (shared) add(shared, NOT_A_COVER.test(shared) ? 5 : 45);
+
+  const heading = [...doc.querySelectorAll('h1,h2,h3,h4')].find(
+    (el) => name && plain(el.textContent ?? '') === name,
+  );
+  let firstAfterHeading = !!heading;
+  for (const img of doc.querySelectorAll('img')) {
+    const source =
+      ['data-src', 'data-original', 'data-lazy-src', 'data-lazy', 'src']
+        .map((attribute) => img.getAttribute(attribute))
+        .find((value) => value && !value.startsWith('data:')) ?? null;
+    if (!source) continue;
+    let score = 0;
+    const label = plain(`${img.getAttribute('alt') ?? ''} ${img.getAttribute('title') ?? ''}`);
+    if (name && label.includes(name)) score += 50;
+    if (slug.length > 3 && plain(source).includes(slug)) score += 30;
+    const places: string[] = [];
+    for (let el: Element | null = img, i = 0; el && i < 4; el = el.parentElement, i++) {
+      places.push(`${el.id} ${el.className}`);
+    }
+    if (COVER_PLACE.test(places.join(' '))) score += 15;
+    const [width, height] = ['width', 'height'].map((a) => parseInt(img.getAttribute(a) ?? '', 10));
+    if (width && height) score += height > width ? 15 : -15;
+    if (NOT_A_COVER.test(`${source} ${places[0]} ${places[1]} ${label}`)) score -= 60;
+    const follows =
+      heading && heading.compareDocumentPosition(img) & Node.DOCUMENT_POSITION_FOLLOWING;
+    if (follows && firstAfterHeading && score >= 0) {
+      score += 40;
+      firstAfterHeading = false;
+    }
+    if (score >= 25) add(source, score);
+  }
+  return [...scores]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6)
+    .map(([url]) => url);
+};
+
+/** A page with a list of numbered chapters, as opposed to any page with links. */
+export const looksLikeNovel = (html: string, pageUrl: string): boolean => {
+  const page = parseChapterListPage(html, pageUrl);
+  const named = page?.entries.filter(({ text }) => isChapterText(text)).length ?? 0;
+  return named >= MIN_CHAPTER_LINKS;
+};
+
 /** Puts the pages of one list together, in reading order. */
 export function joinChapterListPages(pages: ChapterListPage[], pageUrl: string): NovelToc {
   const entries = uniqueEntries(pages.flatMap((page) => page.entries));
   const datedOnly = new Set(pages.flatMap((page) => [...page.datedOnly]));
+  const metadata = extractMetadata(pages[0]!.doc, pageUrl);
+  const coverUrls = findCovers(pages[0]!.doc, pageUrl, metadata.title);
   return {
-    ...extractMetadata(pages[0]!.doc, pageUrl),
+    ...metadata,
+    coverUrl: coverUrls[0] ?? metadata.coverUrl,
+    coverUrls,
     chapters: orderChapters(entries, datedOnly).map((entry) => ({
       title: entry.text,
       url: entry.url.href,

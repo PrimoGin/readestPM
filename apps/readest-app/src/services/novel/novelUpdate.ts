@@ -2,7 +2,14 @@ import { buildEpub } from '@/services/send/conversion/buildEpub';
 import type { EpubChapter, EpubImage } from '@/services/send/conversion/types';
 import { configureZip } from '@/utils/zip';
 import type { NovelChapterLink } from './chapterList';
-import { chapterForBook, type NovelBook, type NovelChapter, uniqueImages } from './novelImport';
+import {
+  chapterForBook,
+  coverImage,
+  type NovelBook,
+  type NovelChapter,
+  type NovelCover,
+  uniqueImages,
+} from './novelImport';
 import { NOVEL_FILE, NOVEL_SOURCE, type NovelRecord } from './novelRecord';
 
 // Adds chapters to a book made from a web novel. The chapters it has keep
@@ -27,11 +34,16 @@ const readEntries = async (file: Blob) => {
   };
 };
 
-/** What the book remembers of its source; null for any other book. */
-export const readNovelRecord = async (file: Blob): Promise<NovelRecord | null> => {
+/** What the book remembers of its source, and whether its cover was drawn for
+ *  want of a picture; null for any other book. */
+export const readNovelRecord = async (
+  file: Blob,
+): Promise<(NovelRecord & { drawnCover: boolean }) | null> => {
   const zip = await readEntries(file);
   try {
-    return zip.has(NOVEL_FILE) ? (JSON.parse(await zip.text(NOVEL_FILE)) as NovelRecord) : null;
+    if (!zip.has(NOVEL_FILE)) return null;
+    const record = JSON.parse(await zip.text(NOVEL_FILE)) as NovelRecord;
+    return { ...record, drawnCover: zip.has('OEBPS/cover.svg') };
   } finally {
     await zip.close();
   }
@@ -70,7 +82,16 @@ export const findNews = (record: NovelRecord, list: NovelChapterLink[]): NovelNe
 export const extendNovel = async (
   file: Blob,
   downloaded: NovelChapter[],
-  { removedLines, translate }: { removedLines: string[]; translate: (key: string) => string },
+  {
+    removedLines,
+    translate,
+    cover: newCover,
+  }: {
+    removedLines: string[];
+    translate: (key: string) => string;
+    /** Takes the place of the book's cover. */
+    cover?: NovelCover | null;
+  },
 ): Promise<NovelBook> => {
   const zip = await readEntries(file);
   try {
@@ -89,6 +110,8 @@ export const extendNovel = async (
       if (item.getAttribute('id') === 'cover-image') cover = image;
       else images.push(image);
     }
+
+    if (newCover) cover = coverImage(newCover);
 
     const lines = [...new Set([...record.removedLines, ...removedLines])];
     const fresh = new Map(downloaded.map((chapter) => [chapter.url, chapter]));

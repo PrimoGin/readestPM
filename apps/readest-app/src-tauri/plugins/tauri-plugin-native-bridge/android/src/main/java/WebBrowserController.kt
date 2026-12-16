@@ -175,6 +175,12 @@ class WebBrowserController(
         configureWebView(act, wv)
         root.addView(wv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         webView = wv
+        args.labels?.get("clipPageButton")?.takeIf { it.isNotEmpty() }?.let { text ->
+            root.addView(
+                buildClipButton(act, text),
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(act, 64)),
+            )
+        }
 
         dlg.setContentView(root)
         dialog = dlg
@@ -242,6 +248,31 @@ class WebBrowserController(
         bar.addView(reloadButton)
         menuButton = iconButton(act, R.drawable.ic_browser_more, label("menu", "More")) { showMenu(act) }
         bar.addView(menuButton)
+        return bar
+    }
+
+    /** The menu's "Clip Page", in reach of the thumb. */
+    private fun buildClipButton(act: Activity, text: String): View {
+        val bar = FrameLayout(act)
+        bar.setBackgroundColor(bg)
+        bar.setPadding(dp(act, 16), dp(act, 8), dp(act, 16), dp(act, 8))
+        val button = TextView(act)
+        button.text = text
+        button.setTextColor(bg)
+        button.textSize = 16f
+        button.setTypeface(button.typeface, android.graphics.Typeface.BOLD)
+        button.gravity = Gravity.CENTER
+        button.isClickable = true
+        button.isFocusable = true
+        val pill = GradientDrawable()
+        pill.setColor(fg)
+        pill.cornerRadius = dp(act, 24).toFloat()
+        button.background = pill
+        button.setOnClickListener { webView?.let { capturePage(it) } }
+        bar.addView(
+            button,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+        )
         return bar
     }
 

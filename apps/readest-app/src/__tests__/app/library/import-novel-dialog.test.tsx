@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ImportNovelDialog from '@/app/library/components/ImportNovelDialog';
+import { useNovelDownloads } from '@/services/novel/novelDownloads';
 import type { NovelToc } from '@/services/novel/chapterList';
 import type { NovelBook, NovelChapter, NovelDownloadOptions } from '@/services/novel/novelImport';
 import type { Book } from '@/types/book';
@@ -46,6 +47,7 @@ vi.mock('@/services/novel/novelImport', () => ({
   fetchNovelToc: (...args: unknown[]) => fetchNovelTocMock(...args),
   downloadChapters: (...args: unknown[]) => downloadChaptersMock(...args),
   buildNovel: (...args: unknown[]) => buildNovelMock(...args),
+  fetchNovelCover: async () => null,
   NovelStoppedError: class extends Error {},
   isNovelImportCancelled: (err: unknown) =>
     err instanceof DOMException && err.name === 'AbortError',
@@ -106,8 +108,10 @@ beforeEach(() => {
   buildNovelMock.mockResolvedValue(book);
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  const { downloads, remove } = useNovelDownloads.getState();
+  for (const { job } of downloads) await remove(job.id);
   fetchNovelTocMock.mockReset();
   downloadChaptersMock.mockReset();
   buildNovelMock.mockReset();
@@ -153,7 +157,7 @@ describe('ImportNovelDialog', () => {
       true,
     );
     expect(screen.getByText('0 selected')).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Import' }) as HTMLButtonElement).disabled).toBe(
+    expect((screen.getByRole('button', { name: 'Download' }) as HTMLButtonElement).disabled).toBe(
       true,
     );
 
@@ -165,7 +169,7 @@ describe('ImportNovelDialog', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Book title' }), {
       target: { value: '   ' },
     });
-    expect((screen.getByRole('button', { name: 'Import' }) as HTMLButtonElement).disabled).toBe(
+    expect((screen.getByRole('button', { name: 'Download' }) as HTMLButtonElement).disabled).toBe(
       true,
     );
   });
@@ -182,7 +186,7 @@ describe('ImportNovelDialog', () => {
     fireEvent.change(titleInput, { target: { value: 'My Novel Volume 2' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Chapter 2' }));
     expect(titleInput.value).toBe('My Novel Volume 2');
-    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
 
     await waitFor(() => expect(buildNovelMock).toHaveBeenCalled());
     expect(downloadChaptersMock).toHaveBeenCalledWith(
@@ -234,7 +238,7 @@ describe('ImportNovelDialog', () => {
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Chapter 1' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Chapter 2' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
 
     await screen.findByText('Downloading chapters…');
     expect(screen.getByText('0 / 4')).toBeTruthy();
@@ -270,7 +274,7 @@ describe('ImportNovelDialog', () => {
   it('downloads on Import and hands the file to onImport', async () => {
     const { onClose, onImport } = setup();
     await goToPreview();
-    fireEvent.click(screen.getByText('Import'));
+    fireEvent.click(screen.getByText('Download'));
     await waitFor(() => expect(onImport).toHaveBeenCalledWith(book.file, undefined));
     expect(buildNovelMock).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'My Novel' }),
@@ -292,7 +296,7 @@ describe('ImportNovelDialog', () => {
     );
     const { onClose, onImport } = setup();
     await goToPreview();
-    fireEvent.click(screen.getByText('Import'));
+    fireEvent.click(screen.getByText('Download'));
     await screen.findByText('Downloading chapters…');
     fireEvent.click(screen.getByText('Pause'));
     await screen.findByText('Paused');
@@ -309,7 +313,7 @@ describe('ImportNovelDialog', () => {
     );
     const { onImport } = setup();
     await goToPreview();
-    fireEvent.click(screen.getByText('Import'));
+    fireEvent.click(screen.getByText('Download'));
     await screen.findByText('No chapters could be downloaded.');
     expect(onImport).not.toHaveBeenCalled();
   });
@@ -332,7 +336,7 @@ it('uses the signed-in chapter list and its navigated URL', async () => {
     page.url,
     expect.objectContaining({ page: { html: page.html, finalUrl: page.url } }),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Download' }));
   await waitFor(() =>
     expect(buildNovelMock).toHaveBeenCalledWith(
       expect.anything(),
@@ -386,7 +390,7 @@ it('shows missing chapters and ad lines before importing', async () => {
   );
   const { onImport } = setup();
   await goToPreview();
-  fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Download' }));
   await screen.findByText('1 chapters are missing');
   expect(screen.getByText('Locked or empty')).toBeTruthy();
   expect(onImport).not.toHaveBeenCalled();
@@ -410,9 +414,11 @@ it('adds new chapters to the book on the shelf', async () => {
     sourceUrl: 'https://n.example.org/toc',
     renderChapters: false,
     removedLines: [],
+    drawnCover: false,
     chapters: toc.chapters.slice(0, 4),
   });
   extendNovelMock.mockResolvedValue(book);
+  const start = { update: shelved };
   const onImport = vi.fn(async () => {});
   render(
     <ImportNovelDialog
@@ -421,7 +427,7 @@ it('adds new chapters to the book on the shelf', async () => {
       onImport={onImport}
       novels={[shelved]}
       openBook={async () => book.file}
-      bookToUpdate={shelved}
+      start={start}
     />,
   );
   await screen.findByText('2 new chapters');
@@ -429,4 +435,39 @@ it('adds new chapters to the book on the shelf', async () => {
   await waitFor(() => expect(onImport).toHaveBeenCalledWith(book.file, shelved));
   expect(downloadChaptersMock.mock.calls[0]![0]).toEqual(toc.chapters.slice(4));
   expect(buildNovelMock).not.toHaveBeenCalled();
+});
+
+it('goes on downloading when it is closed, and opens the result', async () => {
+  let finish!: () => void;
+  downloadChaptersMock.mockImplementationOnce(
+    (links: NovelToc['chapters']) =>
+      new Promise((resolve) => {
+        finish = () => resolve(links.map(chapterOf));
+      }),
+  );
+  const { rerender, onClose, onImport } = setup();
+  await goToPreview();
+  fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Go On in the Background' }));
+  expect(onClose).toHaveBeenCalled();
+  rerender(<ImportNovelDialog isOpen={false} onClose={onClose} onImport={onImport} />);
+  act(() => finish());
+  await waitFor(() => expect(useNovelDownloads.getState().downloads[0]!.state).toBe('ready'));
+  expect(onImport).not.toHaveBeenCalled();
+  const start = { download: useNovelDownloads.getState().downloads[0]!.job.id };
+  rerender(<ImportNovelDialog isOpen onClose={onClose} onImport={onImport} start={start} />);
+  await waitFor(() => expect(onImport).toHaveBeenCalled());
+  expect(useNovelDownloads.getState().downloads).toHaveLength(0);
+});
+
+it('reads the list of a novel picked on its site, with the browser only if it must', async () => {
+  const page = { url: 'https://n.example.org/toc', html: '<main>list</main>' };
+  const start = { url: page.url, page };
+  fetchNovelTocMock.mockRejectedValueOnce(new Error('HTTP 403'));
+  render(<ImportNovelDialog isOpen onClose={vi.fn()} onImport={vi.fn()} start={start} />);
+  await screen.findByText('My Novel');
+  expect(fetchNovelTocMock.mock.calls[0]![1]).not.toHaveProperty('page');
+  expect(fetchNovelTocMock.mock.calls[1]![1]).toMatchObject({
+    page: { html: page.html, finalUrl: page.url },
+  });
 });

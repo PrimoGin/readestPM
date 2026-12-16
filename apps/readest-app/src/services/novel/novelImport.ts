@@ -23,6 +23,7 @@ import type { ConvertedBook, EpubChapter, EpubImage } from '@/services/send/conv
 import { joinChapterListPages, parseChapterListPage, parseWorkMetadata } from './chapterList';
 import type { ChapterListPage, NovelChapterLink, NovelToc, WorkMetadata } from './chapterList';
 import { dropRepeatedTitle, removeLines } from './novelClean';
+import { siteAnswered, siteRefused, takeTurn } from './pace';
 import { NOVEL_FILE, NOVEL_SOURCE, type NovelRecord } from './novelRecord';
 
 /** Hard cap — a runaway TOC heuristic must not schedule tens of thousands of
@@ -33,8 +34,8 @@ const MAX_LIST_PAGES = 400;
 
 const PAGE_FETCH_TIMEOUT_MS = 15_000;
 const CHAPTER_CONCURRENCY = 4;
-/** Pages are asked for one after another, at the pace of a quick reader. */
-const PAGE_GAP_MS = 800;
+/** Pages of a numbered chapter list read at a time. */
+const LIST_CONCURRENCY = 4;
 /** Below this many characters the "chapter" is a JS-challenge stub or an
  *  extraction miss, not prose. */
 const CHAPTER_QUALITY_FLOOR = 100;
@@ -122,10 +123,13 @@ const TRANSIENT_BACKOFF_MS = 1000;
  * user hammering the button by hand.
  */
 const withTransientRetry =
-  (fetchPage: FetchPage): FetchPage =>
+  (fetchPage: FetchPage, paced = false): FetchPage =>
   async (url, signal) => {
     assertNovelUrlAllowed(url);
     for (let attempt = 0; ; attempt++) {
+      // Outside the deadline, which is the site's time and not the queue's.
+      if (paced) await takeTurn(signal);
+      const askedAt = Date.now();
       const deadline = new AbortController();
       const onAbort = () => deadline.abort();
       signal?.addEventListener('abort', onAbort, { once: true });
@@ -137,7 +141,7 @@ const withTransientRetry =
         // hung origin can never wedge the import. The deadline expiring is a
         // retryable failure, not the user cancelling.
         page.catch(() => {});
-        return await Promise.race([
+        const answer = await Promise.race([
           page,
           new Promise<never>((_, reject) => {
             timer = setTimeout(() => {
@@ -151,8 +155,11 @@ const withTransientRetry =
             }, PAGE_FETCH_TIMEOUT_MS);
           }),
         ]);
+        if (paced) siteAnswered(Date.now() - askedAt);
+        return answer;
       } catch (err) {
         failure = err;
+        if (paced && !signal?.aborted && isTransientFetchError(err)) siteRefused();
       } finally {
         clearTimeout(timer);
         signal?.removeEventListener('abort', onAbort);
@@ -162,32 +169,6 @@ const withTransientRetry =
       await new Promise((resolve) => setTimeout(resolve, TRANSIENT_BACKOFF_MS * (attempt + 1)));
       if (signal?.aborted) throw abortError();
     }
-  };
-
-let nextPageAt = 0;
-
-/** Waits for this request's turn, so that one site is asked at a steady pace. */
-const paced =
-  (fetchPage: FetchPage): FetchPage =>
-  async (url, signal) => {
-    const now = Date.now();
-    const at = Math.max(now, nextPageAt);
-    nextPageAt = at + PAGE_GAP_MS;
-    if (at > now) {
-      await new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(resolve, at - now);
-        signal?.addEventListener(
-          'abort',
-          () => {
-            clearTimeout(timer);
-            reject(abortError());
-          },
-          { once: true },
-        );
-      });
-    }
-    signal?.throwIfAborted();
-    return fetchPage(url, signal);
   };
 
 /**
@@ -274,12 +255,15 @@ const defaultFetchPage: FetchPage = async (url, signal) => {
     redirect: 'follow',
   });
   if (!res.ok) {
-    if (isTransientUpstreamError(res.status)) {
+    // 429 and 503 ask for patience: the next try comes later and slower.
+    if (isTransientUpstreamError(res.status) || res.status === 429 || res.status === 503) {
       throw new ConversionError(
         `The site is temporarily unavailable (HTTP ${res.status}). Try again in a moment.`,
         'fetch_transient',
       );
     }
+    // One missing page says nothing about the pace; a closed door does.
+    if (isLikelyBotBlock(res.status)) siteRefused();
     throw new ConversionError(
       isLikelyBotBlock(res.status)
         ? `The site blocked the request (HTTP ${res.status}). Try again later.`
@@ -313,7 +297,7 @@ export async function fetchNovelToc(
   url: string,
   options: FetchNovelTocOptions = {},
 ): Promise<NovelToc> {
-  const fetchPage = withTransientRetry(options.fetchPage ?? paced(defaultFetchPage));
+  const fetchPage = withTransientRetry(options.fetchPage ?? defaultFetchPage, !options.fetchPage);
   const { signal, onPage } = options;
   const renderPage =
     options.renderPage ??
@@ -336,43 +320,65 @@ export async function fetchNovelToc(
   const start = options.page ?? (await fetchPage(url, signal));
   assertNovelUrlAllowed(start.finalUrl);
   let listUrl = start.finalUrl;
-  let first = parseChapterListPage(start.html, listUrl);
-  if (first?.pager && first.pager.current > 1) {
+  let found = parseChapterListPage(start.html, listUrl);
+  if (found?.pager && found.pager.current > 1) {
     // The link was to a later page: the list starts at page 1.
-    const page = await fetchListPage(first.pager.firstUrl);
+    const page = await fetchListPage(found.pager.firstUrl);
     assertNovelUrlAllowed(page.finalUrl);
     listUrl = page.finalUrl;
-    first = parseChapterListPage(page.html, listUrl);
+    found = parseChapterListPage(page.html, listUrl);
   }
-  if (!first) {
+  if (!found) {
     throw new ConversionError(
       'No chapter list found on this page. Open the novel’s table-of-contents page and try again.',
       'parse_failed',
     );
   }
 
+  const first = found;
   const pages: ChapterListPage[] = [first];
   const known = new Set(first.entries.map((entry) => entry.url.href));
   const visited = new Set([listUrl]);
   let last = first.pager?.last ?? 1;
-  let nextUrl = first.pager ? pageUrlOf(first, 2, last) : first.nextUrl;
   onPage?.(1, last);
-  while (nextUrl && !visited.has(nextUrl)) {
-    if (pages.length >= MAX_LIST_PAGES || known.size >= MAX_NOVEL_CHAPTERS) break;
-    visited.add(nextUrl);
-    const fetched = await fetchListPage(nextUrl);
+  // Returns whether the page had chapters that the ones before it did not.
+  const addPage = (fetched: FetchedPage): ChapterListPage | null => {
     assertNovelUrlAllowed(fetched.finalUrl);
     const page = parseChapterListPage(fetched.html, fetched.finalUrl, first.shape);
     const before = known.size;
     for (const entry of page?.entries ?? []) known.add(entry.url.href);
-    // A site that answers every page number with the same list.
-    if (!page || known.size === before) break;
+    if (!page || known.size === before) return null;
     pages.push(page);
     if (first.pager && page.pager?.prefix === first.pager.prefix) {
       last = Math.max(last, page.pager.last);
     }
     onPage?.(pages.length, Math.max(last, pages.length));
-    nextUrl = first.pager ? pageUrlOf(first, pages.length + 1, last) : page.nextUrl;
+    return page;
+  };
+  const isFull = () => pages.length >= MAX_LIST_PAGES || known.size >= MAX_NOVEL_CHAPTERS;
+
+  if (first.pager) {
+    const { prefix, suffix } = first.pager;
+    let next = 2;
+    let more = true;
+    while (more && next <= last && !isFull()) {
+      const numbers = Array.from(
+        { length: Math.min(LIST_CONCURRENCY, last - next + 1) },
+        (_x, i) => next + i,
+      );
+      next += numbers.length;
+      const fetched = await Promise.all(
+        numbers.map((number) => fetchListPage(`${prefix}${number}${suffix}`)),
+      );
+      // A site may answer every page number with the same list.
+      for (const page of fetched) more = more && addPage(page) !== null;
+    }
+  } else {
+    let nextUrl = first.nextUrl;
+    while (nextUrl && !visited.has(nextUrl) && !isFull()) {
+      visited.add(nextUrl);
+      nextUrl = addPage(await fetchListPage(nextUrl))?.nextUrl ?? null;
+    }
   }
 
   const toc = joinChapterListPages(pages, listUrl);
@@ -384,9 +390,6 @@ export async function fetchNovelToc(
     listUrl: listUrl.replace(/#.*$/, ''),
   };
 }
-
-const pageUrlOf = ({ pager }: ChapterListPage, number: number, last: number): string | null =>
-  pager && number <= last ? `${pager.prefix}${number}${pager.suffix}` : null;
 
 /**
  * A chapter-index page is often just a list of links, with the work's real
@@ -490,7 +493,7 @@ export async function downloadChapters(
   links: NovelChapterLink[],
   options: NovelDownloadOptions = {},
 ): Promise<NovelChapter[]> {
-  const fetchPage = withTransientRetry(options.fetchPage ?? paced(defaultFetchPage));
+  const fetchPage = withTransientRetry(options.fetchPage ?? defaultFetchPage, !options.fetchPage);
   const translate = options.translate ?? ((key: string) => key);
   const { onProgress, keeper, stopAfter = Infinity } = options;
   const controller = new AbortController();
@@ -637,7 +640,38 @@ export interface BuildNovelOptions
   > {
   /** Lines to leave out of every chapter, see `findRepeatedLines`. */
   removedLines?: string[];
+  /** The cover the reader saw and kept; null for a drawn one. */
+  cover?: NovelCover | null;
 }
+
+export interface NovelCover {
+  bytes: ArrayBuffer;
+  mime: string;
+}
+
+/** The covers a novel's page offers, best first, until one can be had. */
+export const fetchNovelCover = async (
+  urls: string[],
+  referer: string,
+  fetchCover: FetchCover = defaultFetchCover,
+): Promise<(NovelCover & { url: string }) | null> => {
+  for (const url of urls) {
+    try {
+      assertNovelUrlAllowed(url);
+    } catch {
+      continue;
+    }
+    const cover = await fetchCover(url, referer);
+    if (cover) return { ...cover, url };
+  }
+  return null;
+};
+
+export const coverImage = ({ bytes, mime }: NovelCover): EpubImage => ({
+  path: `cover.${mime.split('/')[1]?.replace('jpeg', 'jpg').replace(/\+.*$/, '') || 'jpg'}`,
+  bytes,
+  mime,
+});
 
 /** A chapter's text as it goes into the book. */
 export const chapterForBook = (
@@ -670,14 +704,11 @@ export async function buildNovel(
   const { identityKey = sourceUrl, removedLines = [], renderChapters = false, signal } = options;
   signal?.throwIfAborted();
 
-  let cover: EpubImage | undefined;
-  if (toc.coverUrl) {
-    const fetched = await fetchCover(toc.coverUrl, sourceUrl);
-    if (fetched) {
-      const ext = fetched.mime.split('/')[1]?.replace('jpeg', 'jpg') || 'jpg';
-      cover = { path: `cover.${ext}`, bytes: fetched.bytes, mime: fetched.mime };
-    }
-  }
+  const chosen =
+    options.cover === undefined && toc.coverUrl
+      ? await fetchCover(toc.coverUrl, sourceUrl)
+      : options.cover;
+  let cover = chosen ? coverImage(chosen) : undefined;
   if (!cover) {
     const siteName = (() => {
       try {

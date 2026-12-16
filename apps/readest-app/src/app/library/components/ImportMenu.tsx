@@ -1,5 +1,11 @@
 import clsx from 'clsx';
-import { MdContentPaste, MdLanguage, MdMenuBook, MdRssFeed } from 'react-icons/md';
+import {
+  MdContentPaste,
+  MdLanguage,
+  MdMenuBook,
+  MdOutlineTravelExplore,
+  MdRssFeed,
+} from 'react-icons/md';
 import { LuLibrary } from 'react-icons/lu';
 import { IoFileTray } from 'react-icons/io5';
 import { useEnv } from '@/context/EnvContext';
@@ -15,6 +21,7 @@ export interface ImportMenuProps {
   onImportBooksFromDirectory?: () => void;
   onImportFromWebBrowser?: () => void;
   onImportBookFromNovelUrl?: () => void;
+  onOpenNovelSites?: () => void;
   onOpenCatalogManager: () => void;
   onOpenFeeds: () => void;
 }
@@ -27,6 +34,7 @@ const ImportMenu: React.FC<ImportMenuProps> = ({
   onImportBooksFromDirectory,
   onImportFromWebBrowser,
   onImportBookFromNovelUrl,
+  onOpenNovelSites,
   onOpenCatalogManager,
   onOpenFeeds,
 }) => {
@@ -101,6 +109,16 @@ const ImportMenu: React.FC<ImportMenuProps> = ({
           label={_('From Web Browser')}
           Icon={<MdLanguage className='h-5 w-5' />}
           onClick={handleImportFromWebBrowser}
+        />
+      )}
+      {onOpenNovelSites && (
+        <MenuItem
+          label={_('Novel Sites')}
+          Icon={<MdOutlineTravelExplore className='h-5 w-5' />}
+          onClick={() => {
+            onOpenNovelSites();
+            setIsDropdownOpen?.(false);
+          }}
         />
       )}
       {onImportBookFromNovelUrl && (

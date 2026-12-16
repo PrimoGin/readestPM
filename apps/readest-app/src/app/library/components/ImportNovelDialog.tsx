@@ -3,36 +3,36 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { MdMenuBook } from 'react-icons/md';
 import Dialog from '@/components/Dialog';
-import { useScreenWakeLock } from '@/hooks/useScreenWakeLock';
+import SegmentedTabs from '@/components/lucian/SegmentedTabs';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { NovelToc } from '@/services/novel/chapterList';
 import { findRepeatedLines, type RepeatedLine } from '@/services/novel/novelClean';
+import { useNovelDownloads } from '@/services/novel/novelDownloads';
 import {
   buildNovel,
-  type ChapterKeeper,
-  downloadChapters,
   fetchNovelToc,
   isNovelImportCancelled,
   type NovelChapter,
-  NovelStoppedError,
+  type NovelCover,
 } from '@/services/novel/novelImport';
 import { type NovelRecord, novelSourceOf } from '@/services/novel/novelRecord';
-import {
-  chapterKeeper,
-  chaptersSoFar,
-  listNovelJobs,
-  type NovelJob,
-  removeNovelJob,
-  saveNovelJob,
-} from '@/services/novel/novelStore';
+import type { NovelJob } from '@/services/novel/novelStore';
 import { extendNovel, findNews, readNovelRecord } from '@/services/novel/novelUpdate';
+import { loadNovelSpeed, type NovelSpeed, saveNovelSpeed } from '@/services/novel/pace';
 import type { WebBrowserPage } from '@/services/webBrowser/webBrowser';
 import { openWebBrowser } from '@/services/webBrowser/webBrowser';
 import { getWebBrowserOptions } from '@/services/webBrowser/webBrowserOptions';
 import type { Book } from '@/types/book';
 import { formatTitle } from '@/utils/book';
 import { eventDispatcher } from '@/utils/event';
+import NovelCoverPicker from './NovelCoverPicker';
 import { ChapterChecklist, ChapterRange, NovelReview } from './NovelSteps';
+
+/** What the dialog opens with. */
+export type NovelStart =
+  | { update: Book }
+  | { url: string; page?: WebBrowserPage }
+  | { download: string };
 
 interface ImportNovelDialogProps {
   isOpen: boolean;
@@ -43,32 +43,28 @@ interface ImportNovelDialogProps {
   /** Books on the shelf that were made here. */
   novels?: Book[];
   openBook?: (book: Book) => Promise<File>;
-  /** Looks for new chapters of this book right away. */
-  bookToUpdate?: Book | null;
+  start?: NovelStart | null;
 }
 
-type Phase = 'url' | 'preview' | 'downloading' | 'paused' | 'review' | 'saving';
+type Phase = 'url' | 'preview' | 'download' | 'review' | 'saving';
 
 /** A book that gets its new chapters. */
 interface Update {
   book: Book;
   file: File;
-  record: NovelRecord;
+  record: NovelRecord & { drawnCover: boolean };
   /** How many of the listed chapters fill gaps; they come first. */
   gaps: number;
 }
-
-// The site has had enough after this many chapters in a row without text.
-const STOP_AFTER = 8;
 
 const jobIdOf = (book: Book) => `update:${book.metaHash ?? book.hash}`;
 
 /**
  * Modal for the Library import-menu's "From Web Novel" entry: paste the TOC
  * URL, confirm the detected chapter list (heuristics can misfire — never start
- * a hundreds-of-requests download unconfirmed), download with pauses, then look
- * over missing chapters and ad lines. A book made here can get its new
- * chapters the same way. Tauri-only, like "From Web Browser" — a web build
+ * a hundreds-of-requests download unconfirmed), let it download (which goes on
+ * when the dialog closes), then look over missing chapters and ad lines. A book
+ * made here can get its new chapters the same way. Tauri-only, like "From Web Browser" — a web build
  * can't fetch cross-origin pages.
  */
 const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
@@ -77,7 +73,7 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
   onImport,
   novels = [],
   openBook,
-  bookToUpdate,
+  start,
 }) => {
   const _ = useTranslation();
   const [url, setUrl] = useState('');
@@ -87,33 +83,28 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
   const [renderChapters, setRenderChapters] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [listPages, setListPages] = useState({ done: 0, total: 0 });
-  const [minutesLeft, setMinutesLeft] = useState<number | null>(null);
   const [selectedChapterIndexes, setSelectedChapterIndexes] = useState<Set<number>>(
     () => new Set(),
   );
   const [bookTitle, setBookTitle] = useState('');
   const [titleEdited, setTitleEdited] = useState(false);
   const [update, setUpdate] = useState<Update | null>(null);
-  const [jobs, setJobs] = useState<Awaited<ReturnType<typeof listNovelJobs>>>([]);
-  const [job, setJob] = useState<NovelJob | null>(null);
+  const { downloads, load, add, pause, resume, remove, chaptersOf, watch } = useNovelDownloads();
+  const [currentId, setCurrentId] = useState<string | null>(null);
+  const [speed, setSpeed] = useState<NovelSpeed>(loadNovelSpeed);
+  const [cover, setCover] = useState<NovelCover | null>(null);
   const [downloaded, setDownloaded] = useState<NovelChapter[]>([]);
   const [adLines, setAdLines] = useState<RepeatedLine[]>([]);
   const [removedLines, setRemovedLines] = useState<Set<string>>(() => new Set());
-  const keeperRef = useRef<{ id: string; keeper: ChapterKeeper } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const requestRef = useRef(0);
-  useScreenWakeLock(isOpen && phase === 'downloading', true);
 
   const chapters = toc?.chapters ?? [];
 
-  const refreshJobs = () => {
-    const request = requestRef.current;
-    void listNovelJobs().then((found) => {
-      if (request === requestRef.current) setJobs(found);
-    });
-  };
+  const current = downloads.find(({ job }) => job.id === currentId);
+  const job = current?.job ?? null;
+  const progress = { done: current?.done ?? 0, total: current?.job.links.length ?? 0 };
 
   // Reset transient state every time the dialog reopens.
   useEffect(() => {
@@ -125,22 +116,34 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
     setRenderChapters(false);
     setBusy(false);
     setError(null);
-    setProgress({ done: 0, total: 0 });
     setSelectedChapterIndexes(new Set());
     setBookTitle('');
     setTitleEdited(false);
     setUpdate(null);
-    setJob(null);
+    setCurrentId(null);
+    setCover(null);
     setDownloaded([]);
-    keeperRef.current = null;
-    refreshJobs();
-    if (bookToUpdate) void startUpdate(bookToUpdate);
+    void load();
+    if (start && 'update' in start) void startUpdate(start.update);
+    if (start && 'url' in start) {
+      setUrl(start.url);
+      void fetchToc({ target: start.url, fallback: start.page, updating: null });
+    }
+    if (start && 'download' in start) openDownload(start.download);
     return () => {
       requestRef.current++;
       abortRef.current?.abort();
+      watch(null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, bookToUpdate]);
+  }, [isOpen, start]);
+
+  // The last chapter came while the dialog was open.
+  const isReady = phase === 'download' && current?.state === 'ready';
+  useEffect(() => {
+    if (isOpen && isReady && current) void review(current.job);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, isReady]);
 
   const close = () => {
     requestRef.current++;
@@ -194,8 +197,19 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
     if (toc && !titleEdited) setBookTitle(suggestedBookTitle(toc, selected));
   };
 
-  const fetchToc = async (page?: WebBrowserPage, updating: Update | null = update) => {
-    const target = page?.url ?? (updating ? updating.record.sourceUrl : url.trim());
+  const fetchToc = async ({
+    page,
+    fallback,
+    updating = update,
+    target = page?.url ?? (updating ? updating.record.sourceUrl : url.trim()),
+  }: {
+    /** The list as the signed-in browser shows it; its chapters need that browser too. */
+    page?: WebBrowserPage;
+    /** The same for a list that may be read without the browser. */
+    fallback?: WebBrowserPage;
+    updating?: Update | null;
+    target?: string;
+  } = {}) => {
     if (!/^https?:\/\//i.test(target)) {
       setError(_('Enter a URL starting with http:// or https://'));
       return;
@@ -207,11 +221,21 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
     setError(null);
     setListPages({ done: 0, total: 0 });
     try {
-      const parsed = await fetchNovelToc(target, {
-        signal: controller.signal,
-        onPage: (done, total) => request === requestRef.current && setListPages({ done, total }),
-        ...(page ? { page: { html: page.html, finalUrl: page.url } } : {}),
-      });
+      let seen = page;
+      const read = () =>
+        fetchNovelToc(target, {
+          signal: controller.signal,
+          onPage: (done, total) => request === requestRef.current && setListPages({ done, total }),
+          ...(seen ? { page: { html: seen.html, finalUrl: seen.url } } : {}),
+        });
+      let parsed: NovelToc;
+      try {
+        parsed = await read();
+      } catch (e) {
+        if (!fallback || isNovelImportCancelled(e) || controller.signal.aborted) throw e;
+        seen = fallback;
+        parsed = await read();
+      }
       if (request !== requestRef.current || controller.signal.aborted) return;
       let listed = parsed;
       if (updating) {
@@ -220,7 +244,8 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
           setError(_('This chapter list has none of the chapters in the book.'));
           return;
         }
-        if (!news.added.length && !news.missing.length) {
+        const canHaveCover = updating.record.drawnCover && !!parsed.coverUrls?.length;
+        if (!news.added.length && !news.missing.length && !canHaveCover) {
           eventDispatcher.dispatch('toast', { type: 'info', message: _('No new chapters yet') });
           close();
           return;
@@ -231,7 +256,7 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
       const selected = new Set(listed.chapters.map((_, index) => index));
       setToc(listed);
       setSourceUrl(parsed.listUrl ?? target);
-      setRenderChapters(!!page || !!updating?.record.renderChapters);
+      setRenderChapters(!!seen || !!updating?.record.renderChapters);
       setSelectedChapterIndexes(selected);
       setBookTitle(
         updating ? formatTitle(updating.book.title) : suggestedBookTitle(parsed, selected),
@@ -264,7 +289,7 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
       if (request !== requestRef.current) return;
       setUpdate(opened);
       setUrl(opened.record.sourceUrl);
-      await fetchToc(undefined, opened);
+      await fetchToc({ updating: opened });
     } catch (e) {
       if (request === requestRef.current) {
         surfaceError(e);
@@ -289,7 +314,7 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
       if (request !== requestRef.current) return;
       if (result.page) {
         setUrl(result.page.url);
-        await fetchToc(result.page);
+        await fetchToc({ page: result.page });
       }
     } catch (e) {
       if (request === requestRef.current) surfaceError(e);
@@ -298,11 +323,21 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
     }
   };
 
+  const openDownload = (id: string) => {
+    requestRef.current++;
+    abortRef.current?.abort();
+    setBusy(false);
+    setError(null);
+    setCurrentId(id);
+    watch(id);
+    setPhase('download');
+  };
+
   const startDownload = async () => {
     if (!toc) return;
     const links = toc.chapters.filter((_, index) => selectedChapterIndexes.has(index));
     const title = bookTitle.trim();
-    if (links.length === 0 || !title) return;
+    if (!title) return;
     const indexes = [...selectedChapterIndexes].sort((a, b) => a - b);
     const next: NovelJob = {
       id: update
@@ -315,147 +350,86 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
       renderChapters,
       links,
       savedAt: Date.now(),
+      cover,
       ...(update && { bookMetaHash: update.book.metaHash ?? update.book.hash }),
     };
-    setJob(next);
-    await saveNovelJob(next);
-    await runJob(next, update);
-  };
-
-  const keeperOf = (id: string) => {
-    if (keeperRef.current?.id !== id) keeperRef.current = { id, keeper: chapterKeeper(id) };
-    return keeperRef.current.keeper;
-  };
-
-  const runJob = async (current: NovelJob, updating: Update | null) => {
-    const request = ++requestRef.current;
-    const controller = new AbortController();
-    abortRef.current = controller;
-    const started = { at: 0, done: 0 };
-    setPhase('downloading');
-    setError(null);
-    setMinutesLeft(null);
-    setProgress({ done: 0, total: current.links.length });
-    try {
-      const result = await downloadChapters(current.links, {
-        signal: controller.signal,
-        renderChapters: current.renderChapters,
-        translate: _,
-        stopAfter: STOP_AFTER,
-        keeper: keeperOf(current.id),
-        onProgress: (done, total) => {
-          if (request !== requestRef.current) return;
-          setProgress({ done, total });
-          const now = Date.now();
-          if (!started.at) Object.assign(started, { at: now, done });
-          else if (done - started.done >= 5) {
-            const each = (now - started.at) / (done - started.done);
-            setMinutesLeft(Math.ceil((each * (total - done)) / 60_000));
-          }
-        },
-      });
-      if (request !== requestRef.current) return;
-      await review(current, updating, result);
-    } catch (e) {
-      if (request !== requestRef.current) return;
-      if (isNovelImportCancelled(e)) {
-        setPhase('paused');
-      } else if (e instanceof NovelStoppedError) {
-        setPhase('paused');
-        setError(_('The site stopped sending chapters. Try again later, or import what is here.'));
-      } else {
-        setPhase('paused');
-        surfaceError(e);
-      }
-    } finally {
-      if (request === requestRef.current) abortRef.current = null;
+    if (links.length === 0) {
+      // Only the cover is new.
+      if (update && cover) await save(next, [], new Set());
+      return;
     }
+    openDownload(next.id);
+    await add(next);
+  };
+
+  const bookOf = (saved: NovelJob): Book | undefined => {
+    if (!saved.bookMetaHash) return undefined;
+    const book = novels.find((b) => (b.metaHash ?? b.hash) === saved.bookMetaHash);
+    if (!book) throw new Error(_('This book is no longer on the shelf.'));
+    return book;
   };
 
   /** Straight into the library when there is nothing to decide. */
-  const review = async (current: NovelJob, updating: Update | null, result: NovelChapter[]) => {
-    const texts = result.flatMap(({ html }) => html ?? []);
-    if (!texts.length) {
-      setPhase('paused');
-      setError(_('No chapters could be downloaded.'));
-      return;
+  const review = async (saved: NovelJob) => {
+    const request = requestRef.current;
+    try {
+      const book = bookOf(saved);
+      const known = new Set(book && (await openUpdate(book)).record.removedLines);
+      const result = await chaptersOf(saved.id);
+      if (request !== requestRef.current) return;
+      const texts = result.flatMap(({ html }) => html ?? []);
+      if (!texts.length) {
+        setError(_('No chapters could be downloaded.'));
+        return;
+      }
+      const lines = findRepeatedLines(texts).filter(({ key }) => !known.has(key));
+      const unwanted = new Set(lines.map(({ key }) => key));
+      setDownloaded(result);
+      setAdLines(lines);
+      setRemovedLines(unwanted);
+      if (lines.length || texts.length < result.length) setPhase('review');
+      else await save(saved, result, unwanted);
+    } catch (e) {
+      surfaceError(e);
     }
-    const known = new Set(updating?.record.removedLines);
-    const lines = findRepeatedLines(texts).filter(({ key }) => !known.has(key));
-    const unwanted = new Set(lines.map(({ key }) => key));
-    setDownloaded(result);
-    setAdLines(lines);
-    setRemovedLines(unwanted);
-    if (lines.length || texts.length < result.length) setPhase('review');
-    else await save(current, updating, result, unwanted);
   };
 
-  const importWhatIsHere = async () => {
-    if (!job) return;
-    await review(job, update, chaptersSoFar(job.links, await keeperOf(job.id).load()));
-  };
-
-  const save = async (
-    current: NovelJob,
-    updating: Update | null,
-    result: NovelChapter[],
-    removed: Set<string>,
-  ) => {
+  const save = async (saved: NovelJob, result: NovelChapter[], removed: Set<string>) => {
     setPhase('saving');
     setError(null);
     // Lets the screen change before the work that holds it.
     await new Promise((resolve) => setTimeout(resolve, 30));
     try {
-      const options = { removedLines: [...removed], translate: _ };
-      const book = updating
-        ? await extendNovel(updating.file, result, options)
-        : await buildNovel(current.toc, result, current.sourceUrl, {
+      const options = { removedLines: [...removed], translate: _, cover: saved.cover };
+      const replaced = bookOf(saved);
+      const made = replaced
+        ? await extendNovel((await openUpdate(replaced)).file, result, options)
+        : await buildNovel(saved.toc, result, saved.sourceUrl, {
             ...options,
-            identityKey: current.id,
-            renderChapters: current.renderChapters,
+            identityKey: saved.id,
+            renderChapters: saved.renderChapters,
           });
-      await onImport(book.file, updating?.book);
-      await removeNovelJob(current.id);
+      await onImport(made.file, replaced);
+      await remove(saved.id);
       eventDispatcher.dispatch('toast', {
         type: 'success',
-        message: updating
-          ? _('{{count}} chapters added', { count: result.filter(({ html }) => html).length })
-          : _('Imported “{{title}}”', { title: book.title }),
+        message: !replaced
+          ? _('Imported “{{title}}”', { title: made.title })
+          : result.length
+            ? _('{{count}} chapters added', { count: result.filter(({ html }) => html).length })
+            : _('Cover added'),
         timeout: 3000,
       });
       onClose();
     } catch (e) {
-      setPhase('review');
+      setPhase(result.length ? 'review' : 'preview');
       surfaceError(e);
     }
   };
 
-  const resumeJob = async (saved: NovelJob) => {
-    setError(null);
-    let updating: Update | null = null;
-    if (saved.bookMetaHash) {
-      const book = novels.find((b) => (b.metaHash ?? b.hash) === saved.bookMetaHash);
-      try {
-        if (!book) throw new Error(_('This book is no longer on the shelf.'));
-        updating = await openUpdate(book);
-      } catch (e) {
-        surfaceError(e);
-        return;
-      }
-    }
-    setUpdate(updating);
-    setToc(saved.toc);
-    setSourceUrl(saved.sourceUrl);
-    setRenderChapters(saved.renderChapters);
-    setSelectedChapterIndexes(new Set(saved.links.map((_, index) => index)));
-    setBookTitle(saved.toc.title);
-    setJob(saved);
-    await runJob(saved, updating);
-  };
-
-  const discardJob = async (id: string) => {
-    await removeNovelJob(id);
-    refreshJobs();
+  const changeSpeed = (next: NovelSpeed) => {
+    setSpeed(next);
+    saveNovelSpeed(next);
   };
 
   const allChaptersSelected =
@@ -463,13 +437,35 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
   const onShelf = update
     ? undefined
     : novels.find((book) => toc && sourceUrl && novelSourceOf(book) === sourceUrl);
+  const isUpdate = !!update || !!job?.bookMetaHash;
+  const downloadError = error ?? (current?.error ? _(current.error) : null);
+  const speedPicker = (
+    <div className='flex flex-col gap-1.5'>
+      <span className='text-base-content/70 text-xs'>{_('Download Speed')}</span>
+      <SegmentedTabs<NovelSpeed>
+        label={_('Download Speed')}
+        options={[
+          { value: 'gentle', label: _('Gentle') },
+          { value: 'fast', label: _('Fast') },
+          { value: 'fastest', label: _('Fastest') },
+        ]}
+        value={speed}
+        onChange={changeSpeed}
+      />
+      {speed === 'fastest' && (
+        <p className='text-base-content/60 text-xs leading-relaxed'>
+          {_('Some sites turn away readers who ask this fast.')}
+        </p>
+      )}
+    </div>
+  );
   const percent = Math.round((progress.done / (progress.total || 1)) * 100);
 
   return (
     <Dialog
       isOpen={isOpen}
       onClose={close}
-      title={update ? _('Update Chapters') : _('Import Web Novel')}
+      title={isUpdate ? _('Update Chapters') : _('Import Web Novel')}
       // Size to content — same override as WebSourcesDialog.
       boxClassName='sm:w-[480px]! sm:max-w-[480px]! sm:h-auto! sm:max-h-[80vh]!'
     >
@@ -529,10 +525,10 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
                 {_('Fetch Chapters')}
               </button>
             </div>
-            {!busy && jobs.length > 0 && (
-              <section className='flex flex-col gap-2' aria-label={_('Unfinished Downloads')}>
-                <span className='font-medium'>{_('Unfinished Downloads')}</span>
-                {jobs.map((saved) => (
+            {!busy && downloads.length > 0 && (
+              <section className='flex flex-col gap-2' aria-label={_('Downloads')}>
+                <span className='font-medium'>{_('Downloads')}</span>
+                {downloads.map(({ job: saved, state, done }) => (
                   <div
                     key={saved.id}
                     className='eink-bordered bg-base-200 flex items-center gap-2 rounded-lg p-3'
@@ -540,22 +536,25 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
                     <div className='min-w-0 flex-1'>
                       <span className='block truncate text-sm font-medium'>{saved.toc.title}</span>
                       <span className='text-base-content/60 text-xs tabular-nums'>
-                        {saved.done} / {saved.links.length}
+                        {state === 'ready' ? _('Downloaded') : `${done} / ${saved.links.length}`}
                       </span>
                     </div>
                     <button
                       type='button'
                       className='btn btn-ghost btn-sm eink-bordered'
-                      onClick={() => void discardJob(saved.id)}
+                      onClick={() => void remove(saved.id)}
                     >
                       {_('Discard')}
                     </button>
                     <button
                       type='button'
                       className='btn btn-contrast btn-sm'
-                      onClick={() => void resumeJob(saved)}
+                      onClick={() => {
+                        if (state === 'paused') resume(saved.id);
+                        openDownload(saved.id);
+                      }}
                     >
-                      {_('Resume')}
+                      {state === 'paused' ? _('Resume') : _('Open')}
                     </button>
                   </div>
                 ))}
@@ -636,36 +635,51 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
                 />
               </div>
             )}
-            <ChapterRange
-              selected={selectedChapterIndexes}
-              count={chapters.length}
-              fixedStart={!!update}
-              onChange={updateChapterSelection}
-            />
-            <div className='flex items-center justify-between gap-3'>
-              <span className='text-base-content/60 text-sm' aria-live='polite'>
-                {_('{{n}} selected', { n: selectedChapterIndexes.size })}
-              </span>
-              {!update && (
-                <button
-                  type='button'
-                  className='btn btn-ghost btn-xs eink-bordered touch-target'
-                  onClick={() => {
-                    updateChapterSelection(
-                      allChaptersSelected ? new Set() : new Set(chapters.map((_, index) => index)),
-                    );
-                  }}
-                >
-                  {allChaptersSelected ? _('Deselect all') : _('Select all')}
-                </button>
-              )}
-            </div>
-            <ChapterChecklist
-              chapters={chapters}
-              selected={selectedChapterIndexes}
-              readOnly={!!update}
-              onChange={updateChapterSelection}
-            />
+            {(!update || update.record.drawnCover) && (
+              <NovelCoverPicker
+                key={sourceUrl}
+                urls={toc.coverUrls ?? (toc.coverUrl ? [toc.coverUrl] : [])}
+                referer={sourceUrl}
+                onChange={setCover}
+              />
+            )}
+            {chapters.length > 0 && (
+              <>
+                <ChapterRange
+                  selected={selectedChapterIndexes}
+                  count={chapters.length}
+                  fixedStart={!!update}
+                  onChange={updateChapterSelection}
+                />
+                <div className='flex items-center justify-between gap-3'>
+                  <span className='text-base-content/60 text-sm' aria-live='polite'>
+                    {_('{{n}} selected', { n: selectedChapterIndexes.size })}
+                  </span>
+                  {!update && (
+                    <button
+                      type='button'
+                      className='btn btn-ghost btn-xs eink-bordered touch-target'
+                      onClick={() => {
+                        updateChapterSelection(
+                          allChaptersSelected
+                            ? new Set()
+                            : new Set(chapters.map((_, index) => index)),
+                        );
+                      }}
+                    >
+                      {allChaptersSelected ? _('Deselect all') : _('Select all')}
+                    </button>
+                  )}
+                </div>
+                <ChapterChecklist
+                  chapters={chapters}
+                  selected={selectedChapterIndexes}
+                  readOnly={!!update}
+                  onChange={updateChapterSelection}
+                />
+                {speedPicker}
+              </>
+            )}
             {error && <p className='text-error text-sm leading-relaxed'>{error}</p>}
             <div className='flex justify-end gap-2 pt-1'>
               <button
@@ -682,10 +696,13 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
                 type='button'
                 className='btn btn-contrast btn-sm'
                 onClick={() => void startDownload()}
-                disabled={selectedChapterIndexes.size === 0 || !bookTitle.trim()}
+                disabled={
+                  !bookTitle.trim() ||
+                  (selectedChapterIndexes.size === 0 && !(update && !chapters.length && cover))
+                }
               >
                 <MdMenuBook className='h-4 w-4' />
-                {update ? _('Add to Book') : _('Import')}
+                {update ? _('Add to Book') : _('Download')}
               </button>
             </div>
           </>
@@ -705,7 +722,10 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
                 <button
                   type='button'
                   className='btn btn-ghost btn-sm eink-bordered'
-                  onClick={() => void runJob(job, update)}
+                  onClick={() => {
+                    openDownload(job.id);
+                    resume(job.id);
+                  }}
                 >
                   {_('Try Missing Again')}
                 </button>
@@ -713,10 +733,10 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
               <button
                 type='button'
                 className='btn btn-contrast btn-sm'
-                onClick={() => void save(job, update, downloaded, removedLines)}
+                onClick={() => void save(job, downloaded, removedLines)}
               >
                 <MdMenuBook className='h-4 w-4' />
-                {update ? _('Add to Book') : _('Import')}
+                {isUpdate ? _('Add to Book') : _('Import')}
               </button>
             </div>
           </>
@@ -729,17 +749,23 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
           </p>
         )}
 
-        {(phase === 'downloading' || phase === 'paused') && (
-          <div className='flex flex-col gap-8 py-6'>
+        {phase === 'download' && current && (
+          <div className='flex flex-col gap-6 py-4'>
             <div className='flex items-start gap-4'>
               <MdMenuBook
                 aria-hidden='true'
                 className='text-base-content/70 mt-1 h-8 w-8 shrink-0'
               />
               <div className='min-w-0 space-y-1'>
-                <p className='break-words text-lg font-semibold leading-snug'>{bookTitle}</p>
+                <p className='break-words text-lg font-semibold leading-snug'>
+                  {current.job.toc.title}
+                </p>
                 <p className='text-base-content/60 text-sm'>
-                  {phase === 'paused' ? _('Paused') : _('Downloading chapters…')}
+                  {current.state === 'paused'
+                    ? _('Paused')
+                    : current.state === 'waiting'
+                      ? _('Waiting for the download before it')
+                      : _('Downloading chapters…')}
                 </p>
               </div>
             </div>
@@ -757,33 +783,28 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
                 max={progress.total || 1}
               />
               <p className='text-base-content/60 text-sm leading-relaxed'>
-                {phase === 'paused'
+                {current.state === 'paused'
                   ? _('The chapters so far are kept. You can go on any time.')
                   : progress.done === progress.total
                     ? _('Preparing your book…')
-                    : _('Keep this screen open. One chapter about every second.')}
-                {phase === 'downloading' && minutesLeft !== null && minutesLeft > 0 && (
-                  <> {_('About {{count}} minutes left.', { count: minutesLeft })}</>
+                    : _('You can close this and read another book. Keep the app open.')}
+                {current.state === 'downloading' && !!current.minutesLeft && (
+                  <> {_('About {{count}} minutes left.', { count: current.minutesLeft })}</>
                 )}
               </p>
-              {error && <p className='text-error text-sm leading-relaxed'>{error}</p>}
+              {downloadError && (
+                <p className='text-error text-sm leading-relaxed'>{downloadError}</p>
+              )}
             </div>
+            {speedPicker}
             <div className='flex flex-wrap justify-center gap-2'>
-              {phase === 'downloading' ? (
-                <button
-                  type='button'
-                  className='btn btn-ghost eink-bordered min-h-11 px-6'
-                  onClick={() => abortRef.current?.abort()}
-                >
-                  {_('Pause')}
-                </button>
-              ) : (
+              {current.state === 'paused' ? (
                 <>
                   {progress.done > 0 && (
                     <button
                       type='button'
                       className='btn btn-ghost eink-bordered min-h-11 px-5'
-                      onClick={() => void importWhatIsHere()}
+                      onClick={() => void review(current.job)}
                     >
                       {_('Import What Is Here')}
                     </button>
@@ -791,9 +812,22 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
                   <button
                     type='button'
                     className='btn btn-contrast min-h-11 px-6'
-                    onClick={() => job && void runJob(job, update)}
+                    onClick={() => resume(current.job.id)}
                   >
                     {_('Resume')}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type='button'
+                    className='btn btn-ghost eink-bordered min-h-11 px-6'
+                    onClick={() => pause(current.job.id)}
+                  >
+                    {_('Pause')}
+                  </button>
+                  <button type='button' className='btn btn-contrast min-h-11 px-6' onClick={close}>
+                    {_('Go On in the Background')}
                   </button>
                 </>
               )}

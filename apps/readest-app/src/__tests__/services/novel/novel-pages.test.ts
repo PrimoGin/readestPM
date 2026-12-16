@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { findCovers, looksLikeNovel } from '@/services/novel/chapterList';
 import { findRepeatedLines, removeLines } from '@/services/novel/novelClean';
 import {
   buildNovel,
@@ -9,6 +10,13 @@ import {
   NovelStoppedError,
 } from '@/services/novel/novelImport';
 import { NOVEL_SOURCE, novelSourceOf } from '@/services/novel/novelRecord';
+import {
+  currentGap,
+  resetPace,
+  saveNovelSpeed,
+  siteAnswered,
+  siteRefused,
+} from '@/services/novel/pace';
 import { chaptersSoFar } from '@/services/novel/novelStore';
 import { extendNovel, findNews, readNovelRecord } from '@/services/novel/novelUpdate';
 import { configureZip } from '@/utils/zip';
@@ -281,4 +289,87 @@ describe('updating a book', () => {
     expect(novelSourceOf({ metadata: { source: [`${NOVEL_SOURCE}${LIST}`] } as never })).toBe(LIST);
     expect(novelSourceOf({ metadata: { source: 'https://gutenberg.org/1' } as never })).toBeNull();
   });
+});
+
+describe('the cover', () => {
+  const page = (body: string, head = '') =>
+    new DOMParser().parseFromString(
+      `<html><head>${head}</head><body>${body}</body></html>`,
+      'text/html',
+    );
+  const covers = (body: string, head?: string) => findCovers(page(body, head), LIST, 'Tiên Nghịch');
+
+  it('is the picture under the title, not the logo or the other novels', () => {
+    expect(
+      covers(`<header><img src="/logo.png" alt="Truyện"></header>
+        <h3>TIÊN NGHỊCH</h3><div><img src="/uploads/8812.jpg"></div>
+        <aside><img src="/uploads/cau-ma.jpg" alt="Cầu Ma"></aside>`)[0],
+    ).toBe(`${SITE}/uploads/8812.jpg`);
+  });
+
+  it('is found by its name and behind lazy loading', () => {
+    expect(
+      covers(
+        '<img src="data:image/gif;base64,R0" data-src="/img/tien-nghich.jpg" alt="Tiên Nghịch">',
+        `<meta property="og:image" content="${SITE}/logo.png">`,
+      )[0],
+    ).toBe(`${SITE}/img/tien-nghich.jpg`);
+  });
+
+  it('falls back to the picture for sharing', () => {
+    const shared = `<meta property="og:image" content="${SITE}/cover/1.jpg">`;
+    expect(covers('<p>x</p>', shared)).toEqual([`${SITE}/cover/1.jpg`]);
+    expect(covers('<p>x</p>')).toEqual([]);
+  });
+
+  it('replaces a drawn one when the book is updated', async () => {
+    const chapters = await downloadChapters(links(1, 5), { fetchPage: site(9) });
+    const toc = {
+      title: 'T',
+      author: '',
+      coverUrl: null,
+      weak: { title: false, author: false },
+      chapters: links(1, 5),
+    };
+    const before = await buildNovel(toc, chapters, LIST);
+    expect((await readNovelRecord(before.file))!.drawnCover).toBe(true);
+    const cover = { bytes: new Uint8Array([1, 2, 3]).buffer, mime: 'image/jpeg' };
+    const after = await extendNovel(before.file, [], {
+      removedLines: [],
+      translate: (key) => key,
+      cover,
+    });
+    expect((await readNovelRecord(after.file))!.drawnCover).toBe(false);
+    const files = await unzip(after.file);
+    expect(files.has('OEBPS/cover.jpg')).toBe(true);
+    expect(files.has('OEBPS/cover.svg')).toBe(false);
+    expect(files.get('content.opf')).toContain('href="OEBPS/cover.jpg" media-type="image/jpeg"');
+  });
+});
+
+describe('the pace', () => {
+  it('slows down when a site refuses and recovers when it answers', () => {
+    resetPace();
+    saveNovelSpeed('fast');
+    expect(currentGap()).toBe(250);
+    siteRefused();
+    siteRefused();
+    expect(currentGap()).toBe(1250);
+    for (let i = 0; i < 40; i++) siteAnswered(300);
+    expect(currentGap()).toBe(250);
+    saveNovelSpeed('fastest');
+    expect(currentGap()).toBe(0);
+    for (let i = 0; i < 20; i++) siteRefused();
+    expect(currentGap()).toBe(8000);
+    resetPace();
+    localStorage.clear();
+  });
+});
+
+it('tells a novel from an ordinary page', () => {
+  expect(looksLikeNovel(listPage(1, 60), LIST)).toBe(true);
+  const blog = Array.from({ length: 9 }, (_, i) => `<a href="/bai/${i}">Bài viết ${i}</a>`).join(
+    '',
+  );
+  expect(looksLikeNovel(`<body><div>${blog}</div></body>`, SITE)).toBe(false);
 });

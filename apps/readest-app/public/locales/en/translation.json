@@ -193,5 +193,7 @@
   "{{count}} chapters are missing_one": "{{count}} chapter is missing",
   "{{count}} chapters are missing_other": "{{count}} chapters are missing",
   "Next {{count}} Chapters_one": "Next Chapter",
-  "Next {{count}} Chapters_other": "Next {{count}} Chapters"
+  "Next {{count}} Chapters_other": "Next {{count}} Chapters",
+  "{{count}} more_one": "{{count}} more",
+  "{{count}} more_other": "{{count}} more"
 }

@@ -115,7 +115,7 @@ import { UpdaterWindow } from '@/components/UpdaterWindow';
 import { CatalogDialog } from './components/OPDSDialog';
 import { FeedsView } from './components/feeds/FeedsView';
 import AddFeedModal from './components/feeds/AddFeedModal';
-import { fetchAndParseFeed } from '@/services/rss/feedClient';
+import { fetchAndParseFeed, fetchFeedText } from '@/services/rss/feedClient';
 import { createFeedBook, ensureFeedBookCover } from '@/services/rss/feedBook';
 import { MigrateDataWindow } from './components/MigrateDataWindow';
 import { BackupWindow } from './components/BackupWindow';
@@ -135,10 +135,13 @@ import ImportFromFolderDialog, {
   ImportFromFolderResult,
 } from './components/ImportFromFolderDialog';
 import WebSourcesDialog from './components/WebSourcesDialog';
-import ImportNovelDialog from './components/ImportNovelDialog';
+import ImportNovelDialog, { type NovelStart } from './components/ImportNovelDialog';
+import NovelSitesDialog from './components/NovelSitesDialog';
 import ImportPastedTextDialog from './components/ImportPastedTextDialog';
 import { moveBookVoice } from '@/pm/bookVoices';
+import NovelBar from '@/pm/NovelBar';
 import PmShell from '@/pm/PmShell';
+import { looksLikeNovel } from '@/services/novel/chapterList';
 import { novelSourceOf } from '@/services/novel/novelRecord';
 import NowPlayingBar from './components/NowPlayingBar';
 import { convertToEpubWithWorker } from '@/services/send/conversion/conversionWorker';
@@ -315,7 +318,8 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   const [showAddFeed, setShowAddFeed] = useState(false);
   const [showWebSources, setShowWebSources] = useState(false);
   const [showImportNovel, setShowImportNovel] = useState(false);
-  const [novelToUpdate, setNovelToUpdate] = useState<Book | null>(null);
+  const [novelStart, setNovelStart] = useState<NovelStart | null>(null);
+  const [showNovelSites, setShowNovelSites] = useState(false);
   const [showImportPastedText, setShowImportPastedText] = useState(false);
   const [importMenuAnchor, setImportMenuAnchor] = useState<HTMLElement | null>(null);
   const [loading, setLoading] = useState(false);
@@ -713,7 +717,16 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   };
 
   const handleAddFeedSubmit = async (url: string) => {
-    const parsed = await fetchAndParseFeed(url);
+    let parsed: Awaited<ReturnType<typeof fetchAndParseFeed>>;
+    try {
+      parsed = await fetchAndParseFeed(url);
+    } catch (error) {
+      // A novel's page was pasted into the wrong box.
+      const page = isTauriAppPlatform() ? await fetchFeedText(url).catch(() => '') : '';
+      if (!page || !looksLikeNovel(page, url)) throw error;
+      openNovelDialog({ url });
+      return;
+    }
     const book = createFeedBook(url, parsed);
     if (appService) {
       book.coverImageUrl = await ensureFeedBookCover(appService, book);
@@ -1479,9 +1492,13 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     return file;
   };
 
-  const handleNovelUpdate = (book: Book) => {
-    setNovelToUpdate(book);
+  const openNovelDialog = (start: NovelStart) => {
+    setNovelStart(start);
     setShowImportNovel(true);
+  };
+
+  const handleNovelUpdate = (book: Book) => {
+    openNovelDialog({ update: book });
   };
 
   const handleImportPastedText = async (file: File) => {
@@ -2152,6 +2169,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
               onImportBookFromNovelUrl={
                 isTauriAppPlatform() ? () => setShowImportNovel(true) : undefined
               }
+              onOpenNovelSites={isTauriAppPlatform() ? () => setShowNovelSites(true) : undefined}
               onOpenCatalogManager={handleShowOPDSDialog}
               onOpenFeeds={handleShowFeeds}
               onToggleSelectMode={() => handleSetSelectMode(!isSelectMode)}
@@ -2186,6 +2204,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
               max='100'
             />
           </div>
+          <NovelBar onOpen={(id) => openNovelDialog({ download: id })} />
           {currentGroupPath && (
             <div
               className={`transition-all duration-300 ease-in-out ${
@@ -2301,6 +2320,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
           onImportBookFromNovelUrl={
             isTauriAppPlatform() ? () => setShowImportNovel(true) : undefined
           }
+          onOpenNovelSites={isTauriAppPlatform() ? () => setShowNovelSites(true) : undefined}
           onOpenCatalogManager={handleShowOPDSDialog}
           onOpenFeeds={handleShowFeeds}
         />
@@ -2404,12 +2424,17 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
         isOpen={showImportNovel}
         onClose={() => {
           setShowImportNovel(false);
-          setNovelToUpdate(null);
+          setNovelStart(null);
         }}
         onImport={handleImportNovelFile}
         novels={webNovels}
         openBook={openNovelFile}
-        bookToUpdate={novelToUpdate}
+        start={novelStart}
+      />
+      <NovelSitesDialog
+        isOpen={showNovelSites}
+        onClose={() => setShowNovelSites(false)}
+        onPick={(page) => openNovelDialog({ url: page.url, page })}
       />
       <ImportPastedTextDialog
         isOpen={showImportPastedText}

@@ -1,4 +1,4 @@
-import type { ChapterKeeper, NovelChapter } from './novelImport';
+import type { ChapterKeeper, NovelChapter, NovelCover } from './novelImport';
 import type { NovelChapterLink, NovelToc } from './chapterList';
 
 // Downloads that are not finished yet, kept on the phone with the chapters
@@ -14,6 +14,8 @@ export interface NovelJob {
   links: NovelChapterLink[];
   /** Set when the chapters go into a book that is on the shelf. */
   bookMetaHash?: string;
+  /** Null for a drawn one; unknown in downloads from before covers were shown. */
+  cover?: NovelCover | null;
   savedAt: number;
 }
 
