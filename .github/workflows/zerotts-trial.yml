@@ -1,0 +1,59 @@
+# A trial, not part of the app: how ZeroTTS sounds and how fast it is next to
+# the app's voices, on an ARM server with a phone's instruction set.
+name: ZeroTTS trial
+
+on:
+  push:
+    branches: [trial/zerotts]
+
+permissions:
+  contents: read
+
+jobs:
+  speak:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sudo apt-get update -q && sudo apt-get install -qy ninja-build ffmpeg
+      - name: build ZeroTTS
+        run: |
+          git clone -q https://github.com/zeroweight-ai/ZeroTTS /tmp/ZeroTTS
+          cd /tmp/ZeroTTS
+          git checkout -q caf0b23
+          git submodule update -q --init cpp/vendor-ggml
+          cmake -S cpp -B cpp/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+            -DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16
+          cmake --build cpp/build
+      - name: build the app's engines
+        working-directory: apps/readest-app/src-tauri/crates/vieneu-tts
+        run: |
+          ./build-audiocpp.sh /tmp/dotprod armv8.2-a+dotprod+fp16
+          cp -r . /tmp/crate && cd /tmp/crate
+          cargo build --release --features bench
+      - name: models
+        run: |
+          pip install --break-system-packages -q onnxruntime==1.22.0 tokenizers huggingface_hub soundfile scipy faster-whisper
+          python3 - <<'PY'
+          from huggingface_hub import HfApi, snapshot_download
+          for repo, folder, files in [
+              ('zeroweight-ai/ZeroTTS', '/tmp/official', ['onnx/*', 'voices/*', '*.json', '*.npy']),
+              ('thuongvv/ZeroTTS-GGUF', '/tmp/gguf', ['gguf/*']),
+          ]:
+              info = HfApi().model_info(repo, files_metadata=True)
+              print(repo, info.sha)
+              for f in info.siblings:
+                  if f.size and f.size > 1_000_000: print('  ', f.rfilename, f.size)
+              snapshot_download(repo, local_dir=folder, allow_patterns=files)
+          PY
+      - name: speak and listen
+        run: |
+          lscpu | grep -E 'Model name|^CPU\(s\)'
+          export ORT_LIB=$(python3 -c "import onnxruntime,glob,os;print(glob.glob(os.path.dirname(onnxruntime.__file__)+'/capi/libonnxruntime.so*')[0])")
+          echo "$ORT_LIB"
+          python3 .github/trial/zerotts.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: zerotts-trial
+          path: /tmp/out
