@@ -7,7 +7,7 @@ on:
     branches: [trial/zerotts]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   speak:
@@ -33,7 +33,7 @@ jobs:
           cargo build --release --features bench
       - name: models
         run: |
-          pip install --break-system-packages -q onnxruntime==1.22.0 tokenizers huggingface_hub soundfile scipy faster-whisper
+          pip install --break-system-packages -q onnxruntime==1.22.0 tokenizers huggingface_hub soundfile scipy faster-whisper 'av<17'
           python3 - <<'PY'
           from huggingface_hub import HfApi, snapshot_download
           for repo, folder, files in [
@@ -57,3 +57,11 @@ jobs:
         with:
           name: zerotts-trial
           path: /tmp/out
+      - name: keep the speech on a branch of its own
+        if: always()
+        run: |
+          cd /tmp/out && ls -l
+          git init -q -b trial/zerotts-audio
+          git add .
+          git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Speech of the ZeroTTS trial"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" trial/zerotts-audio

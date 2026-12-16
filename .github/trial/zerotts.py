@@ -125,7 +125,11 @@ for row in rows:
     file = OUT / f"{row['name']}.mp3"
     if not file.exists():
         continue
-    heard = ' '.join(s.text.strip() for s in model.transcribe(str(file), language='vi')[0])
+    # Read here: the listener's own file reader depends on the version of PyAV.
+    raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', str(file), '-f', 'f32le', '-ac', '1',
+                          '-ar', '16000', '-'], capture_output=True, check=True).stdout
+    audio = np.frombuffer(raw, np.float32)
+    heard = ' '.join(s.text.strip() for s in model.transcribe(audio, language='vi')[0])
     row['wrong_words'] = f'{distance(wanted, words(heard))}/{len(wanted)}'
     print(row['name'], row['wrong_words'], '=>', heard, flush=True)
 (OUT / 'results.json').write_text(json.dumps(rows, ensure_ascii=False, indent=1))
