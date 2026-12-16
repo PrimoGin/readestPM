@@ -1,0 +1,38 @@
+# Adds the Nano (light) voices from release nano-v1 to release voices-v1, as
+# nano-<file>, so all offline voices are in one release. nano-v1 stays until
+# the app (1.4.1 on) fetches Nano from voices-v1.
+name: Nano into voices release
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [voices-nano]
+
+permissions:
+  contents: write
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: copy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir /tmp/nano && cd /tmp/nano
+          gh release download nano-v1 --repo "$GITHUB_REPOSITORY"
+          for f in *; do mv "$f" "nano-$f"; done
+          sha256sum -c <<'SUMS'
+          220c77a128dc5f8f17a37cd171d78e1c0fd46ee2d552f61d613c2ab36b5c0b57  nano-config.json
+          eae2729813d01bbf85449bbbe4c46599ed0084bfbf624bdb0ca914cf4c146bfb  nano-voices.bin
+          f47c773424a662c402d77c9eb1e042bd52f917dc36370ae6e1bfd4c591da86b4  nano-duration_predictor.onnx
+          444e7861e712f6187a888165e54473a20ae2d0ff625a9cd156e8440eac936f78  nano-text_encoder_int8.onnx
+          417e8299d972e7c17ca2426d6259e3376965a26ca0602db22e9b782e1f9c4c37  nano-codec_decoder_int8.onnx
+          a76a015fa432b3ab7a94ce9127784e424d3301d922c874bb0c892259013bd587  nano-vector_estimator_int8.onnx
+          SUMS
+          test "$(ls | wc -l)" = 9
+          gh release upload voices-v1 --repo "$GITHUB_REPOSITORY" --clobber *
+          gh release edit voices-v1 --repo "$GITHUB_REPOSITORY" \
+            --notes "Files readestPM downloads its offline voices from: VieNeu-TTS v3 Nano (nano-*), VieNeu-TTS v3 Turbo, sea-g2p and ZeroTTS. See LICENSES.txt."
