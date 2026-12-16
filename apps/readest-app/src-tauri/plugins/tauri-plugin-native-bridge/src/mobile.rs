@@ -785,3 +785,29 @@ impl<R: Runtime> NativeBridge<R> {
             .map_err(Into::into)
     }
 }
+
+impl<R: Runtime> NativeBridge<R> {
+    pub fn list_music_files(
+        &self,
+        payload: ListMusicFilesRequest,
+    ) -> crate::Result<ListMusicFilesResponse> {
+        self.0
+            .run_mobile_plugin("list_music_files", payload)
+            .map_err(Into::into)
+    }
+
+    pub fn delete_music_files(
+        &self,
+        payload: DeleteMusicFilesRequest,
+    ) -> crate::Result<DeleteMusicFilesResponse> {
+        self.0
+            .run_mobile_plugin("delete_music_files", payload)
+            .map_err(Into::into)
+    }
+
+    pub fn clear_web_cache(&self) -> crate::Result<ClearWebCacheResponse> {
+        self.0
+            .run_mobile_plugin("clear_web_cache", ())
+            .map_err(Into::into)
+    }
+}

@@ -1230,6 +1230,49 @@ pub struct OnDeviceLlmCancelRequest {
     pub request_id: String,
 }
 
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListMusicFilesRequest {
+    /// Folder under the system Music folder, e.g. `readestPM`.
+    pub folder: String,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MusicFile {
+    pub id: i64,
+    pub name: String,
+    /// The folder under `folder`, e.g. the book's.
+    pub book: String,
+    pub size: u64,
+}
+
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListMusicFilesResponse {
+    pub files: Vec<MusicFile>,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeleteMusicFilesRequest {
+    pub ids: Vec<i64>,
+}
+
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeleteMusicFilesResponse {
+    pub deleted: u32,
+    pub failed: u32,
+}
+
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClearWebCacheResponse {
+    pub success: bool,
+}
+
 #[cfg(test)]
 mod tests {
     use super::InterceptKeysRequest;

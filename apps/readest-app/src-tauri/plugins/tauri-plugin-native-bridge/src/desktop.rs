@@ -811,3 +811,23 @@ mod tests {
         ));
     }
 }
+
+impl<R: Runtime> NativeBridge<R> {
+    pub fn list_music_files(
+        &self,
+        _payload: ListMusicFilesRequest,
+    ) -> crate::Result<ListMusicFilesResponse> {
+        Err(crate::Error::UnsupportedPlatformError)
+    }
+
+    pub fn delete_music_files(
+        &self,
+        _payload: DeleteMusicFilesRequest,
+    ) -> crate::Result<DeleteMusicFilesResponse> {
+        Err(crate::Error::UnsupportedPlatformError)
+    }
+
+    pub fn clear_web_cache(&self) -> crate::Result<ClearWebCacheResponse> {
+        Err(crate::Error::UnsupportedPlatformError)
+    }
+}

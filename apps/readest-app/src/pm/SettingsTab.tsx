@@ -9,6 +9,7 @@ import { CURRENT_BUILD, CURRENT_VERSION, useAppUpdate } from './appUpdate';
 import LookPage, { IconPreview } from './LookPage';
 import { useLookStore } from './lookStore';
 import NamesPage from './NamesPage';
+import StoragePage from './StoragePage';
 import { BigButton, StrokeIcon, SubPage, SwitchRow } from './ui';
 import { iconBirdOf } from './useLook';
 
@@ -112,7 +113,7 @@ const SettingsTab: React.FC = () => {
   const { auto, setAuto } = useAppUpdate();
   const { setSettingsDialogOpen } = useSettingsStore();
   const { getGlobalRules } = useProofreadStore();
-  const [page, setPage] = useState<'main' | 'look' | 'names'>('main');
+  const [page, setPage] = useState<'main' | 'look' | 'names' | 'storage'>('main');
 
   useKeyDownActions({ enabled: page !== 'main', onCancel: () => setPage('main') });
 
@@ -124,11 +125,17 @@ const SettingsTab: React.FC = () => {
     return (
       <div className='pm-body'>
         <SubPage
-          title={page === 'look' ? _('Appearance') : _('How Names Are Said')}
+          title={
+            page === 'look'
+              ? _('Appearance')
+              : page === 'storage'
+                ? _('Storage Space')
+                : _('How Names Are Said')
+          }
           backLabel={_('Back')}
           onBack={() => setPage('main')}
         >
-          {page === 'look' ? <LookPage /> : <NamesPage />}
+          {page === 'look' ? <LookPage /> : page === 'storage' ? <StoragePage /> : <NamesPage />}
         </SubPage>
       </div>
     );
@@ -153,6 +160,13 @@ const SettingsTab: React.FC = () => {
           }
           onClick={() => setPage('names')}
         />
+        {appService?.isAndroidApp && (
+          <LinkRow
+            title={_('Storage Space')}
+            detail={_('See what takes room and delete what you don’t need')}
+            onClick={() => setPage('storage')}
+          />
+        )}
         <LinkRow
           title={_('All of Readest’s Settings')}
           detail={_('Reading screen, fonts, backup, sync')}

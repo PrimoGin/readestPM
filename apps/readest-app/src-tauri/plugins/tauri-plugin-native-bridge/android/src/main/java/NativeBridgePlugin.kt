@@ -111,6 +111,16 @@ class SaveAudioToMusicRequestArgs {
 }
 
 @InvokeArg
+class ListMusicFilesRequestArgs {
+    var folder: String = ""
+}
+
+@InvokeArg
+class DeleteMusicFilesRequestArgs {
+    var ids: Array<Long> = emptyArray()
+}
+
+@InvokeArg
 class ExportServiceRequestArgs {
     var work: String = "mp3"
     var running: Boolean = false
@@ -872,6 +882,103 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
             invoke.resolve()
         } catch (e: Exception) {
             invoke.reject(e.message ?: "The icon did not change")
+        }
+    }
+
+    // The MP3s under Music/<folder>/, each in its book's folder.
+    @Command
+    fun list_music_files(invoke: Invoke) {
+        val args = invoke.parseArgs(ListMusicFilesRequestArgs::class.java)
+        pluginScope.launch {
+            val ret = withContext(Dispatchers.IO) {
+                val r = JSObject()
+                val files = JSArray()
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && args.folder.isNotBlank()) {
+                        val root = "${Environment.DIRECTORY_MUSIC}/${args.folder}/"
+                        activity.contentResolver.query(
+                            MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+                            arrayOf(
+                                MediaStore.Audio.Media._ID,
+                                MediaStore.Audio.Media.DISPLAY_NAME,
+                                MediaStore.Audio.Media.RELATIVE_PATH,
+                                MediaStore.Audio.Media.SIZE,
+                            ),
+                            "${MediaStore.Audio.Media.RELATIVE_PATH} LIKE ?",
+                            arrayOf("$root%"),
+                            null,
+                        )?.use { cursor ->
+                            while (cursor.moveToNext()) {
+                                val path = cursor.getString(2) ?: continue
+                                files.put(JSObject().apply {
+                                    put("id", cursor.getLong(0))
+                                    put("name", cursor.getString(1) ?: "")
+                                    put("book", path.removePrefix(root).trimEnd('/'))
+                                    put("size", cursor.getLong(3))
+                                })
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.e("NativeBridge", "Failed to list Music files", e)
+                    r.put("error", "${e.javaClass.simpleName}: ${e.message}")
+                }
+                r.put("files", files)
+                r
+            }
+            if (isActive) invoke.resolve(ret)
+        }
+    }
+
+    // Deletes what list_music_files found. A file saved before the app was
+    // reinstalled is no longer the app's own, and counts as failed.
+    @Command
+    fun delete_music_files(invoke: Invoke) {
+        val args = invoke.parseArgs(DeleteMusicFilesRequestArgs::class.java)
+        pluginScope.launch {
+            val ret = withContext(Dispatchers.IO) {
+                var deleted = 0
+                var failed = 0
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val base = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                    for (id in args.ids) {
+                        try {
+                            val uri = android.content.ContentUris.withAppendedId(base, id)
+                            if (activity.contentResolver.delete(uri, null, null) > 0) deleted++ else failed++
+                        } catch (e: Exception) {
+                            Log.w("NativeBridge", "Could not delete Music file $id", e)
+                            failed++
+                        }
+                    }
+                } else {
+                    failed = args.ids.size
+                }
+                JSObject().apply {
+                    put("deleted", deleted)
+                    put("failed", failed)
+                }
+            }
+            if (isActive) invoke.resolve(ret)
+        }
+    }
+
+    // The WebView's HTTP cache, shared by the app and the novel sites' pages.
+    // Cookies, and so sign-ins, stay.
+    @Command
+    fun clear_web_cache(invoke: Invoke) {
+        activity.runOnUiThread {
+            val ret = JSObject()
+            try {
+                WebView(activity).apply {
+                    clearCache(true)
+                    destroy()
+                }
+                ret.put("success", true)
+            } catch (e: Exception) {
+                Log.w("NativeBridge", "Could not clear the web cache", e)
+                ret.put("success", false)
+            }
+            invoke.resolve(ret)
         }
     }
 

@@ -634,3 +634,24 @@ pub(crate) async fn on_device_llm_cancel<R: Runtime>(
 ) -> Result<()> {
     app.native_bridge().on_device_llm_cancel(payload)
 }
+
+#[command]
+pub(crate) async fn list_music_files<R: Runtime>(
+    app: AppHandle<R>,
+    payload: ListMusicFilesRequest,
+) -> Result<ListMusicFilesResponse> {
+    app.native_bridge().list_music_files(payload)
+}
+
+#[command]
+pub(crate) async fn delete_music_files<R: Runtime>(
+    app: AppHandle<R>,
+    payload: DeleteMusicFilesRequest,
+) -> Result<DeleteMusicFilesResponse> {
+    app.native_bridge().delete_music_files(payload)
+}
+
+#[command]
+pub(crate) async fn clear_web_cache<R: Runtime>(app: AppHandle<R>) -> Result<ClearWebCacheResponse> {
+    app.native_bridge().clear_web_cache()
+}
