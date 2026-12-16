@@ -1,0 +1,133 @@
+[
+ {
+  "name": "zerotts-f32-giahuy-2t",
+  "threads": 2,
+  "audio_s": 60.7,
+  "spent_s": 37.1,
+  "speed": 1.64
+ },
+ {
+  "name": "zerotts-f32-giahuy",
+  "threads": 4,
+  "audio_s": 60.7,
+  "spent_s": 22.3,
+  "speed": 2.72,
+  "wrong_words": "26/206"
+ },
+ {
+  "name": "zerotts-q8_0-giahuy-2t",
+  "threads": 2,
+  "audio_s": 60.5,
+  "spent_s": 20.7,
+  "speed": 2.92
+ },
+ {
+  "name": "zerotts-q8_0-giahuy",
+  "threads": 4,
+  "audio_s": 60.5,
+  "spent_s": 14.4,
+  "speed": 4.21,
+  "wrong_words": "9/206"
+ },
+ {
+  "name": "zerotts-q4_0-giahuy-2t",
+  "threads": 2,
+  "audio_s": 60.1,
+  "spent_s": 23.2,
+  "speed": 2.59
+ },
+ {
+  "name": "zerotts-q4_0-giahuy",
+  "threads": 4,
+  "audio_s": 60.1,
+  "spent_s": 15.8,
+  "speed": 3.8,
+  "wrong_words": "30/206"
+ },
+ {
+  "name": "zerotts-q8_0-maichi",
+  "threads": 4,
+  "audio_s": 56.8,
+  "spent_s": 13.3,
+  "speed": 4.28,
+  "wrong_words": "9/206"
+ },
+ {
+  "name": "zerotts-q8_0-kimoanh",
+  "threads": 4,
+  "audio_s": 68.9,
+  "spent_s": 16.9,
+  "speed": 4.08,
+  "wrong_words": "27/206"
+ },
+ {
+  "name": "zerotts-q8_0-huuduc",
+  "threads": 4,
+  "audio_s": 62.1,
+  "spent_s": 14.8,
+  "speed": 4.2,
+  "wrong_words": "13/206"
+ },
+ {
+  "name": "zerotts-q8_0-quangminh",
+  "threads": 4,
+  "audio_s": 49.5,
+  "spent_s": 11.0,
+  "speed": 4.49,
+  "wrong_words": "10/206"
+ },
+ {
+  "name": "zerotts-official-giahuy",
+  "threads": 4,
+  "audio_s": 60.2,
+  "spent_s": 30.9,
+  "speed": 1.95,
+  "wrong_words": "31/206"
+ },
+ {
+  "name": "nano-minh_quan_pro-2t",
+  "threads": 2,
+  "audio_s": 48.7,
+  "spent_s": 5.2,
+  "speed": 9.36
+ },
+ {
+  "name": "nano-minh_quan_pro",
+  "threads": 4,
+  "audio_s": 48.7,
+  "spent_s": 3.8,
+  "speed": 12.81,
+  "wrong_words": "10/206"
+ },
+ {
+  "name": "nano-doan_trang",
+  "threads": 4,
+  "audio_s": 55.0,
+  "spent_s": 4.4,
+  "speed": 12.49,
+  "wrong_words": "9/206"
+ },
+ {
+  "name": "turbo-minh_quan_pro-2t",
+  "threads": 2,
+  "audio_s": 50.0,
+  "spent_s": 19.8,
+  "speed": 2.52
+ },
+ {
+  "name": "turbo-minh_quan_pro",
+  "threads": 4,
+  "audio_s": 50.0,
+  "spent_s": 17.4,
+  "speed": 2.87,
+  "wrong_words": "14/206"
+ },
+ {
+  "name": "turbo-doan_trang",
+  "threads": 4,
+  "audio_s": 58.6,
+  "spent_s": 19.8,
+  "speed": 2.96,
+  "wrong_words": "10/206"
+ }
+]
