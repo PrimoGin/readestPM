@@ -98,6 +98,25 @@ impl Service {
         }
     }
 
+    /// Where the model's files are.
+    pub fn dir(&self) -> &std::path::Path {
+        &self.dir
+    }
+
+    /// Lets `work` replace the model's files, with the model unloaded and no
+    /// download running.
+    pub fn while_idle<T>(
+        &self,
+        work: impl FnOnce(&std::path::Path) -> Result<T, String>,
+    ) -> Result<T, String> {
+        if self.installing.load(Ordering::SeqCst) {
+            return Err("still downloading".into());
+        }
+        let mut engine = self.engine();
+        *engine = None;
+        work(&self.dir)
+    }
+
     pub fn status(&self) -> Status {
         let assets = assets(self.model);
         Status {

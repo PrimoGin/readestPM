@@ -127,3 +127,61 @@ pub async fn vieneu_measure(
     })
     .await
 }
+
+/// Writes the model's files to one zip at `dest`, a path or a picked document.
+#[tauri::command]
+pub async fn vieneu_export<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, Vieneu>,
+    model: Model,
+    dest: String,
+    on_file: Channel<(usize, usize)>,
+) -> Result<(), String> {
+    let mut opts = tauri_plugin_fs::OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
+    let out = crate::backup_zip::open_location(&app, &dest, opts)?;
+    let result = blocking(state, model, move |service| {
+        vieneu_tts::pack::export(
+            model,
+            service.dir(),
+            std::io::BufWriter::new(out),
+            |done, total| {
+                let _ = on_file.send((done, total));
+            },
+        )
+    })
+    .await;
+    crate::backup_zip::release_location(&app, &dest);
+    result
+}
+
+/// Puts back the voices of a zip that `vieneu_export` wrote; says which model.
+#[tauri::command]
+pub async fn vieneu_import<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, Vieneu>,
+    src: String,
+    on_file: Channel<(usize, usize)>,
+) -> Result<Model, String> {
+    let open = || {
+        let mut opts = tauri_plugin_fs::OpenOptions::new();
+        opts.read(true);
+        crate::backup_zip::open_location(&app, &src, opts).map(std::io::BufReader::new)
+    };
+    let model = vieneu_tts::pack::model_of(open()?)?;
+    let input = open()?;
+    let result = blocking(state, model, move |service| {
+        service.while_idle(|dir| {
+            vieneu_tts::pack::import(
+                input,
+                |_| dir.to_path_buf(),
+                |done, total| {
+                    let _ = on_file.send((done, total));
+                },
+            )
+        })
+    })
+    .await;
+    crate::backup_zip::release_location(&app, &src);
+    result
+}

@@ -715,6 +715,10 @@ pub fn run() {
             #[cfg(target_os = "android")]
             vieneu::vieneu_measure,
             #[cfg(target_os = "android")]
+            vieneu::vieneu_export,
+            #[cfg(target_os = "android")]
+            vieneu::vieneu_import,
+            #[cfg(target_os = "android")]
             export_queue::export_list,
             #[cfg(target_os = "android")]
             export_queue::export_add,

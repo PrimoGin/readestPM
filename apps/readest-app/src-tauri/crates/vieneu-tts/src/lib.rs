@@ -5,6 +5,7 @@ pub mod encode;
 mod ffi;
 pub mod install;
 pub mod nano;
+pub mod pack;
 pub mod queue;
 pub mod service;
 mod text;

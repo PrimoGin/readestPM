@@ -10774,6 +10774,7 @@ dependencies = [
  "tokenizers",
  "tokio",
  "unicode-normalization",
+ "zip 9.0.5",
 ]
 
 [[package]]

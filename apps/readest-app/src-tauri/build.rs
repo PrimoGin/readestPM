@@ -56,6 +56,8 @@ fn main() {
             "vieneu_unload",
             "vieneu_synthesize",
             "vieneu_measure",
+            "vieneu_export",
+            "vieneu_import",
             "export_list",
             "export_add",
             "export_remove",

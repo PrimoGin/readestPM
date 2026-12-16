@@ -61,7 +61,7 @@ pub struct Asset {
 }
 
 impl Asset {
-    fn in_dir(&self, dir: &Path) -> PathBuf {
+    pub(crate) fn in_dir(&self, dir: &Path) -> PathBuf {
         if self.shared {
             dir.with_file_name(&self.path)
         } else {
@@ -259,7 +259,7 @@ pub fn bytes_on_disk(dir: &Path, assets: &[Asset]) -> u64 {
         .sum()
 }
 
-fn part_of(path: &Path) -> PathBuf {
+pub(crate) fn part_of(path: &Path) -> PathBuf {
     let mut name = path.file_name().unwrap_or_default().to_os_string();
     name.push(".part");
     path.with_file_name(name)
@@ -388,7 +388,7 @@ async fn fetch(
     tokio::fs::rename(&part, path).await.map_err(text)
 }
 
-fn hash(path: &Path) -> io::Result<String> {
+pub(crate) fn hash(path: &Path) -> io::Result<String> {
     let mut file = File::open(path)?;
     let mut hasher = Sha256::new();
     let mut buffer = vec![0; 1 << 20];

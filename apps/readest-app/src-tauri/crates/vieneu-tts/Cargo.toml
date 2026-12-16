@@ -23,6 +23,8 @@ serde = { version = "1", features = ["derive"] }
 # ZeroTTS's BPE, read from its tokenizer.json; the pure-Rust regex keeps it free of C.
 tokenizers = { version = "0.22", default-features = false, features = ["fancy-regex"] }
 unicode-normalization = "0.1"
+# Voice backups, one zip a model.
+zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
 
 [features]
 # The command-line tool: HTTPS and a runtime of its own.
