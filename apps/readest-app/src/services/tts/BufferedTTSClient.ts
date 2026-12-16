@@ -4,6 +4,7 @@ import { TTSWordBoundary } from '@/libs/edgeTTS';
 import { MULTILINGUAL_LANG, TTSGranularity, TTSMark, TTSVoice } from './types';
 import { AppService } from '@/types/system';
 import { parseSSMLMarks } from '@/utils/ssml';
+import { isSameLang } from '@/utils/lang';
 import type { TTSController } from './TTSController';
 import { TTSUtils } from './TTSUtils';
 import { groupProviderVoices } from './voiceGroups';
@@ -108,6 +109,9 @@ export class BufferedTTSClient implements TTSClient {
   #primaryLang = 'en';
   #speakingLang = '';
   #currentVoiceId = '';
+  // The voice last set on purpose (setVoice): it reads its language even when
+  // another voice is remembered for it, as a book's own voice does.
+  #chosenVoiceId = '';
   #rate = 1.0;
   #pitch = 1.0;
   #sentenceGapSec = DEFAULT_SENTENCE_GAP_SEC;
@@ -217,6 +221,10 @@ export class BufferedTTSClient implements TTSClient {
   };
 
   getVoiceIdFromLang = async (lang: string) => {
+    const chosen = this.voices.find((v) => v.id === this.#chosenVoiceId && !v.disabled);
+    if (chosen && (chosen.lang === MULTILINGUAL_LANG || isSameLang(chosen.lang, lang))) {
+      return chosen.id;
+    }
     // A multilingual voice is remembered under its own language and reads any.
     const preferredVoiceId =
       TTSUtils.getPreferredVoice(this.name, lang) ??
@@ -748,6 +756,7 @@ export class BufferedTTSClient implements TTSClient {
     const selectedVoice = this.voices.find((v) => v.id === voice);
     if (selectedVoice) {
       this.#currentVoiceId = selectedVoice.id;
+      this.#chosenVoiceId = selectedVoice.id;
     }
   }
 
