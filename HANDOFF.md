@@ -1,6 +1,22 @@
-# HANDOFF: readestPM 1.4
+# HANDOFF: readestPM 1.4.2
 
-Cập nhật: 16/12/2026. Code 1.4 viết xong trên nhánh `wip-1.4` và đã gộp vào `feat/vieneu-turbo` để build (anh Sơn đã nói "build").
+Cập nhật: 16/12/2026. Bản mới nhất là 1.4.2, build từ nhánh `wip-1.4` gộp vào `feat/vieneu-turbo` (anh Sơn đã nói "build"). Phiên sau làm tiếp trên `wip-1.4`.
+
+## 0. Các bản trong ngày 16/12/2026
+
+| Bản | Release | Nội dung |
+|---|---|---|
+| 1.4 | `readestpm-v1.4-7` | Phần ở mục 2 |
+| 1.4.1 | `readestpm-v1.4.1-8` | Bộ giọng Nhẹ (Nano) chép vào release `voices-v1`; app tải Nano từ `voices-v1` trước (`install.rs`: `{MIRROR}/nano-{file}`, rồi nguồn gốc) |
+| 1.4.2 | `readestpm-v1.4.2-9` | Sửa 3 lỗi anh Sơn báo sau khi thử 1.4.1, xem dưới |
+
+Sửa trong 1.4.2:
+
+- **ZeroTTS đọc sách ra giọng Mai Chi dù đã chọn giọng nam.** `BufferedTTSClient.getVoiceIdFromLang` chỉ dùng giọng đã lưu làm mặc định, không có thì lấy `pickDefaultVoice` của ZeroTTS (Mai Chi); `setVoice` chỉ đổi giọng hiển thị. Nay giữ `#chosenVoiceId` và dùng nó trước khi ngôn ngữ khớp. Lỗi này cũng làm Turbo bỏ qua giọng riêng của từng sách. Test: `src/__tests__/services/tts-buffered-chosen-voice.test.ts`.
+- **Khung kiểu Android.** `src/pm/ThemedPickers.tsx` (gắn trong `Providers.tsx`): trên Android mọi `<select>` mở khung của app thay cho hộp chọn hệ thống; `appService.ask` và câu hỏi mật khẩu đồng bộ dùng `src/pm/askInApp.ts`. Ô giờ ban đêm trong Giao diện (`LookPage.tsx`) thành hai ô giờ và phút. Test: `src/__tests__/pm/themed-pickers.test.tsx`.
+- **Dòng tên chương đầu trang khác phông chữ đọc.** `SectionInfo.tsx` dùng `useBookPageFont` trong `src/pm/pageFont.ts`. Số trang ở chân trang (`ProgressBar.tsx`) và `HintInfo.tsx` vẫn giữ phông của app (`.pm-page-info` trong `globals.css`).
+
+Kho giọng: release `voices-v1` (pre-release) có ZeroTTS, Turbo, 25 giọng, `sea_g2p.bin`, `LICENSES.txt` và các file `nano-*`. Release `nano-v1` không còn dùng; anh Sơn tự xoá vì phiên làm việc không được phép xoá release. Thay đổi release chỉ làm qua workflow (ví dụ `.github/workflows/voices-nano.yml` trên nhánh `voices-nano`).
 
 ## 1. Bối cảnh
 
@@ -8,6 +24,7 @@ Cập nhật: 16/12/2026. Code 1.4 viết xong trên nhánh `wip-1.4` và đã g
 - Nhánh phát hành: `feat/vieneu-turbo`. Đẩy lên nhánh này là GitHub Actions tự build và đăng bản mới. `main` không có phần làm riêng.
 - App id `com.primogin.readest`, arm64, Android 8 trở lên.
 - Quy ước: bàn trước, chỉ build khi anh Sơn nói "build". Trả lời bằng tiếng Việt.
+- Giữ nguyên tên gói và khoá ký để cài đè lên bản cũ.
 - Giữ nguyên màn hình đọc của Readest (trừ khung chọn giọng đã thống nhất) và các giới hạn Readest Premium. Không vượt chặn của trang truyện, không lấy chương VIP. Không sửa repo PikPak-Reader từ đây.
 
 ## 2. Có trong 1.4
@@ -30,6 +47,9 @@ Kiểm tra trên máy làm việc: `tsc`, Biome, toàn bộ vitest (19.390 test)
 2. Chưa có nhãn "Thiếu N chương" trong Chi tiết sách. Lấp chương thiếu hiện dùng nút "Thử lại chương thiếu" và luồng cập nhật truyện.
 3. Cần anh Sơn thử trên máy: tải truyện khi tắt màn hình, xuất MP3 khi tắt màn hình (kể cả lúc đang tải truyện), "Tải truyện này" trong Kho truyện, đổi icon khi rời app, tốc độ ZeroTTS, sao lưu rồi nhập lại giọng.
 4. Trang cần trình duyệt để hiện nội dung vẫn phải mở app mới tải được.
+5. Chưa thử trên máy thật: khung chọn mới của 1.4.2 trên WebView của Huawei, giọng ZeroTTS khi nghe sách, phông dòng tên chương.
+6. Release `nano-v1` chờ anh Sơn tự xoá.
+7. Nếu anh muốn, số trang ở chân trang cũng có thể theo phông chữ đọc như dòng tên chương.
 
 ## 7. Build và ký APK
 
@@ -38,9 +58,10 @@ Kiểm tra trên máy làm việc: `tsc`, Biome, toàn bộ vitest (19.390 test)
 1. Sửa `PM_VERSION` trong `.github/workflows/build-apk.yml` và viết lại `.github/readestpm-notes.md` (các dòng bắt đầu bằng `- ` hiện trong màn hình cập nhật của app).
 2. Workflow tự build và cache `libzerotts.so`, chép vào `jniLibs/arm64-v8a`, kiểm tra nó có trong APK.
 3. Gộp vào `feat/vieneu-turbo` rồi đẩy lên. Build mất khoảng 15 phút.
-4. Kết quả là release `readestpm-v<phiên bản>-<số lần build>` có file `readestPM-arm64.apk`. App tự thấy bản mới.
+4. Nếu bước tải `onnxruntime` hỏng với lỗi 429 (Maven quá tải), chạy lại các job hỏng là được.
+5. Kết quả là release `readestpm-v<phiên bản>-<số lần build>` có file `readestPM-arm64.apk`. App tự thấy bản mới.
 
-Trước khi đẩy, hook `pre-push` chạy kiểm tra định dạng, lint và toàn bộ test, mất khoảng 10 phút. Đừng sửa file trong lúc đó.
+Trước khi đẩy, hook `pre-push` chạy kiểm tra định dạng, lint và toàn bộ test, mất khoảng 10 phút. Đừng sửa file trong lúc đó. Hook cần Node 24 trong `PATH`, nếu không nó thất bại mà không báo gì.
 
 ### Ký
 
@@ -48,7 +69,7 @@ Trước khi đẩy, hook `pre-push` chạy kiểm tra định dạng, lint và 
 - GitHub không cho đọc lại secret, nên cần giữ một bản sao khoá ở nơi riêng. Mất khoá là không cài đè lên bản cũ được nữa.
 - Thiếu secret thì workflow ký bằng khoá tạm: APK đó không cài đè được lên bản đang dùng.
 - Không bao giờ commit file `.jks`, `keystore.properties` hay mật khẩu.
-- Kiểm tra chữ ký: `apksigner verify --print-certs readestPM-arm64.apk`, so với APK bản 1.3.
+- Kiểm tra chữ ký: `apksigner verify --print-certs readestPM-arm64.apk`, so với APK bản 1.3. SHA-256 chứng chỉ của 1.3 đến 1.4.2: `6071fadd972559b7c83c28191d02f63192df99f22d9f894dc365311ab1041984`.
 
 ### Chạy thử khi phát triển
 
