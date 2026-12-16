@@ -373,7 +373,7 @@
           android:exported="false">
           <property
             android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-            android:value="Reads books the user queued into MP3 files on the phone" />
+            android:value="Reads books the user queued into MP3 files and downloads the web novels the user picked" />
         </service>
 
         <service

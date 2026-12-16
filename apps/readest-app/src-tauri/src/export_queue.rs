@@ -14,6 +14,8 @@ use vieneu_tts::service::Format;
 
 use crate::vieneu::Vieneu;
 
+/// Its notification's name in ExportService.kt.
+const WORK: &str = "mp3";
 const CHANGED: &str = "export-queue-changed";
 
 pub struct ExportQueue(Arc<Queue>);
@@ -74,10 +76,12 @@ impl<R: Runtime> Studio for AppStudio<R> {
                 .app
                 .native_bridge()
                 .export_service(ExportServiceRequest {
+                    work: WORK.into(),
                     running: true,
                     title: entry.title.clone(),
                     text: format!("{}/{} · {percent}%", entry.done_chapters, entry.chapters),
                     percent,
+                    ..Default::default()
                 });
             // The work goes on without it as long as the app is open.
             if let Err(error) = shown {
@@ -132,9 +136,10 @@ pub async fn export_start<R: Runtime>(
                 studio.queue.run(&studio);
                 // Not when the reader has already started it again.
                 if !studio.queue.is_running() {
-                    let _ = app
-                        .native_bridge()
-                        .export_service(ExportServiceRequest::default());
+                    let _ = app.native_bridge().export_service(ExportServiceRequest {
+                        work: WORK.into(),
+                        ..Default::default()
+                    });
                 }
             })
             .map_err(|e| e.to_string())?;

@@ -20,6 +20,8 @@ const usableBooks = (books: Book[]) =>
     .filter((book) => !book.deletedAt && !isAudiobook(book) && (book.downloadedAt || book.filePath))
     .sort((a, b) => b.updatedAt - a.updatedAt);
 
+const SCREENS: PmTab[] = ['voices', 'export', 'settings'];
+
 // The tab kept while a book is open, until the app closes.
 let lastTab: PmTab = 'library';
 
@@ -50,10 +52,27 @@ const PmShell: React.FC<{
     return watch();
   }, [isAndroid, check, watch]);
 
+  // The bar moves first; the screen follows once that is on its way, and stays
+  // built after that.
+  const [shown, setShown] = useState<PmTab>(tab);
+  const [opened, setOpened] = useState<PmTab[]>([tab]);
+  useEffect(() => {
+    if (tab === shown) return;
+    const show = () => {
+      setShown(tab);
+      setOpened((before) => (before.includes(tab) ? before : [...before, tab]));
+    };
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(show);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [tab, shown]);
+
   const open = (next: PmTab) => {
     lastTab = next;
     setTab(next);
   };
+  const openVoices = () => open('voices');
   useKeyDownActions({ enabled: tab !== 'library', onCancel: () => open('library') });
 
   if (!look.welcomed && booksLoaded) {
@@ -71,15 +90,20 @@ const PmShell: React.FC<{
   const current = usable[0] ?? null;
   return (
     <>
-      {tab !== 'library' && (
-        <div key={tab} className='pm pm-screen' style={{ paddingTop: top }}>
-          {tab === 'voices' && <VoicesTab books={usable} current={current} />}
-          {tab === 'export' && (
-            <ExportTab books={usable} current={current} onChangeVoice={() => open('voices')} />
+      {SCREENS.filter((name) => opened.includes(name)).map((name) => (
+        <div
+          key={name}
+          className='pm pm-screen'
+          hidden={name !== shown}
+          style={{ paddingTop: top }}
+        >
+          {name === 'voices' && <VoicesTab books={usable} current={current} />}
+          {name === 'export' && (
+            <ExportTab books={usable} current={current} onChangeVoice={openVoices} />
           )}
-          {tab === 'settings' && <SettingsTab />}
+          {name === 'settings' && <SettingsTab />}
         </div>
-      )}
+      ))}
       <TabBar tab={tab} marked={marked} bottom={14 + (insets?.bottom ?? 0) * 0.5} onChange={open} />
     </>
   );

@@ -81,7 +81,15 @@ impl<R: Runtime> NativeBridge<R> {
         Err(crate::Error::UnsupportedPlatformError)
     }
 
-    pub fn export_service(&self, _payload: ExportServiceRequest) -> crate::Result<()> {
+    pub fn export_service(&self, _payload: ExportServiceRequest) -> crate::Result<ExportServiceResponse> {
+        Err(crate::Error::UnsupportedPlatformError)
+    }
+
+    pub fn finished_notice(&self, _payload: FinishedNoticeRequest) -> crate::Result<()> {
+        Err(crate::Error::UnsupportedPlatformError)
+    }
+
+    pub fn opened_notice(&self) -> crate::Result<OpenedNoticeResponse> {
         Err(crate::Error::UnsupportedPlatformError)
     }
 

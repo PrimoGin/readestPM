@@ -87,10 +87,38 @@ pub struct SaveAudioToMusicResponse {
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExportServiceRequest {
+    /// "mp3" or "novel": each has a notification of its own.
+    pub work: String,
     pub running: bool,
     pub title: String,
     pub text: String,
     pub percent: u32,
+    /// Label of the pause button; no button without.
+    pub pause: String,
+}
+
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportServiceResponse {
+    /// The pause button was pressed since the last call.
+    #[serde(default)]
+    pub paused: bool,
+}
+
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FinishedNoticeRequest {
+    pub title: String,
+    pub text: String,
+    /// Given back by `opened_notice` once the reader taps it.
+    pub open: String,
+}
+
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenedNoticeResponse {
+    #[serde(default)]
+    pub open: String,
 }
 
 #[derive(Debug, Deserialize, Serialize)]

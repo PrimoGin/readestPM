@@ -53,6 +53,8 @@ const TabBar: React.FC<{
   const isRtl = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
   const index = TABS.indexOf(tab);
   const place = isRtl ? TABS.length - 1 - index : index;
+  // Moved by transforms alone, so the phone's graphics chip keeps it smooth
+  // while the next screen is being built.
   const x = PAD + ((width - 2 * PAD) / TABS.length) * (place + 0.5);
 
   return (
@@ -69,8 +71,16 @@ const TabBar: React.FC<{
         aria-label={_('Main Screens')}
         style={{ '--pm-x': `${x}px`, bottom } as React.CSSProperties}
       >
-        <span className='pm-tabs-bar' aria-hidden='true' />
-        <span className='pm-tabs-bubble' aria-hidden='true' />
+        <span className='pm-tabs-bar' aria-hidden='true'>
+          <i />
+        </span>
+        <span className='pm-tabs-bubble' aria-hidden='true'>
+          {TABS.map((name) => (
+            <svg key={name} viewBox='0 0 24 24' data-on={name === tab || undefined}>
+              {ICONS[name]}
+            </svg>
+          ))}
+        </span>
         <div className='pm-tabs-list'>
           {TABS.map((name) => (
             <button

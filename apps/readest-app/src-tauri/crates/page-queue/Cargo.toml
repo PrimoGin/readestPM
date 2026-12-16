@@ -1,0 +1,16 @@
+[package]
+name = "page-queue"
+version = "0.1.0"
+description = "Fetches the pages of a web novel one after the other, at a pace the site bears"
+edition = "2021"
+rust-version = "1.82"
+publish = false
+
+# Kept free of tauri so its tests run on their own.
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt", "test-util"] }

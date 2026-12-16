@@ -112,10 +112,19 @@ class SaveAudioToMusicRequestArgs {
 
 @InvokeArg
 class ExportServiceRequestArgs {
+    var work: String = "mp3"
     var running: Boolean = false
     var title: String = ""
     var text: String = ""
     var percent: Int = 0
+    var pause: String = ""
+}
+
+@InvokeArg
+class FinishedNoticeRequestArgs {
+    var title: String = ""
+    var text: String = ""
+    var open: String = ""
 }
 
 @InvokeArg
@@ -479,7 +488,10 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
         }
     }
 
+    @Volatile private var openedNotice: String? = null
+
     override fun onNewIntent(intent: Intent) {
+        intent.getStringExtra(ExportService.EXTRA_OPEN)?.let { openedNotice = it }
         handleIntent(intent)
     }
 
@@ -798,17 +810,37 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
         val args = invoke.parseArgs(ExportServiceRequestArgs::class.java)
         try {
             val context = activity.applicationContext
+            var paused = false
             if (args.running) {
-                ExportService.show(
-                    context, ExportService.State(args.title, args.text, args.percent)
+                paused = ExportService.show(
+                    context,
+                    args.work,
+                    ExportService.State(args.title, args.text, args.percent, args.pause)
                 )
             } else {
-                ExportService.hide(context)
+                ExportService.hide(context, args.work)
             }
-            invoke.resolve()
+            invoke.resolve(JSObject().apply { put("paused", paused) })
         } catch (e: Exception) {
             invoke.reject(e.message ?: "The export service did not start")
         }
+    }
+
+    /** Tells that a download is over; without a title it takes that back. */
+    @Command
+    fun finished_notice(invoke: Invoke) {
+        val args = invoke.parseArgs(FinishedNoticeRequestArgs::class.java)
+        ExportService.tell(activity.applicationContext, args.title, args.text, args.open)
+        invoke.resolve()
+    }
+
+    /** What the notification that opened the app was about; only once. */
+    @Command
+    fun opened_notice(invoke: Invoke) {
+        val open = openedNotice ?: activity.intent?.getStringExtra(ExportService.EXTRA_OPEN)
+        openedNotice = null
+        activity.intent?.removeExtra(ExportService.EXTRA_OPEN)
+        invoke.resolve(JSObject().apply { put("open", open ?: "") })
     }
 
     /** Asks once to be left running when the screen is off; a no-op when allowed. */

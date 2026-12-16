@@ -117,7 +117,7 @@ const SettingsTab: React.FC = () => {
   useKeyDownActions({ enabled: page !== 'main', onCancel: () => setPage('main') });
 
   useEffect(() => {
-    document.querySelector('.pm-screen')?.scrollTo(0, 0);
+    document.querySelector('.pm-screen:not([hidden])')?.scrollTo(0, 0);
   }, [page]);
 
   if (page !== 'main') {

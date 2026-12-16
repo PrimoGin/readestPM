@@ -35,6 +35,7 @@ dependencies = [
  "objc2-authentication-services",
  "objc2-foundation",
  "objc_id",
+ "page-queue",
  "pdf",
  "pem",
  "percent-encoding",
@@ -5998,6 +5999,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e3b7bb0ecf2e447b1f20ee94ee79ef6eed1e9d4b3c36ce1903b9dea3bf205523"
 dependencies = [
  "bytemuck",
+]
+
+[[package]]
+name = "page-queue"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

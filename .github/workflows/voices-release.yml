@@ -1,0 +1,38 @@
+# Copies the offline voices' files into a release of this repository, so the
+# app can fetch them from here (crates/vieneu-tts/src/install.rs).
+name: Voices release
+
+on:
+  push:
+    branches: [trial/zerotts]
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: collect
+        run: |
+          pip install --break-system-packages -q huggingface_hub tokenizers numpy
+          git clone -q https://github.com/zeroweight-ai/ZeroTTS /tmp/ZeroTTS
+          git -C /tmp/ZeroTTS checkout -q caf0b23
+          curl -fsSL -o /tmp/sea_g2p.bin https://raw.githubusercontent.com/pnnbao97/sea-g2p/b98ca19a1365662d70b06bf4e85dd97256629f65/python/sea_g2p/sea_g2p.bin
+          python3 .github/trial/mirror.py "adam adam_bua anh_khoi doan_trang duc_tri kim_thanh mai_anh manh_dung minh_duc minh_quan_pro minh_triet my_duyen ngoc_huyen ngoc_linh ngoc_tran pham_tuyen quang_son quynh_anh thai_son thanh_binh thien_tam_duc thuc_doan thuy_dung truc_ly xuan_vinh"
+      - name: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create voices-v1 --repo "$GITHUB_REPOSITORY" --prerelease --latest=false --target "$GITHUB_SHA" \
+            --title "Offline voices" --notes "Files readestPM downloads its offline voices from: VieNeu-TTS v3 Turbo, sea-g2p and ZeroTTS. See LICENSES.txt."
+          cd /tmp/release && gh release upload voices-v1 --repo "$GITHUB_REPOSITORY" *
+      - name: keep the notes on a branch of their own
+        run: |
+          cd /tmp/out
+          git init -q -b trial/zerotts-audio
+          git add .
+          git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Notes on the voices release"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" trial/zerotts-audio

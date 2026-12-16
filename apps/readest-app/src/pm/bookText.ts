@@ -67,18 +67,66 @@ export const pickSample = (sentences: string[], from: number): string | null => 
   );
 };
 
+const chaptersOf = (doc: BookDoc, sectionLabel: (n: number) => string) =>
+  deriveDownloadChapters(
+    doc.toc ?? [],
+    async (href) => {
+      try {
+        const { resolveHref } = doc as BookDoc & {
+          // On the book itself in foliate-js, possibly asynchronous (KF8, PDF).
+          resolveHref?: (
+            href: string,
+          ) => Promise<{ index: number } | null> | { index: number } | null;
+        };
+        return (await resolveHref?.call(doc, href))?.index ?? null;
+      } catch {
+        return null;
+      }
+    },
+    doc.sections?.length ?? 0,
+    sectionLabel,
+  );
+
+// The contents of a long web novel take a moment to read, so the last two
+// books stay open. A book whose file changes gets another hash.
+const KEPT_BOOKS = 2;
+type Opened = { doc: BookDoc; chapters: DownloadChapter[] };
+const openedBooks = new Map<string, Promise<Opened>>();
+
+const openedBook = (
+  appService: AppService,
+  book: Book,
+  sectionLabel: (n: number) => string,
+): Promise<Opened> => {
+  const known = openedBooks.get(book.hash);
+  const opened =
+    known ??
+    (async () => {
+      const { file } = await appService.loadBookContent(book);
+      if (!file) throw new Error('The book is not on this phone');
+      const { book: doc } = await new DocumentLoader(file).open();
+      return { doc, chapters: await chaptersOf(doc, sectionLabel) };
+    })();
+  // Most recently used last.
+  openedBooks.delete(book.hash);
+  openedBooks.set(book.hash, opened);
+  if (!known) {
+    opened.catch(() => openedBooks.delete(book.hash));
+    if (openedBooks.size > KEPT_BOOKS) openedBooks.delete(openedBooks.keys().next().value!);
+  }
+  return opened;
+};
+
 export const openBookText = async (
   appService: AppService,
   book: Book,
   settings: SystemSettings,
   sectionLabel: (n: number) => string,
 ): Promise<BookText> => {
-  const [{ file }, config] = await Promise.all([
-    appService.loadBookContent(book),
+  const [{ doc, chapters }, config] = await Promise.all([
+    openedBook(appService, book, sectionLabel),
     appService.loadBookConfig(book, settings),
   ]);
-  if (!file) throw new Error('The book is not on this phone');
-  const { book: doc } = await new DocumentLoader(file).open();
   const language = languageOf(doc);
 
   // Names the reader taught Read Aloud to say.
@@ -99,25 +147,6 @@ export const openBookText = async (
   const enumerator: SectionEnumerator = controller.getAudioExportText();
 
   const sectionCount = doc.sections?.length ?? 0;
-  const chapters = await deriveDownloadChapters(
-    doc.toc ?? [],
-    async (href) => {
-      try {
-        const { resolveHref } = doc as BookDoc & {
-          // On the book itself in foliate-js, possibly asynchronous (KF8, PDF).
-          resolveHref?: (
-            href: string,
-          ) => Promise<{ index: number } | null> | { index: number } | null;
-        };
-        return (await resolveHref?.call(doc, href))?.index ?? null;
-      } catch {
-        return null;
-      }
-    },
-    sectionCount,
-    sectionLabel,
-  );
-
   return {
     chapters,
     textOf: async (chapter) => {

@@ -7,15 +7,17 @@ use std::collections::HashMap;
 use tauri::Manager;
 use tauri::Url;
 
+pub const NO_CONNECTION: &str = "No connection to the site";
+pub const TIMED_OUT: &str = "Request timed out";
 const MAX_BYTES: usize = 20 * 1024 * 1024;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BrowserResource {
-    url: String,
-    status: u16,
-    content_type: String,
-    body: String,
+    pub url: String,
+    pub status: u16,
+    pub content_type: String,
+    pub body: String,
 }
 
 // Accept only HTTP(S), also on every redirect. No credentials embedded in URLs.
@@ -237,10 +239,13 @@ where
             if !cookies.is_empty() {
                 request = request.header(COOKIE, cookies);
             }
-            let mut response = request
-                .send()
-                .await
-                .map_err(|e| e.without_url().to_string())?;
+            let mut response = request.send().await.map_err(|e| {
+                if e.is_connect() {
+                    NO_CONNECTION.to_string()
+                } else {
+                    e.without_url().to_string()
+                }
+            })?;
             let updated = response
                 .headers()
                 .get_all(SET_COOKIE)
@@ -307,7 +312,7 @@ where
         Err("Too many redirects".into())
     })
     .await
-    .map_err(|_| "Request timed out".to_string())?
+    .map_err(|_| TIMED_OUT.to_string())?
 }
 
 #[cfg(test)]

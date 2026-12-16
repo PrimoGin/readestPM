@@ -81,9 +81,21 @@ impl<R: Runtime> NativeBridge<R> {
 
 impl<R: Runtime> NativeBridge<R> {
     /// Called by the app's own Rust code, not by the page.
-    pub fn export_service(&self, payload: ExportServiceRequest) -> crate::Result<()> {
+    pub fn export_service(&self, payload: ExportServiceRequest) -> crate::Result<ExportServiceResponse> {
         self.0
             .run_mobile_plugin("export_service", payload)
+            .map_err(Into::into)
+    }
+
+    pub fn finished_notice(&self, payload: FinishedNoticeRequest) -> crate::Result<()> {
+        self.0
+            .run_mobile_plugin("finished_notice", payload)
+            .map_err(Into::into)
+    }
+
+    pub fn opened_notice(&self) -> crate::Result<OpenedNoticeResponse> {
+        self.0
+            .run_mobile_plugin("opened_notice", ())
             .map_err(Into::into)
     }
 
