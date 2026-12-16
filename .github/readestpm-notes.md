@@ -1,3 +1,6 @@
+- 1.4.2: ZeroTTS đọc sách đúng giọng anh chọn, không còn tự về giọng Mai Chi
+- Các ô chọn và câu hỏi Có/Không mở bằng khung theo màu của app, không còn khung của Android
+- Dòng tên chương đầu trang dùng cùng phông với chữ đang đọc
 - 1.4.1: bộ giọng Nhẹ giờ tải từ cùng chỗ với ZeroTTS và bộ Nặng
 - Giọng ZeroTTS: 8 giọng riêng (4 nữ, 4 nam), đọc offline, xuất MP3 được
 - Tải giọng từ GitHub của anh trước, máy chủ gốc chỉ dùng khi cần
