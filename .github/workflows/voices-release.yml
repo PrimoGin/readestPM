@@ -20,11 +20,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: collect
         run: |
+          set -o pipefail
+          exec > >(tee -a /tmp/voices.log) 2>&1
           pip install --break-system-packages -q huggingface_hub tokenizers numpy
           git clone -q https://github.com/zeroweight-ai/ZeroTTS /tmp/ZeroTTS
           git -C /tmp/ZeroTTS checkout -q caf0b23
           curl -fsSL -o /tmp/sea_g2p.bin https://raw.githubusercontent.com/pnnbao97/sea-g2p/b98ca19a1365662d70b06bf4e85dd97256629f65/python/sea_g2p/sea_g2p.bin
           python3 .github/trial/mirror.py "adam adam_bua anh_khoi doan_trang duc_tri kim_thanh mai_anh manh_dung minh_duc minh_quan_pro minh_triet my_duyen ngoc_huyen ngoc_linh ngoc_tran pham_tuyen quang_son quynh_anh thai_son thanh_binh thien_tam_duc thuc_doan thuy_dung truc_ly xuan_vinh"
+      # Puts the end of the log where a failed run's summary shows it.
+      - name: report a failure
+        if: failure()
+        run: |
+          tail -n 40 /tmp/voices.log | cut -c1-300 | sed -e 's/%/%25/g' | sed -e ':a;N;$!ba;s/\n/%0A/g' | sed -e 's/^/::error title=collect::/'
       - name: publish
         env:
           GH_TOKEN: ${{ github.token }}
