@@ -1,10 +1,10 @@
 //! Text for ZeroTTS: cut into lengths it can say and turned into token ids. A
 //! port of `zerotts/chunking.py` and `zerotts/tokenizer.py` (MIT).
 
-use std::collections::HashMap;
 use std::path::Path;
 
 use sea_g2p_rs::lang::vi::Normalizer;
+use tokenizers::Tokenizer;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::text::{split_after, Gap};
@@ -14,6 +14,73 @@ const MAX_CHARS: usize = 225;
 const BOS: i32 = 1;
 const END_OF_TEXT: i32 = 2;
 const MAX_TOKENS: usize = 512;
+/// The ids the model's weights were trained with.
+const SPECIAL: [(&str, u32); 8] = [
+    ("<pad>", 0),
+    ("<bos>", 1),
+    ("<eot>", 2),
+    ("<soa>", 3),
+    ("<slot>", 4),
+    ("<eoa>", 5),
+    ("<en>", 6),
+    ("<vi>", 7),
+];
+
+/// The model's BPE vocabulary, from its `tokenizer.json`.
+pub struct Tokens(Tokenizer);
+
+impl Tokens {
+    pub fn open(path: &Path) -> Result<Self, String> {
+        let tokenizer = Tokenizer::from_file(path).map_err(|e| e.to_string())?;
+        for (name, id) in SPECIAL {
+            if tokenizer.token_to_id(name) != Some(id) {
+                return Err(format!(
+                    "the tokenizer does not belong to this model ({name})"
+                ));
+            }
+        }
+        Ok(Self(tokenizer))
+    }
+
+    /// `<bos>`, the text's pieces, `<eot>`.
+    pub fn ids(&self, text: &str) -> Result<Vec<i32>, String> {
+        let encoding = self
+            .0
+            .encode(normalize(text), false)
+            .map_err(|e| e.to_string())?;
+        let body = encoding
+            .get_ids()
+            .iter()
+            .take(MAX_TOKENS)
+            .map(|&id| id as i32);
+        Ok(std::iter::once(BOS)
+            .chain(body)
+            .chain([END_OF_TEXT])
+            .collect())
+    }
+}
+
+/// NFC, and every run of white space one space, as the model was trained.
+pub fn normalize(text: &str) -> String {
+    let text: String = text.nfc().collect();
+    let mut out = String::with_capacity(text.len());
+    let mut space = false;
+    for c in text.chars() {
+        if c.is_whitespace() {
+            space = true;
+            continue;
+        }
+        if space {
+            out.push(' ');
+            space = false;
+        }
+        out.push(c);
+    }
+    if space {
+        out.push(' ');
+    }
+    out
+}
 
 /// What the model says in one go, with the pause after each.
 pub fn segments(normalizer: &Normalizer, text: &str) -> Vec<(String, Gap)> {
@@ -134,4 +201,31 @@ fn clean(segment: &str) -> Option<String> {
         out.push(stop);
         out
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn writing_is_tidied_before_reading() {
+        assert_eq!(normalize("  Trời\t\n đã  khuya. "), " Trời đã khuya. ");
+    }
+
+    /// Compares with ids that ZeroTTS's own Python tokenizer gave. Needs
+    /// ZEROTTS_TOKENS pointing at a folder with tokenizer.json and tokens.json.
+    #[test]
+    fn reads_as_zerotts_does() {
+        let Ok(dir) = std::env::var("ZEROTTS_TOKENS") else {
+            return;
+        };
+        let dir = Path::new(&dir);
+        let tokens = Tokens::open(&dir.join("tokenizer.json")).unwrap();
+        let cases: Vec<(String, Vec<i32>)> =
+            serde_json::from_str(&std::fs::read_to_string(dir.join("tokens.json")).unwrap())
+                .unwrap();
+        for (text, want) in cases {
+            assert_eq!(tokens.ids(&text).unwrap(), want, "{text}");
+        }
+    }
 }

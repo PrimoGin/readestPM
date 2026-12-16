@@ -10,10 +10,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::install::{self, assets, Model, CANCELLED};
 use crate::nano::Nano;
+use crate::zero::Zero;
 use crate::{encode, Engine, Speech, Voice};
 
 const TURBO_LIBRARY: &str = "libaudiocpp.so";
 const NANO_LIBRARY: &str = "libonnxruntime.so";
+const ZERO_LIBRARY: &str = "libzerotts.so";
 const DEFAULT_THREADS: usize = 4;
 /// Reads the same sentence the same way every time.
 const SEED: u32 = 42;
@@ -53,6 +55,7 @@ pub struct Measurement {
 enum Loaded {
     Turbo(Engine),
     Nano(Box<Nano>),
+    Zero(Box<Zero>),
 }
 
 impl Loaded {
@@ -68,6 +71,7 @@ impl Loaded {
                 engine.synthesize(text, &Voice::in_dir(&voice), SEED)
             }
             Loaded::Nano(nano) => nano.synthesize(text, voice, SEED),
+            Loaded::Zero(zero) => zero.synthesize(text, voice, SEED),
         }
     }
 }
@@ -240,6 +244,8 @@ impl Service {
             .map(Loaded::Turbo),
             Model::Nano => Nano::open(NANO_LIBRARY, &self.dir, &dictionary, threads)
                 .map(|nano| Loaded::Nano(Box::new(nano))),
+            Model::Zero => Zero::open(ZERO_LIBRARY, NANO_LIBRARY, &self.dir, &dictionary, threads)
+                .map(|zero| Loaded::Zero(Box::new(zero))),
         }
     }
 

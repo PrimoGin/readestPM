@@ -1,4 +1,4 @@
-// The offline Vietnamese voices (VieNeu-TTS v3, Turbo and Nano). The engines and
+// The offline Vietnamese voices (VieNeu-TTS v3 Turbo and Nano, and ZeroTTS). The engines and
 // their files are in crates/vieneu-tts; these commands only carry the answers to
 // JS. Only Android builds ship the native libraries, see build-apk.yml.
 
@@ -13,6 +13,7 @@ use vieneu_tts::service::{Format, Measurement, Service, Status};
 pub struct Vieneu {
     turbo: Arc<Service>,
     nano: Arc<Service>,
+    zero: Arc<Service>,
 }
 
 impl Vieneu {
@@ -20,6 +21,7 @@ impl Vieneu {
         match model {
             Model::Turbo => self.turbo.clone(),
             Model::Nano => self.nano.clone(),
+            Model::Zero => self.zero.clone(),
         }
     }
 }
@@ -29,6 +31,7 @@ pub fn init<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     app.manage(Vieneu {
         turbo: Arc::new(Service::new(Model::Turbo, dir.join("vieneu-v3-turbo"))),
         nano: Arc::new(Service::new(Model::Nano, dir.join("vieneu-v3-nano"))),
+        zero: Arc::new(Service::new(Model::Zero, dir.join("zerotts"))),
     });
     Ok(())
 }

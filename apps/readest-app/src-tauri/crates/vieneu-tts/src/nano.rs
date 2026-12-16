@@ -202,7 +202,7 @@ impl Nano {
 }
 
 /// Loads the library once; a failure is remembered too.
-fn start_runtime(library: &str) -> Result<(), String> {
+pub(crate) fn start_runtime(library: &str) -> Result<(), String> {
     static STARTED: OnceLock<Result<(), String>> = OnceLock::new();
     STARTED
         .get_or_init(|| {
@@ -219,7 +219,7 @@ fn start_runtime(library: &str) -> Result<(), String> {
         .clone()
 }
 
-fn session(path: &Path, threads: usize) -> ort::Result<Session> {
+pub(crate) fn session(path: &Path, threads: usize) -> ort::Result<Session> {
     Session::builder()?
         .with_optimization_level(GraphOptimizationLevel::Level3)?
         .with_inter_threads(1)?

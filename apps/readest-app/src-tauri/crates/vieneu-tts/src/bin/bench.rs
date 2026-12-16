@@ -1,12 +1,13 @@
 //! Speaks a text file and reports the speed.
-//! bench <libaudiocpp, or libonnxruntime for the light model> <folder for the model> <voice> <text file> <out.wav> [threads]
+//! bench <libaudiocpp, libonnxruntime for the light model, or libzerotts> <folder for the model> <voice> <text file> <out.wav> [threads]
+//! For ZeroTTS, ORT_LIB names the ONNX Runtime library.
 
 use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 use std::{env, fs, path::Path};
 
 use vieneu_tts::install::{self, Model};
-use vieneu_tts::{encode, nano::Nano, Engine, Speech, Voice};
+use vieneu_tts::{encode, nano::Nano, zero::Zero, Engine, Speech, Voice};
 
 fn main() -> Result<(), String> {
     let args: Vec<String> = env::args().skip(1).collect();
@@ -18,6 +19,8 @@ fn main() -> Result<(), String> {
     let dir = Path::new(dir);
     let model = if library.contains("onnxruntime") {
         Model::Nano
+    } else if library.contains("zerotts") {
+        Model::Zero
     } else {
         Model::Turbo
     };
@@ -48,6 +51,11 @@ fn main() -> Result<(), String> {
         }
         Model::Nano => {
             let mut engine = Nano::open(library, dir, &dictionary, threads)?;
+            Box::new(move |text| engine.synthesize(text, voice, 42))
+        }
+        Model::Zero => {
+            let onnx = env::var("ORT_LIB").map_err(|_| "ORT_LIB is not set")?;
+            let mut engine = Zero::open(library, &onnx, dir, &dictionary, threads)?;
             Box::new(move |text| engine.synthesize(text, voice, 42))
         }
     };

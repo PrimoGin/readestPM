@@ -102,7 +102,7 @@ fn close(pieces: &mut Vec<String>, open: &mut String) {
 }
 
 /// Cuts after a mark that a space follows, so "3.5" stays whole.
-fn split_after(text: &str, marks: &[char]) -> Vec<String> {
+pub(crate) fn split_after(text: &str, marks: &[char]) -> Vec<String> {
     let mut parts = vec![String::new()];
     let mut marked = false;
     for c in text.chars() {

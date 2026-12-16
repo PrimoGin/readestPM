@@ -9,6 +9,8 @@ pub mod queue;
 pub mod service;
 mod text;
 pub mod voices;
+pub mod zero;
+mod zero_text;
 
 use std::ffi::{CString, OsStr};
 use std::panic::{catch_unwind, AssertUnwindSafe};
