@@ -118,7 +118,11 @@ vi.mock('@/services/tts/BufferedTTSClient', () => ({
       return;
     }
     const vieneuId = (args[0] as { id: string }).id;
-    if (vieneuId === 'vieneu-tts' || vieneuId === 'vieneu-nano-tts') {
+    if (
+      vieneuId === 'vieneu-tts' ||
+      vieneuId === 'vieneu-nano-tts' ||
+      vieneuId === 'vieneu-zero-tts'
+    ) {
       // Only the Turbo voices are ever downloaded here.
       const isReady = () => h.vieneuInit && vieneuId === 'vieneu-tts';
       Object.assign(this, mockClient(vieneuId), bufferedExtras());

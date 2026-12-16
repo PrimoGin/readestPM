@@ -76,6 +76,28 @@ export const cancelVieneuInstall = (model: VieneuModel): Promise<void> =>
 export const removeVieneu = (model: VieneuModel): Promise<void> =>
   invoke('vieneu_remove', { model });
 
+// Writes one model's downloaded voices into a zip at dest (a path or content:// uri).
+export const exportVieneu = (
+  model: VieneuModel,
+  dest: string,
+  onFile: (done: number, total: number) => void = () => {},
+): Promise<void> =>
+  invoke('vieneu_export', {
+    model,
+    dest,
+    onFile: new Channel<[number, number]>(([done, total]) => onFile(done, total)),
+  });
+
+// Puts the voices of a backup made by exportVieneu back; resolves to their model.
+export const importVieneu = (
+  src: string,
+  onFile: (done: number, total: number) => void = () => {},
+): Promise<VieneuModel> =>
+  invoke<VieneuModel>('vieneu_import', {
+    src,
+    onFile: new Channel<[number, number]>(([done, total]) => onFile(done, total)),
+  });
+
 // Frees the model's memory until the next sentence.
 export const unloadVieneu = (model: VieneuModel): Promise<void> =>
   invoke('vieneu_unload', { model });

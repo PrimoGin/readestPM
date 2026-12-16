@@ -4,6 +4,7 @@ import HoldToDelete from '@/components/lucian/HoldToDelete';
 import SpeedGauge from '@/components/lucian/SpeedGauge';
 import { SectionTitle } from '@/components/settings/primitives';
 import { useEnv } from '@/context/EnvContext';
+import { useFileSelector } from '@/hooks/useFileSelector';
 import { useScreenWakeLock } from '@/hooks/useScreenWakeLock';
 import { useTranslation } from '@/hooks/useTranslation';
 import {
@@ -12,6 +13,8 @@ import {
   VIENEU_VOICES,
 } from '@/services/tts/providers/vieneu';
 import {
+  exportVieneu,
+  importVieneu,
   measureVieneu,
   VIENEU_MODELS,
   type VieneuMeasurement,
@@ -28,6 +31,88 @@ const FOLD_MS = 650;
 const DONE_MS = 2200;
 
 const megabytes = (bytes: number) => Math.round(bytes / 1_000_000);
+
+const toast = (type: 'info' | 'error', message: string) =>
+  eventDispatcher.dispatch('toast', { type, message });
+
+const BACKUP_BUTTON =
+  'btn btn-ghost btn-sm text-base-content/80 mx-auto min-h-11 rounded-full px-5 font-normal';
+
+// Copies one model's voices into a zip the user keeps, to bring back after a reinstall.
+const BackUpVoices: React.FC<{ model: VieneuModel }> = ({ model }) => {
+  const _ = useTranslation();
+  const [copied, setCopied] = useState<[number, number] | null>(null);
+
+  const start = async () => {
+    const { save } = await import('@tauri-apps/plugin-dialog');
+    const dest = await save({
+      defaultPath: `readestpm-${model}-voices.zip`,
+      filters: [{ name: 'ZIP', extensions: ['zip'] }],
+    });
+    if (!dest) return;
+    setCopied([0, 0]);
+    try {
+      await exportVieneu(model, dest, (done, total) => setCopied([done, total]));
+      toast('info', _('The voices are saved. Keep the file to bring them back later.'));
+    } catch (error) {
+      toast('error', _('Could not save the voices: {{error}}', { error: String(error) }));
+    } finally {
+      setCopied(null);
+    }
+  };
+
+  return (
+    <button className={BACKUP_BUTTON} disabled={!!copied} onClick={() => void start()}>
+      {copied
+        ? _('Saving {{done}} of {{total}} files…', { done: copied[0], total: copied[1] || '…' })
+        : _('Back Up to a File')}
+    </button>
+  );
+};
+
+// Brings back voices from a file that BackUpVoices made, without downloading them again.
+const ImportVoices: React.FC = () => {
+  const _ = useTranslation();
+  const { appService } = useEnv();
+  const { selectFiles } = useFileSelector(appService, _);
+  const { models, refresh } = useVieneuStore();
+  const [copied, setCopied] = useState<[number, number] | null>(null);
+  const busy = !!models && VIENEU_MODELS.some((model) => models[model].installing);
+
+  const start = async () => {
+    const result = await selectFiles({
+      type: 'generic',
+      accept: '.zip',
+      extensions: ['zip'],
+      dialogTitle: _('Choose a Voice Backup'),
+    });
+    const src = result.files[0]?.path;
+    if (!src) return;
+    setCopied([0, 0]);
+    try {
+      const model = await importVieneu(src, (done, total) => setCopied([done, total]));
+      toast('info', _('{{name}} voices are back.', { name: VIENEU_MODEL_NAMES[model] }));
+    } catch (error) {
+      toast('error', _('Could not bring the voices back: {{error}}', { error: String(error) }));
+    } finally {
+      setCopied(null);
+      await refresh();
+    }
+  };
+
+  return (
+    <div className='flex flex-col'>
+      <button className={BACKUP_BUTTON} disabled={!!copied || busy} onClick={() => void start()}>
+        {copied
+          ? _('Copying {{done}} of {{total}} files…', { done: copied[0], total: copied[1] || '…' })
+          : _('Bring Back Voices from a File')}
+      </button>
+      <p className='text-base-content/65 px-4 text-center text-[0.8em] leading-relaxed'>
+        {_('Uses a backup file instead of downloading the voices again.')}
+      </p>
+    </div>
+  );
+};
 
 const SpeedTest: React.FC<{ model: VieneuModel }> = ({ model }) => {
   const _ = useTranslation();
@@ -153,6 +238,7 @@ const ModelVoices: React.FC<{ model: VieneuModel; status: VieneuStatus }> = ({ m
             label={_('Hold to Delete')}
             onDelete={() => void handleRemove()}
           />
+          <BackUpVoices model={model} />
         </>
       ) : (
         <div>
@@ -212,6 +298,7 @@ const OfflineVoices: React.FC = () => {
       {VIENEU_MODELS.map((model) => (
         <ModelVoices key={model} model={model} status={models[model]} />
       ))}
+      <ImportVoices />
     </div>
   );
 };
