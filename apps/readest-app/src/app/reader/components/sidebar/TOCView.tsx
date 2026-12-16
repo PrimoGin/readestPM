@@ -35,6 +35,7 @@ import {
   TOCDisplayItem,
   TOCListItem,
 } from './TOCItem';
+import { pageFontFamily } from '@/pm/pageFont';
 import { PageThumbnailsRow } from './PageThumbnails';
 import {
   buildPageThumbnailRows,
@@ -402,6 +403,17 @@ const TOCView: React.FC<{
     }
   }, [isSideBarVisible, sideBarBookKey, bookKey, toc, progress, currentPage]);
 
+  // Chapter names in the font of the page, taken anew each time the list opens.
+  const [fontFamily, setFontFamily] = useState<string>();
+  useEffect(() => {
+    const settings = getViewSettings(bookKey);
+    if (!isSideBarVisible || !settings?.defaultFont) return;
+    const docs = getView(bookKey)
+      ?.renderer.getContents()
+      .map(({ doc }) => doc);
+    setFontFamily(pageFontFamily(docs ?? [], settings));
+  }, [isSideBarVisible, bookKey, getView, getViewSettings]);
+
   // Resizing the TOC reflows the thumbnail rows; bring the current page back
   // into view unless the reader has scrolled elsewhere.
   const thumbnailsPerRowRef = useRef(thumbnailsPerRow);
@@ -442,7 +454,7 @@ const TOCView: React.FC<{
   }, [displayItems, activeHref, currentPage, isSideBarVisible, isEink]);
 
   return (
-    <div ref={containerRef} className='toc-list rounded-sm'>
+    <div ref={containerRef} className='toc-list rounded-sm' style={{ fontFamily }}>
       <div ref={osRootRef} data-overlayscrollbars-initialize='' style={{ height: containerHeight }}>
         <Virtuoso
           ref={virtuosoRef}
