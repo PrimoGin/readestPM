@@ -721,6 +721,8 @@ pub fn run() {
             #[cfg(target_os = "android")]
             export_queue::export_list,
             #[cfg(target_os = "android")]
+            export_queue::export_speeds,
+            #[cfg(target_os = "android")]
             export_queue::export_add,
             #[cfg(target_os = "android")]
             export_queue::export_remove,

@@ -30,7 +30,7 @@ const PHONEMES: &str = "https://raw.githubusercontent.com/pnnbao97/sea-g2p/b98ca
 
 pub const CANCELLED: &str = "cancelled";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Model {
     /// The best voices.

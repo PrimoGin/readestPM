@@ -21,8 +21,9 @@ import { makeSafeFilename } from '@/utils/misc';
 import { type BookText, openBookText } from './bookText';
 import { playableVoice, readerOf, useBookVoices, voiceForBook } from './bookVoices';
 import { ChapterField } from './ChapterField';
-import { type ExportChapter, useExportQueue } from './exportQueue';
+import { type ExportChapter, loadSpeeds, useExportQueue } from './exportQueue';
 import { useLookStore } from './lookStore';
+import { paceOf, sayDuration, timeLabels, wordsOf } from './timeLeft';
 import { BigButton, CheckMark, Choices, SwitchRow } from './ui';
 
 // A path component on the phone: 80 characters leave room for the extension
@@ -94,6 +95,9 @@ const loadExported = (): Record<string, number> => {
 const NEXT_CHAPTERS = 10;
 
 const ROW_HEIGHT = 52;
+// Counted before the time is shown; the rest is taken as about as long.
+const COUNT_FIRST = 12;
+const COUNT_DELAY_MS = 300;
 
 // Picks chapters of one book and puts them into the export queue.
 const ExportPanel: React.FC<{
@@ -116,15 +120,22 @@ const ExportPanel: React.FC<{
   // Chapters read so far while the queue entry is being prepared.
   const [prepared, setPrepared] = useState<{ done: number; of: number } | null>(null);
   const [exported, setExported] = useState(loadExported);
+  const [speeds, setSpeeds] = useState<Awaited<ReturnType<typeof loadSpeeds>>>({});
+  // Words of each chapter counted so far, by key.
+  const wordsByKey = useRef(new Map<string, number>());
+  // Shows the time again as chapters are counted.
+  const [, setCounted] = useState(0);
 
   const hash = book.hash;
   useEffect(() => {
     void refresh();
+    void loadSpeeds().then(setSpeeds);
   }, [refresh]);
   useEffect(() => {
     setText(null);
     setFailed(false);
     setSelected(new Set());
+    wordsByKey.current = new Map();
     if (!appService) return;
     let current = true;
     openBookText(appService, book, useSettingsStore.getState().settings, (n) =>
@@ -151,6 +162,30 @@ const ExportPanel: React.FC<{
   const chapters = useMemo(() => text?.chapters ?? [], [text]);
   const chosen = chapters.filter(({ key }) => selected.has(key));
   const numberOf = (chapter: DownloadChapter) => chapters.indexOf(chapter) + 1;
+
+  // Counts the chosen chapters' words in the background, a few first.
+  useEffect(() => {
+    if (!text || !selected.size) return;
+    const known = wordsByKey.current;
+    const todo = chapters.filter(({ key }) => selected.has(key) && !known.has(key));
+    if (!todo.length) return;
+    let stopped = false;
+    const timer = setTimeout(async () => {
+      for (const chapter of todo) {
+        if (stopped) return;
+        try {
+          known.set(chapter.key, wordsOf(await text.textOf(chapter)));
+        } catch {
+          known.set(chapter.key, 0);
+        }
+        if (!stopped) setCounted(known.size);
+      }
+    }, COUNT_DELAY_MS);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [text, chapters, selected]);
 
   const wanted = voiceForBook(bookVoices, hash);
   const reader = readerOf(wanted);
@@ -238,7 +273,7 @@ const ExportPanel: React.FC<{
       const reached = { ...loadExported(), [bookKey(book)]: ready[ready.length - 1]!.number };
       localStorage.setItem(EXPORTED_KEY, JSON.stringify(reached));
       setExported(reached);
-      await start();
+      await start(timeLabels(_));
       setSelected(new Set());
       eventDispatcher.dispatch('toast', {
         type: 'success',
@@ -271,6 +306,16 @@ const ExportPanel: React.FC<{
   }
 
   const share = chapters.length ? chosen.length / chapters.length : 0;
+  const pace = voice ? paceOf(voice.model, speeds) : null;
+  const countedWords = chosen.flatMap(({ key }) => {
+    const words = wordsByKey.current.get(key);
+    return words === undefined ? [] : [words];
+  });
+  const enoughCounted = countedWords.length >= Math.min(chosen.length, COUNT_FIRST);
+  const chosenWords = countedWords.length
+    ? (countedWords.reduce((sum, n) => sum + n, 0) / countedWords.length) * chosen.length
+    : 0;
+  const waitingBooks = entries.filter(({ done }) => !done).length;
   const files = filesFor(chosen.length ? chosen : chapters.slice(0, CHAPTERS_PER_FILE[form.split]));
   const fileCount = new Set(files.map(({ fileName }) => fileName)).size;
   const listHeight = Math.min(chapters.length, 6.5) * ROW_HEIGHT;
@@ -492,6 +537,30 @@ const ExportPanel: React.FC<{
           </small>
           <b className='block truncate'>{files[0].fileName}</b>
           <small className='block truncate'>{`Music/readestPM/${safeName(bookTitle)}`}</small>
+        </div>
+      )}
+      {chosen.length > 0 && voice && (
+        <div className='pm-card px-4 py-3.5' role='status'>
+          <small className='block'>{_('Expected export time')}</small>
+          <b className='block'>
+            {!pace
+              ? _('Shown after the first paragraphs are read')
+              : enoughCounted
+                ? sayDuration(_, chosenWords / pace.wordsPerSecond)
+                : _('Counting the words…')}
+          </b>
+          {pace && enoughCounted && (
+            <small className='block'>
+              {pace.guessed
+                ? _('A first guess; it gets closer after the first export on this phone')
+                : _('At the speed this phone showed while exporting')}
+            </small>
+          )}
+          {waitingBooks > 0 && (
+            <small className='block'>
+              {_('Starts after {{count}} books in the queue', { count: waitingBooks })}
+            </small>
+          )}
         </div>
       )}
       {(chosen.length > 0 || prepared !== null) && (

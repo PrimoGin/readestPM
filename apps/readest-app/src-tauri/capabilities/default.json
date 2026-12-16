@@ -238,6 +238,7 @@
     "allow-vieneu-export",
     "allow-vieneu-import",
     "allow-export-list",
+    "allow-export-speeds",
     "allow-export-add",
     "allow-export-remove",
     "allow-export-pause",

@@ -3420,5 +3420,15 @@
   "{{some}} of {{count}} chosen": "Đã chọn {{some}}/{{count}}",
   "Delete {{count}} items": "Xóa {{count}} mục",
   "Choose what to delete": "Chọn mục cần xóa",
-  "Frees {{size}}": "Giải phóng {{size}}"
+  "Frees {{size}}": "Giải phóng {{size}}",
+  "under a minute": "dưới 1 phút",
+  "about {{minutes}} min": "khoảng {{minutes}} phút",
+  "about {{hours}} h {{minutes}} min": "khoảng {{hours}} giờ {{minutes}} phút",
+  "Exporting, {{percent}}%, {{time}} left": "Đang xuất {{percent}}%, còn {{time}}",
+  "Expected export time": "Thời gian xuất dự kiến",
+  "Shown after the first paragraphs are read": "Sẽ hiện sau khi đọc xong vài đoạn đầu",
+  "Counting the words…": "Đang đếm chữ…",
+  "A first guess; it gets closer after the first export on this phone": "Mới là ước tính, sẽ sát hơn sau lần xuất đầu tiên trên máy này",
+  "At the speed this phone showed while exporting": "Theo tốc độ máy này đã đọc khi xuất",
+  "Starts after {{count}} books in the queue": "Bắt đầu sau {{count}} sách đang chờ"
 }

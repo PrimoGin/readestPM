@@ -59,6 +59,7 @@ fn main() {
             "vieneu_export",
             "vieneu_import",
             "export_list",
+            "export_speeds",
             "export_add",
             "export_remove",
             "export_pause",

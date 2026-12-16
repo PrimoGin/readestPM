@@ -2,11 +2,13 @@
 //! job needs neither the book nor the screen; a stopped one goes on with the
 //! next piece of text.
 
+use std::collections::HashMap;
 use std::fs::{self, File, OpenOptions};
 use std::io::{Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 
@@ -78,6 +80,11 @@ pub struct Entry {
     /// Chapters finished, and 0..=1 of all the text.
     pub done_chapters: usize,
     pub progress: f64,
+    /// Words not read yet.
+    pub words_left: usize,
+    /// How long the rest takes at the pace this phone showed; none before
+    /// the model has read for a while.
+    pub seconds_left: Option<f64>,
     pub done: bool,
     /// Being read right now.
     pub active: bool,
@@ -98,6 +105,43 @@ pub struct Queue {
     running: AtomicBool,
     stop: AtomicBool,
     active: Mutex<Option<String>>,
+    paces: Mutex<HashMap<Model, Pace>>,
+}
+
+/// Words read and the seconds they took, of the latest stretch of reading.
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+struct Pace {
+    words: f64,
+    seconds: f64,
+}
+
+impl Pace {
+    /// How much reading the pace follows: newer reading counts, older fades.
+    const WINDOW_SECONDS: f64 = 1800.0;
+    /// Less than this says little.
+    const MIN_SECONDS: f64 = 20.0;
+
+    fn add(&mut self, words: usize, seconds: f64) {
+        self.words += words as f64;
+        self.seconds += seconds;
+        if self.seconds > Self::WINDOW_SECONDS {
+            let keep = Self::WINDOW_SECONDS / self.seconds;
+            self.words *= keep;
+            self.seconds *= keep;
+        }
+    }
+
+    fn words_per_second(&self) -> Option<f64> {
+        (self.seconds >= Self::MIN_SECONDS && self.words > 0.0).then(|| self.words / self.seconds)
+    }
+}
+
+/// Counted like the app counts a chapter's words.
+pub fn count_words(text: &str) -> usize {
+    let in_word = |c: char| c.is_alphanumeric() || ('\u{300}'..='\u{36f}').contains(&c);
+    text.split(|c| !in_word(c))
+        .filter(|w| !w.is_empty())
+        .count()
 }
 
 const JOB: &str = "job.json";
@@ -105,14 +149,35 @@ const PROGRESS: &str = "progress.json";
 const AUDIO: &str = "audio.mp3";
 const COVER: &str = "cover";
 const MAX_COVER_BYTES: u64 = 3_000_000;
+/// Not a job: no digits in its name.
+const PACES: &str = "paces.json";
 
 impl Queue {
     pub fn new(dir: PathBuf) -> Self {
+        let paces = read_json(&dir.join(PACES)).unwrap_or_default();
         Self {
             dir,
             running: AtomicBool::new(false),
             stop: AtomicBool::new(false),
             active: Mutex::new(None),
+            paces: Mutex::new(paces),
+        }
+    }
+
+    /// Words a second each model read on this phone, for those that read long
+    /// enough to tell.
+    pub fn speeds(&self) -> HashMap<Model, f64> {
+        self.paces()
+            .iter()
+            .filter_map(|(model, pace)| Some((*model, pace.words_per_second()?)))
+            .collect()
+    }
+
+    fn note_pace(&self, model: Model, words: usize, seconds: f64) {
+        let mut paces = self.paces();
+        paces.entry(model).or_default().add(words, seconds);
+        if fs::create_dir_all(&self.dir).is_ok() {
+            let _ = write_json(&self.dir.join(PACES), &*paces);
         }
     }
 
@@ -152,6 +217,7 @@ impl Queue {
 
     pub fn list(&self) -> Vec<Entry> {
         let active = self.active().clone();
+        let speeds = self.speeds();
         self.ids()
             .into_iter()
             .filter_map(|id| {
@@ -162,6 +228,24 @@ impl Queue {
                 let finished = job.chapters.iter().take(progress.chapter);
                 let read: usize = finished.map(|c| c.texts.len()).sum::<usize>() + progress.text;
                 let done = progress.chapter >= job.chapters.len();
+                let words_left: usize = job
+                    .chapters
+                    .iter()
+                    .enumerate()
+                    .skip(progress.chapter)
+                    .flat_map(|(i, c)| {
+                        let from = if i == progress.chapter {
+                            progress.text
+                        } else {
+                            0
+                        };
+                        c.texts.iter().skip(from)
+                    })
+                    .map(|t| count_words(t))
+                    .sum();
+                let seconds_left = speeds
+                    .get(&job.model)
+                    .map(|speed| words_left as f64 / speed);
                 Some(Entry {
                     active: active.as_ref() == Some(&id) && !done,
                     id,
@@ -175,6 +259,8 @@ impl Queue {
                     last_number: job.chapters.last().map_or(0, |c| c.number),
                     done_chapters: progress.chapter,
                     progress: read as f64 / total.max(1) as f64,
+                    words_left,
+                    seconds_left,
                     done,
                     error: progress.error,
                 })
@@ -233,12 +319,19 @@ impl Queue {
         let mut progress: Progress = read_json(&dir.join(PROGRESS)).unwrap_or_default();
         progress.error = None;
         let audio = dir.join(AUDIO);
+        // The first piece also pays for loading the model.
+        let mut warm = false;
         while let Some(chapter) = job.chapters.get(progress.chapter) {
             while let Some(piece) = chapter.texts.get(progress.text) {
                 if self.stop.load(Ordering::SeqCst) {
                     return Ok(());
                 }
+                let start = Instant::now();
                 let frames = studio.speak(job.model, &job.voice, piece)?;
+                if warm {
+                    self.note_pace(job.model, count_words(piece), start.elapsed().as_secs_f64());
+                }
+                warm = true;
                 if !dir.is_dir() {
                     return Err("removed".into());
                 }
@@ -287,6 +380,10 @@ impl Queue {
 
     fn active(&self) -> MutexGuard<'_, Option<String>> {
         self.active.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn paces(&self) -> MutexGuard<'_, HashMap<Model, Pace>> {
+        self.paces.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -565,6 +662,46 @@ mod tests {
         }
         let title: Vec<u8> = "Nhóm 1".encode_utf16().flat_map(u16::to_le_bytes).collect();
         assert!(published[0].2.windows(title.len()).any(|w| w == title));
+    }
+
+    #[test]
+    fn counts_words_like_the_app() {
+        assert_eq!(count_words("Trời đã sáng, anh ấy… đi!"), 6);
+        // Marks written apart from their letter stay in the word.
+        assert_eq!(count_words("Vie\u{302}\u{323}t Nam"), 2);
+        assert_eq!(count_words(" … "), 0);
+    }
+
+    #[test]
+    fn knows_the_words_left_and_learns_the_pace() {
+        let queue = queue("pace");
+        queue
+            .add(&job("A", &[&["một hai", "ba"], &["bốn năm sáu"]]), None)
+            .unwrap();
+        let entry = &queue.list()[0];
+        assert_eq!(entry.words_left, 6);
+        // Too little reading to tell yet.
+        assert!(entry.seconds_left.is_none());
+        queue.note_pace(Model::Nano, 30, 10.0);
+        assert!(queue.speeds().is_empty());
+        queue.note_pace(Model::Nano, 30, 10.0);
+        assert!((queue.speeds()[&Model::Nano] - 3.0).abs() < 1e-9);
+        assert!((queue.list()[0].seconds_left.unwrap() - 2.0).abs() < 1e-9);
+
+        // Kept for the next start of the app, and older reading fades.
+        let queue = Queue::new(queue.dir.clone());
+        assert!((queue.speeds()[&Model::Nano] - 3.0).abs() < 1e-9);
+        queue.note_pace(Model::Nano, 3600, 3600.0);
+        let speed = queue.speeds()[&Model::Nano];
+        assert!(speed > 1.0 && speed < 1.1);
+        assert!(!queue.speeds().contains_key(&Model::Zero));
+
+        let fake = Fake {
+            pauses_after: Some(("ba", &queue)),
+            ..Fake::default()
+        };
+        run(&queue, &fake);
+        assert_eq!(queue.list()[0].words_left, 3);
     }
 
     #[test]

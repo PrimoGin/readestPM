@@ -8,6 +8,7 @@ import { eventDispatcher } from '@/utils/event';
 import { type ExportEntry, useExportQueue } from './exportQueue';
 import { useLookStore } from './lookStore';
 import { modelLabel } from './modelNames';
+import { sayDuration, timeLabels } from './timeLeft';
 import { StrokeIcon } from './ui';
 
 // The books being read into MP3 files, and the ones waiting.
@@ -22,10 +23,16 @@ const QueueList: React.FC = () => {
   const complain = (error: unknown) =>
     eventDispatcher.dispatch('toast', { type: 'error', message: String(error) });
 
-  const stateOf = ({ done, active, error, progress, folder }: ExportEntry) => {
+  const stateOf = ({ done, active, error, progress, folder, secondsLeft }: ExportEntry) => {
     const percent = Math.floor(progress * 100);
     if (done) return _('Done, saved in {{folder}}', { folder: `Music/${folder}` });
     if (error) return _('Stopped: {{error}}', { error });
+    if (active && running && secondsLeft !== null) {
+      return _('Exporting, {{percent}}%, {{time}} left', {
+        percent,
+        time: sayDuration(_, secondsLeft),
+      });
+    }
     if (active && running) return _('Exporting, {{percent}}%', { percent });
     if (progress > 0) return _('Interrupted at {{percent}}%, goes on from there', { percent });
     return _('Waiting');
@@ -58,7 +65,7 @@ const QueueList: React.FC = () => {
             <button
               type='button'
               className='pm-panel-button'
-              onClick={() => (running ? pause() : start()).catch(complain)}
+              onClick={() => (running ? pause() : start(timeLabels(_))).catch(complain)}
             >
               <PlayPauseGlyph playing={running} height={17} />
               {running ? _('Pause') : _('Go On')}

@@ -2,10 +2,11 @@
 // queue itself is in crates/vieneu-tts; this runs it on a thread of its own,
 // with an Android service that keeps the app awake while it works.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 use tauri_plugin_native_bridge::{ExportServiceRequest, NativeBridgeExt, SaveAudioToMusicRequest};
 use vieneu_tts::install::Model;
@@ -42,6 +43,37 @@ fn snapshot(queue: &Queue) -> Snapshot {
 struct AppStudio<R: Runtime> {
     app: AppHandle<R>,
     queue: Arc<Queue>,
+    labels: Option<TimeLabels>,
+}
+
+/// How the notification says the time left, in the reader's language; `{h}`
+/// and `{m}` stand for hours and minutes.
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TimeLabels {
+    under_minute: String,
+    minutes: String,
+    hours: String,
+}
+
+/// Rounded the way the app shows it (src/pm/timeLeft.ts).
+fn time_left(seconds: f64, labels: &TimeLabels) -> String {
+    let minutes = (seconds / 60.0).ceil() as u64;
+    if minutes < 1 {
+        return labels.under_minute.clone();
+    }
+    // Past two hours, to ten minutes.
+    let minutes = match minutes {
+        m if m >= 120 => m.div_ceil(10) * 10,
+        m => m,
+    };
+    if minutes < 60 {
+        return labels.minutes.replace("{m}", &minutes.to_string());
+    }
+    labels
+        .hours
+        .replace("{h}", &(minutes / 60).to_string())
+        .replace("{m}", &(minutes % 60).to_string())
 }
 
 impl<R: Runtime> Studio for AppStudio<R> {
@@ -72,6 +104,10 @@ impl<R: Runtime> Studio for AppStudio<R> {
         let now = snapshot(&self.queue);
         if let Some(entry) = now.entries.iter().find(|entry| entry.active) {
             let percent = (entry.progress * 100.0) as u32;
+            let mut text = format!("{}/{} · {percent}%", entry.done_chapters, entry.chapters);
+            if let (Some(seconds), Some(labels)) = (entry.seconds_left, &self.labels) {
+                text = format!("{text} · {}", time_left(seconds, labels));
+            }
             let shown = self
                 .app
                 .native_bridge()
@@ -79,7 +115,7 @@ impl<R: Runtime> Studio for AppStudio<R> {
                     work: WORK.into(),
                     running: true,
                     title: entry.title.clone(),
-                    text: format!("{}/{} · {percent}%", entry.done_chapters, entry.chapters),
+                    text,
                     percent,
                     ..Default::default()
                 });
@@ -95,6 +131,12 @@ impl<R: Runtime> Studio for AppStudio<R> {
 #[tauri::command]
 pub async fn export_list(state: State<'_, ExportQueue>) -> Result<Snapshot, String> {
     Ok(snapshot(&state.0))
+}
+
+/// Words a second each model read on this phone.
+#[tauri::command]
+pub async fn export_speeds(state: State<'_, ExportQueue>) -> Result<HashMap<Model, f64>, String> {
+    Ok(state.0.speeds())
 }
 
 #[tauri::command]
@@ -123,12 +165,14 @@ pub async fn export_pause(state: State<'_, ExportQueue>) -> Result<Snapshot, Str
 pub async fn export_start<R: Runtime>(
     app: AppHandle<R>,
     state: State<'_, ExportQueue>,
+    labels: Option<TimeLabels>,
 ) -> Result<Snapshot, String> {
     let queue = state.0.clone();
     if queue.begin() {
         let studio = AppStudio {
             app: app.clone(),
             queue: queue.clone(),
+            labels,
         };
         std::thread::Builder::new()
             .name("mp3-export".into())
@@ -145,4 +189,24 @@ pub async fn export_start<R: Runtime>(
             .map_err(|e| e.to_string())?;
     }
     Ok(snapshot(&queue))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn says_the_time_left_roughly() {
+        let labels = TimeLabels {
+            under_minute: "<1".into(),
+            minutes: "{m}m".into(),
+            hours: "{h}h{m}".into(),
+        };
+        let say = |seconds| time_left(seconds, &labels);
+        assert_eq!(say(20.0), "1m");
+        assert_eq!(say(0.0), "<1");
+        assert_eq!(say(59.0 * 60.0), "59m");
+        assert_eq!(say(61.0 * 60.0), "1h1");
+        assert_eq!(say(131.0 * 60.0), "2h20");
+    }
 }

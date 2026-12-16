@@ -43,9 +43,19 @@ export interface ExportEntry {
   doneChapters: number;
   // 0..1
   progress: number;
+  wordsLeft: number;
+  // At the pace this phone showed; null before it read long enough.
+  secondsLeft: number | null;
   done: boolean;
   active: boolean;
   error: string | null;
+}
+
+// In the notification, in the reader's language; see timeLeft.ts.
+export interface TimeLabels {
+  underMinute: string;
+  minutes: string;
+  hours: string;
 }
 
 interface Snapshot {
@@ -58,7 +68,7 @@ interface ExportQueueState extends Snapshot {
   watch(): () => void;
   add(job: ExportJob, cover: string | null): Promise<void>;
   remove(id: string): Promise<void>;
-  start(): Promise<void>;
+  start(labels: TimeLabels): Promise<void>;
   pause(): Promise<void>;
 }
 
@@ -82,9 +92,18 @@ export const useExportQueue = create<ExportQueueState>((set) => ({
   },
   add: async (job, cover) => set(await invoke<Snapshot>('export_add', { job, cover })),
   remove: async (id) => set(await invoke<Snapshot>('export_remove', { id })),
-  start: async () => {
-    set(await invoke<Snapshot>('export_start'));
+  start: async (labels) => {
+    set(await invoke<Snapshot>('export_start', { labels }));
     await askForBackground();
   },
   pause: async () => set(await invoke<Snapshot>('export_pause')),
 }));
+
+// Words a second each voice set read on this phone.
+export const loadSpeeds = async (): Promise<Partial<Record<VieneuModel, number>>> => {
+  try {
+    return await invoke<Partial<Record<VieneuModel, number>>>('export_speeds');
+  } catch {
+    return {};
+  }
+};
