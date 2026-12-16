@@ -22,7 +22,7 @@ jobs:
         run: |
           set -o pipefail
           exec > >(tee -a /tmp/voices.log) 2>&1
-          pip install --break-system-packages -q huggingface_hub tokenizers numpy
+          pip install --break-system-packages -q huggingface_hub "tokenizers<1" numpy
           git clone -q https://github.com/zeroweight-ai/ZeroTTS /tmp/ZeroTTS
           git -C /tmp/ZeroTTS checkout -q caf0b23
           curl -fsSL -o /tmp/sea_g2p.bin https://raw.githubusercontent.com/pnnbao97/sea-g2p/b98ca19a1365662d70b06bf4e85dd97256629f65/python/sea_g2p/sea_g2p.bin
