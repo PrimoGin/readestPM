@@ -1,3 +1,4 @@
+- 1.4.1: bộ giọng Nhẹ giờ tải từ cùng chỗ với ZeroTTS và bộ Nặng
 - Giọng ZeroTTS: 8 giọng riêng (4 nữ, 4 nam), đọc offline, xuất MP3 được
 - Tải giọng từ GitHub của anh trước, máy chủ gốc chỉ dùng khi cần
 - Sao lưu bộ giọng đã tải ra tệp zip, nhập lại từ tệp mà không phải tải lại

@@ -18,8 +18,10 @@ use crate::voices;
 use crate::zero;
 
 /// Copies with 8-bit weights, made by this repository's "Nano voices" workflow.
+/// Kept as a second source while older versions of the app still use it.
 const NANO: &str = "https://github.com/PrimoGin/readestPM/releases/download/nano-v1";
-/// Copies of Turbo's and ZeroTTS's files, by the "Voices release" workflow.
+/// Copies of Turbo's and ZeroTTS's files, by the "Voices release" workflow, and
+/// of Nano's as `nano-<file>`.
 const MIRROR: &str = "https://github.com/PrimoGin/readestPM/releases/download/voices-v1";
 const ZERO: &str = "https://huggingface.co/zeroweight-ai/ZeroTTS/resolve/main";
 const ZERO_GGUF: &str = "https://huggingface.co/thuongvv/ZeroTTS-GGUF/resolve/main/gguf";
@@ -138,7 +140,7 @@ fn nano() -> Vec<Asset> {
         .iter()
         .zip(NANO_CHECKS)
         .map(|(file, check)| Asset {
-            urls: vec![format!("{NANO}/{file}")],
+            urls: vec![format!("{MIRROR}/nano-{file}"), format!("{NANO}/{file}")],
             path: file.into(),
             shared: false,
             check: Some(check),
