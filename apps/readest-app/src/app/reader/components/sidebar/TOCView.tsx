@@ -19,6 +19,7 @@ import { useBookDataStore } from '@/store/bookDataStore';
 import { useSidebarStore } from '@/store/sidebarStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { eventDispatcher } from '@/utils/event';
+import { getLocale } from '@/utils/misc';
 import { getChapterScreensVersion, subscribeChapterScreens } from '@/utils/chapterScreens';
 import {
   getLocationScreenPages,
@@ -35,7 +36,9 @@ import {
   TOCDisplayItem,
   TOCListItem,
 } from './TOCItem';
+import { listeningMinutes, useChapterStats } from '@/pm/chapterStats';
 import { pageFontFamily } from '@/pm/pageFont';
+import { formatDuration } from '@/utils/duration';
 import { PageThumbnailsRow } from './PageThumbnails';
 import {
   buildPageThumbnailRows,
@@ -266,6 +269,16 @@ const TOCView: React.FC<{
   // With Stable Page Numbers off, items and the current position count the
   // screen pages the footer shows.
   const isFixedLayout = useBookDataStore((s) => !!s.getBookData(bookKey)?.isFixedLayout);
+  const stats = useChapterStats(bookDoc, toc, activeHref, isSideBarVisible && !isFixedLayout);
+  const lengthOf = (item: TOCItem) => {
+    const words = stats?.get(item)?.words;
+    if (!words) return undefined;
+    const minutes = listeningMinutes(words, viewSettings?.ttsRate ?? 1);
+    return _('{{words}} words, {{time}} aloud', {
+      words: words.toLocaleString(getLocale()),
+      time: formatDuration(minutes, _),
+    });
+  };
   const screenPages = usesScreenPages(viewSettings, isFixedLayout, bookDoc.sections);
   const screensVersion = useSyncExternalStore(subscribeChapterScreens, getChapterScreensVersion);
   const locationScreenPages = useMemo(
@@ -527,6 +540,8 @@ const TOCView: React.FC<{
                 bookKey={bookKey}
                 flatItem={row}
                 activeHref={activeHref}
+                detail={lengthOf(row.item)}
+                isRead={stats?.get(row.item)?.read}
                 screenPage={
                   row.item.location ? locationScreenPages?.get(row.item.location) : undefined
                 }

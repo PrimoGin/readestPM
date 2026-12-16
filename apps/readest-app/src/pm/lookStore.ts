@@ -8,6 +8,8 @@ export type VoicesLook = 'rows' | 'grid' | 'card';
 export type ExportLook = 'list' | 'ring';
 export type Night = 'off' | 'on' | 'system' | 'hours';
 export type TextSize = 'small' | 'medium' | 'large';
+// `reading` is the font books are read in; `other` is the one in `fontName`.
+export type InterfaceFont = 'reading' | 'inter' | 'system' | 'other';
 
 export interface Look {
   bird: Bird;
@@ -22,6 +24,10 @@ export interface Look {
   voices: VoicesLook;
   export: ExportLook;
   textSize: TextSize;
+  font: InterfaceFont;
+  fontName: string;
+  // Readest's sign-in and cloud transfers are in the library's menu.
+  account: boolean;
   // The launcher icon shows the set's bird.
   iconFollows: boolean;
   // The first-run screen was seen.
@@ -39,6 +45,9 @@ export const DEFAULT_LOOK: Look = {
   voices: 'rows',
   export: 'list',
   textSize: 'medium',
+  font: 'reading',
+  fontName: 'Bitter',
+  account: false,
   iconFollows: true,
   welcomed: false,
 };

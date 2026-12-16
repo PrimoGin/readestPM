@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import React, { useCallback } from 'react';
-import { FiBookOpen } from 'react-icons/fi';
+import { FiBookOpen, FiCheck } from 'react-icons/fi';
 import { TOCItem } from '@/libs/document';
 import { useTranslation } from '@/hooks/useTranslation';
 import { getContentMd5 } from '@/utils/misc';
@@ -95,9 +95,14 @@ const TOCItemView = React.memo<{
   itemSize?: number;
   isActive: boolean;
   screenPage?: number;
+  detail?: string;
+  isRead?: boolean;
   onToggleExpand: (item: TOCItem) => void;
   onItemClick: (item: TOCItem) => void;
-}>(({ id, isFocused, flatItem, itemSize, isActive, screenPage, onToggleExpand, onItemClick }) => {
+}>((props) => {
+  const { id, isFocused, flatItem, itemSize, isActive, screenPage } = props;
+  const { detail, isRead, onToggleExpand, onItemClick } = props;
+  const _ = useTranslation();
   const { item, depth } = flatItem;
   const expandable = !!item.subitems || !!flatItem.hasPages;
 
@@ -164,7 +169,22 @@ const TOCItemView = React.memo<{
           {createExpanderIcon(flatItem.isExpanded || false)}
         </button>
       )}
-      <div className='ms-2 min-w-0 break-words'>{item.label}</div>
+      <div className='ms-2 min-w-0 break-words'>
+        <div className={clsx(isRead && 'text-base-content/65 eink:text-base-content')}>
+          {item.label}
+        </div>
+        {(detail || isRead) && (
+          <div className='text-base-content/60 eink:text-base-content mt-0.5 flex flex-wrap items-center gap-x-2 text-xs'>
+            {isRead && (
+              <span className='inline-flex items-center gap-1'>
+                <FiCheck size={13} aria-hidden='true' />
+                {_('Behind you')}
+              </span>
+            )}
+            {detail && <span>{detail}</span>}
+          </div>
+        )}
+      </div>
       {pageNumber !== null && (
         <div
           aria-hidden='true'
@@ -188,6 +208,10 @@ interface ListRowProps {
   activeHref: string | null;
   /** The screen page the item starts on, with Stable Page Numbers off. */
   screenPage?: number;
+  /** The chapter's length, below its name. */
+  detail?: string;
+  /** It lies before the reader's place. */
+  isRead?: boolean;
   onToggleExpand: (item: TOCItem) => void;
   onItemClick: (item: TOCItem) => void;
 }
@@ -200,6 +224,8 @@ export const StaticListRow: React.FC<ListRowProps> = ({
   itemSize,
   activeHref,
   screenPage,
+  detail,
+  isRead,
   onToggleExpand,
   onItemClick,
 }) => {
@@ -221,6 +247,8 @@ export const StaticListRow: React.FC<ListRowProps> = ({
         itemSize={itemSize}
         isActive={isActive}
         screenPage={screenPage}
+        detail={detail}
+        isRead={isRead}
         onToggleExpand={onToggleExpand}
         onItemClick={onItemClick}
       />

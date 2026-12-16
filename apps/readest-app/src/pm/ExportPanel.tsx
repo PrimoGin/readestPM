@@ -17,7 +17,7 @@ import { type BookText, openBookText } from './bookText';
 import { playableVoice, readerOf, useBookVoices, voiceForBook } from './bookVoices';
 import { type ExportChapter, useExportQueue } from './exportQueue';
 import { useLookStore } from './lookStore';
-import { BigButton, CheckMark, SwitchRow } from './ui';
+import { BigButton, CheckMark, Choices, SwitchRow } from './ui';
 
 // A path component on the phone: 80 characters leave room for the extension
 // and for what MediaStore adds to a duplicate name.
@@ -32,16 +32,45 @@ export const safeName = (name: string) =>
 export const chapterFileName = (number: number, count: number, title: string) =>
   `${String(number).padStart(Math.max(3, String(count).length), '0')} ${safeName(title)}.mp3`;
 
+export type Split = 'chapter' | 'ten' | 'one';
+const CHAPTERS_PER_FILE: Record<Split, number> = { chapter: 1, ten: 10, one: Infinity };
+
+// The file each of the chosen chapters goes into, in their order.
+export const planFiles = (
+  chosen: { number: number; title: string }[],
+  { split, count, bookTitle }: { split: Split; count: number; bookTitle: string },
+  groupTitle: (first: number, last: number) => string,
+): { fileName: string; fileTitle: string | null }[] => {
+  const size = CHAPTERS_PER_FILE[split];
+  const pad = (n: number) => String(n).padStart(Math.max(3, String(count).length), '0');
+  return chosen.map(({ number, title }, i) => {
+    if (split === 'chapter') {
+      return { fileName: chapterFileName(number, count, title), fileTitle: null };
+    }
+    const start = split === 'one' ? 0 : i - (i % size);
+    const first = chosen[start]!.number;
+    const last = chosen[Math.min(start + size, chosen.length) - 1]!.number;
+    const range = first === last ? pad(first) : `${pad(first)}-${pad(last)}`;
+    return {
+      fileName: `${range} ${safeName(bookTitle)}.mp3`,
+      fileTitle: groupTitle(first, last),
+    };
+  });
+};
+
 const FORM_KEY = 'pmExportForm';
 interface Form {
-  single: boolean;
+  split: Split;
   tags: boolean;
 }
 const loadForm = (): Form => {
+  const form: Form = { split: 'chapter', tags: true };
   try {
-    return { single: false, tags: true, ...JSON.parse(localStorage.getItem(FORM_KEY) ?? '{}') };
+    const { single, ...stored } = JSON.parse(localStorage.getItem(FORM_KEY) ?? '{}');
+    // Before 1.1 there was only a switch for one file.
+    return { ...form, ...(single && { split: 'one' }), ...stored };
   } catch {
-    return { single: false, tags: true };
+    return form;
   }
 };
 
@@ -123,35 +152,48 @@ const ExportPanel: React.FC<{
   const first = chosen[0] ? numberOf(chosen[0]) : 1;
   const last = chosen.length ? numberOf(chosen[chosen.length - 1]!) : 1;
 
+  const titleOf = (chapter: DownloadChapter) => chapter.label.trim() || String(numberOf(chapter));
+  const bookTitle = formatTitle(book.title);
+  const filesFor = (list: DownloadChapter[]) =>
+    planFiles(
+      list.map((chapter) => ({ number: numberOf(chapter), title: titleOf(chapter) })),
+      { split: form.split, count: chapters.length, bookTitle },
+      (from, to) =>
+        from === to
+          ? _('{{title}}, chapter {{number}}', { title: bookTitle, number: from })
+          : _('{{title}}, chapters {{first}} to {{last}}', {
+              title: bookTitle,
+              first: from,
+              last: to,
+            }),
+    );
+
   const queue = async () => {
     if (!text || !voice || !appService || prepared !== null) return;
     setPrepared(0);
     try {
       const ready: ExportChapter[] = [];
-      for (const chapter of chosen) {
-        const number = numberOf(chapter);
-        const title = chapter.label.trim() || String(number);
+      const files = filesFor(chosen);
+      for (const [i, chapter] of chosen.entries()) {
         ready.push({
-          number,
-          title,
-          fileName: chapterFileName(number, chapters.length, title),
+          number: numberOf(chapter),
+          title: titleOf(chapter),
+          ...files[i]!,
           texts: await text.textOf(chapter),
         });
         setPrepared(ready.length);
       }
-      const title = formatTitle(book.title);
       const cover = getCoverFilename(book);
       const hasCover = form.tags && (await appService.exists(cover, 'Books'));
       await add(
         {
           bookHash: hash,
-          title,
+          title: bookTitle,
           author: formatAuthors(book.author),
-          folder: `readestPM/${safeName(title)}`,
+          folder: `readestPM/${safeName(bookTitle)}`,
           model: voice.model,
           voice: voice.readerId,
           tags: form.tags,
-          singleFile: form.single ? `${safeName(title)} ${first}-${last}.mp3` : null,
           chapters: ready,
         },
         hasCover ? await appService.resolveFilePath(cover, 'Books') : null,
@@ -189,8 +231,8 @@ const ExportPanel: React.FC<{
   }
 
   const share = chapters.length ? chosen.length / chapters.length : 0;
-  const example = chosen[0] ?? chapters[0];
-  const exampleNumber = example ? numberOf(example) : 1;
+  const files = filesFor(chosen.length ? chosen : chapters.slice(0, CHAPTERS_PER_FILE[form.split]));
+  const fileCount = new Set(files.map(({ fileName }) => fileName)).size;
   const listHeight = Math.min(chapters.length, 6.5) * ROW_HEIGHT;
 
   return (
@@ -363,12 +405,18 @@ const ExportPanel: React.FC<{
       )}
 
       <div className='pm-card px-4 py-1.5'>
-        <SwitchRow
-          label={_('One File')}
-          detail={_('Off: one file per chapter')}
-          checked={form.single}
-          onChange={(single) => changeForm({ single })}
-        />
+        <div className='pt-2.5'>
+          <Choices<Split>
+            label={_('MP3 Files')}
+            value={form.split}
+            options={[
+              { value: 'chapter', label: _('One per chapter') },
+              { value: 'ten', label: _('10 chapters each') },
+              { value: 'one', label: _('One file') },
+            ]}
+            onChange={(split) => changeForm({ split })}
+          />
+        </div>
         <SwitchRow
           label={_('Add cover and chapter names')}
           detail={_('In the right order in any music app')}
@@ -376,17 +424,15 @@ const ExportPanel: React.FC<{
           onChange={(tags) => changeForm({ tags })}
         />
       </div>
-      {example && (
+      {files[0] && (
         <div className='pm-card px-4 py-3.5'>
-          <small className='block'>{_('Saved as')}</small>
-          <b className='block truncate'>
-            {form.single
-              ? `${safeName(formatTitle(book.title))} ${first}-${last}.mp3`
-              : chapterFileName(exampleNumber, chapters.length, example.label)}
-          </b>
-          <small className='block truncate'>
-            {`Music/readestPM/${safeName(formatTitle(book.title))}`}
+          <small className='block'>
+            {chosen.length
+              ? _('{{count}} files, the first one', { count: fileCount })
+              : _('Saved as')}
           </small>
+          <b className='block truncate'>{files[0].fileName}</b>
+          <small className='block truncate'>{`Music/readestPM/${safeName(bookTitle)}`}</small>
         </div>
       )}
       {(chosen.length > 0 || prepared !== null) && (

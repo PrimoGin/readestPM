@@ -124,7 +124,7 @@ const SectionInfo: React.FC<SectionInfoProps> = ({
       />
       <div
         className={clsx(
-          'sectioninfo absolute flex items-center overflow-hidden font-sans',
+          'sectioninfo absolute flex items-center overflow-hidden pm-page-info font-sans',
           // A lifted band overlaps the notch mask (z-10) and must win as the
           // later sibling — z-auto would lose to any positive z. Only when
           // lifted: an unconditional z-10 also covers the desktop HeaderBar

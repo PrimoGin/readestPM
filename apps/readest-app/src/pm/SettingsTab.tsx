@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { setAboutDialogVisible } from '@/components/AboutWindow';
 import { useEnv } from '@/context/EnvContext';
 import { useKeyDownActions } from '@/hooks/useKeyDownActions';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -107,7 +108,7 @@ const LinkRow: React.FC<{
 const SettingsTab: React.FC = () => {
   const _ = useTranslation();
   const { appService } = useEnv();
-  const { look } = useLookStore();
+  const { look, change } = useLookStore();
   const { auto, setAuto } = useAppUpdate();
   const { setSettingsDialogOpen } = useSettingsStore();
   const { getGlobalRules } = useProofreadStore();
@@ -157,17 +158,28 @@ const SettingsTab: React.FC = () => {
           detail={_('Reading screen, fonts, backup, sync')}
           onClick={() => setSettingsDialogOpen(true)}
         />
+        <LinkRow
+          title={_('About readestPM')}
+          detail={_('Version, source code')}
+          onClick={() => setAboutDialogVisible(true)}
+        />
       </div>
-      {appService?.isAndroidApp && (
-        <div className='pm-card px-4 py-1.5'>
+      <div className='pm-card px-4 py-1.5'>
+        <SwitchRow
+          label={_('Readest Account')}
+          detail={_('Show Sign In and Cloud File Transfers in the menu')}
+          checked={look.account}
+          onChange={(account) => change({ account })}
+        />
+        {appService?.isAndroidApp && (
           <SwitchRow
             label={_('Look for new versions')}
             detail={_('A dot on this tab shows when there is one')}
             checked={auto}
             onChange={setAuto}
           />
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 };

@@ -1,3 +1,4 @@
+import { create } from 'zustand';
 import type { ViewSettings } from '@/types/book';
 import { getBaseFontFamily } from '@/utils/style';
 
@@ -17,3 +18,36 @@ export const pageFontFamily = (docs: Document[], settings: ViewSettings): string
   const own = longest?.ownerDocument.defaultView?.getComputedStyle(longest).fontFamily;
   return own ? `${own}, ${base}` : base;
 };
+
+const KEY = 'pmPageFont';
+
+// The last page's font, and the reader's setting it was seen under: after a
+// change of the setting it says nothing any more.
+interface Seen {
+  family: string;
+  setting: string;
+}
+
+const load = (): Seen | null => {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? 'null') as Seen | null;
+  } catch {
+    return null;
+  }
+};
+
+interface PageFontState {
+  seen: Seen | null;
+  see(docs: Document[], settings: ViewSettings): void;
+}
+
+export const usePageFont = create<PageFontState>((set, get) => ({
+  seen: load(),
+  see: (docs, settings) => {
+    const seen = { family: pageFontFamily(docs, settings), setting: getBaseFontFamily(settings) };
+    const before = get().seen;
+    if (before?.family === seen.family && before.setting === seen.setting) return;
+    localStorage.setItem(KEY, JSON.stringify(seen));
+    set({ seen });
+  },
+}));

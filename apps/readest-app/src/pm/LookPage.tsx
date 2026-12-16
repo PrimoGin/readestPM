@@ -1,10 +1,18 @@
 import React from 'react';
 import { useTranslation } from '@/hooks/useTranslation';
+import { useCustomFontStore } from '@/store/customFontStore';
 import { useThemeStore } from '@/store/themeStore';
 import { type Bird, BIRDS, shadesOf } from './birds';
-import { type ExportLook, type Night, type ShelfLook, useLookStore } from './lookStore';
+import {
+  type ExportLook,
+  type InterfaceFont,
+  type Night,
+  type ShelfLook,
+  useLookStore,
+} from './lookStore';
 import type { TextSize, VoicesLook } from './lookStore';
 import { Choices, Switch } from './ui';
+import { INTERFACE_FONTS } from './useInterfaceFont';
 import { iconBirdOf } from './useLook';
 
 const ICON_GROUNDS: Record<Bird, string> = {
@@ -82,6 +90,14 @@ const LookPage: React.FC = () => {
   const _ = useTranslation();
   const { look, change } = useLookStore();
   const isDarkMode = useThemeStore((state) => state.isDarkMode);
+  const ownFonts = useCustomFontStore((state) => state.fonts);
+  const fontNames = [
+    ...new Set([
+      ...ownFonts.filter((font) => !font.deletedAt).map(({ family, name }) => family || name),
+      ...INTERFACE_FONTS,
+      look.fontName,
+    ]),
+  ];
   const { accents } = shadesOf(look.bird, look.ground, isDarkMode);
 
   return (
@@ -141,6 +157,31 @@ const LookPage: React.FC = () => {
         ]}
         onChange={(textSize) => change({ textSize })}
       />
+      <Choices<InterfaceFont>
+        label={_('Interface Font')}
+        value={look.font}
+        options={[
+          { value: 'reading', label: _('Like the Book') },
+          { value: 'inter', label: 'Inter' },
+          { value: 'system', label: _('Like the Phone') },
+          { value: 'other', label: _('Another Font') },
+        ]}
+        onChange={(font) => change({ font })}
+      />
+      {look.font === 'other' && (
+        <select
+          className='pm-select -mt-2 mb-4 !max-w-none w-full'
+          aria-label={_('Interface Font')}
+          value={look.fontName}
+          onChange={(event) => change({ fontName: event.target.value })}
+        >
+          {fontNames.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
+      )}
       <Choices<'color' | 'white'>
         label={_('Background')}
         value={look.ground}

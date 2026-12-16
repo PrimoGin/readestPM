@@ -806,7 +806,7 @@ const actionItems = [
   },
   {
     id: 'action.about',
-    labelKey: _('About Readest'),
+    labelKey: _('About readestPM'),
     keywords: ['about', 'readest', 'version', 'info'],
   },
   {

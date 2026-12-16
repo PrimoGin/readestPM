@@ -14,6 +14,7 @@ import { initSystemThemeListener, loadDataTheme } from '@/store/themeStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useCustomTextureStore } from '@/store/customTextureStore';
 import { useSafeAreaInsets } from '@/hooks/useSafeAreaInsets';
+import { useInterfaceFont } from '@/pm/useInterfaceFont';
 import { useSettingsSync } from '@/hooks/useSettingsSync';
 import { useSystemSelectionMenu } from '@/hooks/useSystemSelectionMenu';
 import { useDefaultIconSize } from '@/hooks/useResponsiveSize';
@@ -124,6 +125,7 @@ const Providers = ({ children }: { children: React.ReactNode }) => {
   } = useAppLockStore();
   const iconSize = useDefaultIconSize();
   const [showTelemetryConsent, setShowTelemetryConsent] = useState(false);
+  useInterfaceFont();
   useSafeAreaInsets(); // Initialize safe area insets
   useSettingsSync(); // Adopt global settings broadcast by other windows (#4580)
   useSystemSelectionMenu(); // Let iOS copy selected app text (#8045)

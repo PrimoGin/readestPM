@@ -15,6 +15,7 @@ import SupportLinks from './SupportLinks';
 import LegalLinks from './LegalLinks';
 import Dialog from './Dialog';
 import Link from './Link';
+import About from '@/pm/About';
 
 export const setAboutDialogVisible = (visible: boolean) => {
   const dialog = document.getElementById('about_window');
@@ -136,8 +137,10 @@ export const AboutWindow = () => {
   // Mobile users can't select the version string to paste it into a bug
   // report (#5285), so tapping the label copies it. The label itself stays
   // localized; the copied string is locale-neutral and names the app first.
-  const handleCopyVersion = async () => {
-    const copied = await writeTextToClipboard(`Readest ${getAppVersion()} (${browserInfo})`);
+  const handleCopyVersion = async (
+    text: string = `Readest ${getAppVersion()} (${browserInfo})`,
+  ) => {
+    const copied = await writeTextToClipboard(text);
     if (!copied) return;
     eventDispatcher.dispatch('toast', {
       type: 'info',
@@ -151,11 +154,14 @@ export const AboutWindow = () => {
     <Dialog
       id='about_window'
       isOpen={isOpen}
-      title={_('About Readest')}
+      title={appService?.isAndroidApp ? _('About readestPM') : _('About Readest')}
       onClose={handleClose}
       boxClassName='sm:w-[480px]! sm:max-w-(--breakpoint-sm)! sm:h-auto'
     >
-      {isOpen && (
+      {isOpen && appService?.isAndroidApp && (
+        <About webview={browserInfo} onCopy={handleCopyVersion} />
+      )}
+      {isOpen && !appService?.isAndroidApp && (
         <div className='about-content flex flex-col items-center justify-center gap-4 pb-10 sm:pb-0'>
           <div className='flex flex-1 flex-col items-center justify-end gap-2 px-8 py-2'>
             <div className='mb-2 mt-6'>
@@ -167,7 +173,7 @@ export const AboutWindow = () => {
                 type='button'
                 title={_('Copy')}
                 className='text-neutral-content text-center text-sm'
-                onClick={handleCopyVersion}
+                onClick={() => handleCopyVersion()}
               >
                 {versionInfo}
               </button>

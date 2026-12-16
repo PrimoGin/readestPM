@@ -11,7 +11,9 @@ export interface ExportChapter {
   // Place in the whole book, from 1.
   number: number;
   title: string;
+  // Chapters in a row with the same name share one file, called `fileTitle`.
   fileName: string;
+  fileTitle: string | null;
   texts: string[];
 }
 
@@ -25,7 +27,6 @@ export interface ExportJob {
   // Without the model's prefix.
   voice: string;
   tags: boolean;
-  singleFile: string | null;
   chapters: ExportChapter[];
 }
 

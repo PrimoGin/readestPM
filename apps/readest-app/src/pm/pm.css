@@ -1,5 +1,7 @@
 /* readestPM's own screens. The colors come from useLook; on the reading screen
    they fall back to the theme's. */
+/* Same order as globals.css, whichever of the two loads first. */
+@layer theme, base, components, utilities;
 @property --pm-x {
   syntax: '<length>';
   inherits: true;

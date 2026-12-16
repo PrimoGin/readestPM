@@ -462,6 +462,19 @@
     visibility: hidden;
   }
 
+  /* The lines around a page keep the app's own font, whatever the menus use. */
+  .pm-page-info {
+    --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  }
+
+  /* readestPM's library: a menu stands out from the page under it. */
+  [data-pm-text] .dropdown-content {
+    background-color: var(--pm-surface);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--color-base-content) 22%, transparent),
+      0 12px 32px rgb(0 0 0 / 0.35);
+  }
+
   .dropdown-content {
     @apply bg-base-100;
     padding: 10px;

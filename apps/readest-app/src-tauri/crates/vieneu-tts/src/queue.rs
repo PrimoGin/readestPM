@@ -18,7 +18,11 @@ pub struct Chapter {
     /// Place in the whole book, from 1.
     pub number: u32,
     pub title: String,
+    /// Chapters in a row with the same name share one file.
     pub file_name: String,
+    /// What a music player calls a shared file.
+    #[serde(default)]
+    pub file_title: Option<String>,
     /// Read one after the other.
     pub texts: Vec<String>,
 }
@@ -35,9 +39,17 @@ pub struct Job {
     pub voice: String,
     /// Write names and cover into the files.
     pub tags: bool,
-    /// All chapters in one file of this name.
+    /// All chapters in one file of this name; only in jobs from before 1.1.
+    #[serde(default)]
     pub single_file: Option<String>,
     pub chapters: Vec<Chapter>,
+}
+
+impl Job {
+    fn file_of(&self, chapter: usize) -> Option<&String> {
+        let chapter = self.chapters.get(chapter)?;
+        Some(self.single_file.as_ref().unwrap_or(&chapter.file_name))
+    }
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -246,9 +258,9 @@ impl Queue {
                 write_json(&dir.join(PROGRESS), &progress)?;
                 studio.changed();
             }
-            let last = progress.chapter + 1 == job.chapters.len();
-            if progress.bytes > 0 && (job.single_file.is_none() || last) {
-                let name = job.single_file.as_ref().unwrap_or(&chapter.file_name);
+            let name = job.file_of(progress.chapter).unwrap_or(&chapter.file_name);
+            let last = job.file_of(progress.chapter + 1) != Some(name);
+            if progress.bytes > 0 && last {
                 studio.publish(&audio, name, &job.folder)?;
                 let _ = fs::remove_file(&audio);
                 progress.bytes = 0;
@@ -323,7 +335,11 @@ fn tag(job: &Job, chapter: &Chapter, cover: &Path) -> Vec<u8> {
     };
     let mut frames = Vec::new();
     let single = job.single_file.is_some();
-    let title = if single { &job.title } else { &chapter.title };
+    let title = match &chapter.file_title {
+        _ if single => &job.title,
+        Some(shared) => shared,
+        None => &chapter.title,
+    };
     words(&mut frames, b"TIT2", title);
     words(&mut frames, b"TALB", &job.title);
     if !job.author.is_empty() {
@@ -415,6 +431,7 @@ mod tests {
                     number: i as u32 + 12,
                     title: format!("Chương {}", i + 12),
                     file_name: format!("{}.mp3", i + 12),
+                    file_title: None,
                     texts: texts.iter().map(|t| t.to_string()).collect(),
                 })
                 .collect(),
@@ -518,6 +535,36 @@ mod tests {
         let size = bytes[6..10].iter().fold(0, |n, b| n << 7 | *b as usize);
         assert_eq!(size + 10 + 2, bytes.len());
         assert!(bytes.windows(4).any(|w| w == b"APIC"));
+    }
+
+    #[test]
+    fn chapters_share_files_in_groups_across_a_pause() {
+        let queue = queue("groups");
+        let mut job = job("A", &[&["1"], &["2"], &["3"], &["…"], &["5"]]);
+        job.tags = true;
+        for (i, chapter) in job.chapters.iter_mut().enumerate() {
+            chapter.file_name = format!("nhóm {}.mp3", i / 2 + 1);
+            chapter.file_title = Some(format!("Nhóm {}", i / 2 + 1));
+        }
+        queue.add(&job, None).unwrap();
+        let fake = Fake {
+            pauses_after: Some(("1", &queue)),
+            ..Fake::default()
+        };
+        run(&queue, &fake);
+        assert!(fake.published.lock().unwrap().is_empty());
+        let fake = Fake::default();
+        run(&queue, &fake);
+        let published = fake.published.lock().unwrap();
+        let names: Vec<_> = published.iter().map(|p| p.1.as_str()).collect();
+        assert_eq!(names, ["nhóm 1.mp3", "nhóm 2.mp3", "nhóm 3.mp3"]);
+        for ((_, _, bytes), end) in published.iter().zip([&b"12"[..], b"3", b"5"]) {
+            // One tag at the start, then the sound of the whole group.
+            let size = bytes[6..10].iter().fold(0, |n, b| n << 7 | *b as usize);
+            assert_eq!(&bytes[size + 10..], end);
+        }
+        let title: Vec<u8> = "Nhóm 1".encode_utf16().flat_map(u16::to_le_bytes).collect();
+        assert!(published[0].2.windows(title.len()).any(|w| w == title));
     }
 
     #[test]

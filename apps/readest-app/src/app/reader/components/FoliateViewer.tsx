@@ -70,6 +70,7 @@ import {
 import { applyScrollableStyle, applyTableTouchScroll } from '@/utils/scrollable';
 import { bindInlineEventHandlers } from '@/utils/inlineEventHandlers';
 import { classifyAndTagStandaloneDiagrams } from '@/utils/imageClassifier';
+import { PageFontWatcher } from '@/pm/useInterfaceFont';
 import { mountAdditionalFonts, mountCustomFont } from '@/styles/fonts';
 import { mountDarkMonochromeFilter, mountWhiteTransparencyFilter } from '@/utils/imageBackground';
 import { layoutWarichu, relayoutWarichu } from '@/utils/warichu';
@@ -1737,6 +1738,7 @@ const FoliateViewer: React.FC<{
 
   return (
     <>
+      <PageFontWatcher bookKey={bookKey} />
       <ImageContextMenu bookKey={bookKey} />
       {selectedImage && (
         <ImageViewer

@@ -179,5 +179,7 @@
   "{{count}} voices, quick_one": "{{count}} voice, quick",
   "{{count}} voices, quick_other": "{{count}} voices, quick",
   "{{count}} words_one": "{{count}} word",
-  "{{count}} words_other": "{{count}} words"
+  "{{count}} words_other": "{{count}} words",
+  "{{count}} files, the first one_one": "Saved as",
+  "{{count}} files, the first one_other": "{{count}} files, the first one"
 }
