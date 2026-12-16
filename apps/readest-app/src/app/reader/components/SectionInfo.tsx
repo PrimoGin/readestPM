@@ -20,6 +20,7 @@ import {
   isChromeStyled,
 } from '../utils/headerFooterStyle';
 import { useBookDataStore } from '@/store/bookDataStore';
+import { useBookPageFont } from '@/pm/pageFont';
 
 interface SectionInfoProps {
   bookKey: string;
@@ -60,6 +61,15 @@ const SectionInfo: React.FC<SectionInfoProps> = ({
   const getBookData = useBookDataStore((s) => s.getBookData);
   const viewSettings = getViewSettings(bookKey)!;
   const bookData = getBookData(bookKey);
+  // The chapter line is set in the font of the text under it.
+  const pageFont = useBookPageFont(
+    () =>
+      getView(bookKey)
+        ?.renderer.getContents?.()
+        .map(({ doc }) => doc) ?? [],
+    viewSettings,
+    section,
+  );
   const topInset = Math.max(
     gridInsets.top,
     appService?.isAndroidApp && systemUIVisible ? statusBarHeight / 2 : 0,
@@ -145,6 +155,7 @@ const SectionInfo: React.FC<SectionInfoProps> = ({
         {...getBookDataAttributes(bookData?.book?.title, bookData?.book?.metadata)}
         style={{
           fontSize: `${fontSize}px`,
+          ...(pageFont ? { fontFamily: pageFont } : {}),
           ...(textColor ? { color: textColor } : {}),
           ...(isVertical
             ? {

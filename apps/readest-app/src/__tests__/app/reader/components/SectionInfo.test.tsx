@@ -12,6 +12,8 @@ let currentBookData:
     }
   | undefined;
 let currentMarginTopPx = 44;
+let currentFontSettings: Record<string, string> = {};
+let currentPage: Document | null = null;
 
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ appService: { isAndroidApp: false, isMobile: true } }),
@@ -24,8 +26,9 @@ vi.mock('@/store/themeStore', () => ({
 vi.mock('@/store/readerStore', () => ({
   useReaderStore: () => ({
     hoveredBookKey: '',
-    getView: () => null,
-    getViewSettings: () => ({ marginTopPx: currentMarginTopPx }),
+    getView: () =>
+      currentPage ? { renderer: { getContents: () => [{ doc: currentPage }] } } : null,
+    getViewSettings: () => ({ marginTopPx: currentMarginTopPx, ...currentFontSettings }),
     setHoveredBookKey: vi.fn(),
   }),
 }));
@@ -47,6 +50,8 @@ vi.mock('@/hooks/useTranslation', () => ({
 afterEach(() => {
   currentBookData = undefined;
   currentMarginTopPx = 44;
+  currentFontSettings = {};
+  currentPage = null;
   clearBookProgress('book-1');
 });
 
@@ -90,6 +95,34 @@ describe('SectionInfo title', () => {
 
     act(() => setPagePreview('book-1', null));
     expect(title()).toBe('Chapter 1');
+  });
+});
+
+describe('SectionInfo title font', () => {
+  it('sets the chapter line in the font of the text under it', () => {
+    currentFontSettings = {
+      serifFont: 'Bitter',
+      sansSerifFont: 'Roboto',
+      monospaceFont: 'Consolas',
+      defaultFont: 'Sans-serif',
+      defaultCJKFont: 'LXGW WenKai',
+    };
+    const text = document.createElement('p');
+    text.style.fontFamily = 'Literata';
+    text.textContent = 'Lý Tra không dám đến gần, đành lặng lẽ vòng ra phía sau lều.';
+    document.body.append(text);
+    currentPage = document;
+    turnInto('Chương 1 : Ly Hương.');
+    const { container } = render(<SectionInfo {...baseProps} />);
+    const line = container.querySelector('.sectioninfo') as HTMLElement;
+    expect(line.style.fontFamily).toMatch(/^"?Literata"?, "?Roboto"?/);
+    text.remove();
+  });
+
+  it('keeps the app font while the reader has no font setting', () => {
+    turnInto('Chương 1');
+    const { container } = render(<SectionInfo {...baseProps} />);
+    expect((container.querySelector('.sectioninfo') as HTMLElement).style.fontFamily).toBe('');
   });
 });
 
