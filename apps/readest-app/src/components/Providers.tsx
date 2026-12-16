@@ -15,6 +15,7 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { useCustomTextureStore } from '@/store/customTextureStore';
 import { useSafeAreaInsets } from '@/hooks/useSafeAreaInsets';
 import { useInterfaceFont } from '@/pm/useInterfaceFont';
+import ThemedPickers from '@/pm/ThemedPickers';
 import { useSettingsSync } from '@/hooks/useSettingsSync';
 import { useSystemSelectionMenu } from '@/hooks/useSystemSelectionMenu';
 import { useDefaultIconSize } from '@/hooks/useResponsiveSize';
@@ -284,6 +285,7 @@ const Providers = ({ children }: { children: React.ReactNode }) => {
                 />
                 {showAppLockScreen && <AppLockScreen />}
                 <WindowOutline />
+                <ThemedPickers />
               </CommandPaletteProvider>
             </DropdownProvider>
           </SyncProvider>

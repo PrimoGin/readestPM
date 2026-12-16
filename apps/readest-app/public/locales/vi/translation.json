@@ -3381,5 +3381,7 @@
   "Done, {{count}} chapters missing. Tap to try them again._other": "Xong, thiếu {{count}} chương. Chạm để tải lại.",
   "Done. Tap to add it to the bookshelf.": "Xong. Chạm để thêm vào kệ sách.",
   "Cartoon": "Hoạt hình",
-  "Commentary": "Bình luận"
+  "Commentary": "Bình luận",
+  "{{label}}, hour": "{{label}}, giờ",
+  "{{label}}, minute": "{{label}}, phút"
 }

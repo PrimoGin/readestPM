@@ -70,21 +70,52 @@ export const BirdPicker: React.FC = () => {
   );
 };
 
+const HOURS = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0'));
+const MINUTES = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0'));
+
+// Hour and minute as two of the app's own pickers: Android's clock dialog does
+// not take the app's colors.
 const TimeField: React.FC<{ label: string; value: string; onChange: (time: string) => void }> = ({
   label,
   value,
   onChange,
-}) => (
-  <label className='min-w-0 flex-1'>
-    <small className='block ps-1'>{label}</small>
-    <input
-      type='time'
-      className='pm-input'
-      value={value}
-      onChange={(event) => event.target.value && onChange(event.target.value)}
-    />
-  </label>
-);
+}) => {
+  const _ = useTranslation();
+  const [hour = '00', minute = '00'] = value.split(':');
+  const minutes = MINUTES.includes(minute) ? MINUTES : [...MINUTES, minute].sort();
+  return (
+    <div className='min-w-0 flex-1'>
+      <small className='block ps-1'>{label}</small>
+      <div className='flex items-center gap-1'>
+        <select
+          className='pm-select min-w-0 flex-1'
+          aria-label={_('{{label}}, hour', { label })}
+          value={hour}
+          onChange={(event) => onChange(`${event.target.value}:${minute}`)}
+        >
+          {HOURS.map((h) => (
+            <option key={h} value={h}>
+              {h}
+            </option>
+          ))}
+        </select>
+        <b aria-hidden='true'>:</b>
+        <select
+          className='pm-select min-w-0 flex-1'
+          aria-label={_('{{label}}, minute', { label })}
+          value={minute}
+          onChange={(event) => onChange(`${hour}:${event.target.value}`)}
+        >
+          {minutes.map((m) => (
+            <option key={m} value={m}>
+              {m}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+  );
+};
 
 const LookPage: React.FC = () => {
   const _ = useTranslation();

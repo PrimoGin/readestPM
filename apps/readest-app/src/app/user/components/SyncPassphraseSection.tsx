@@ -7,6 +7,7 @@ import { clearVerificationSample, ensurePassphraseUnlocked } from '@/services/sy
 import { replicaSyncClient } from '@/libs/replicaSyncClient';
 import { isSyncError } from '@/libs/errors';
 import { useSettingsStore } from '@/store/settingsStore';
+import { askInApp } from '@/pm/askInApp';
 
 type SyncPassphraseStatus = 'loading' | 'unset' | 'set' | 'error';
 
@@ -76,13 +77,10 @@ export function SyncPassphraseSection() {
   };
 
   const handleForget = async () => {
-    if (
-      !confirm(
-        _(
-          'This permanently deletes the encrypted credentials we sync (e.g., OPDS catalog passwords) on every device. Local copies are preserved. You will need to re-enter the sync passphrase or set a new one. Continue?',
-        ),
-      )
-    ) {
+    const question = _(
+      'This permanently deletes the encrypted credentials we sync (e.g., OPDS catalog passwords) on every device. Local copies are preserved. You will need to re-enter the sync passphrase or set a new one. Continue?',
+    );
+    if (!(await (askInApp(question) ?? confirm(question)))) {
       return;
     }
     setBusy(true);

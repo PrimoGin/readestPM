@@ -16,6 +16,7 @@ import {
 import { invoke, convertFileSrc } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open as openDialog, save as saveDialog, ask } from '@tauri-apps/plugin-dialog';
+import { askInApp } from '@/pm/askInApp';
 import {
   join,
   basename,
@@ -1098,6 +1099,9 @@ export class NativeAppService extends BaseAppService {
   }
 
   async ask(message: string): Promise<boolean> {
+    // readestPM: in the app's own colors on Android.
+    const inApp = askInApp(message);
+    if (inApp) return await inApp;
     return await ask(message);
   }
 
