@@ -31,7 +31,7 @@ Trong 1.4.4:
 - **Công tắc Giữ màn hình sáng** trong Hàng chờ (`look.exportScreenOn`, mặc định tắt). Khi bật và đang xuất, `src/pm/keepScreenOn.ts` gọi `set_screen_wake_lock`, nay có bản Android trong `NativeBridgePlugin.kt` (`FLAG_KEEP_SCREEN_ON`). Chỉ giữ khi đang ở các tab của readestPM (PmShell); mở sách đọc thì theo cài đặt của màn đọc.
 - Test: `src/__tests__/pm/export-resume.test.ts`, `time-left.test.ts`; Rust `queue::tests::knows_when_the_app_was_closed_under_it`, `a_failure_is_not_retried_by_itself`.
 
-Kho giọng: release `voices-v1` (pre-release) có ZeroTTS, Turbo, 25 giọng, `sea_g2p.bin`, `LICENSES.txt` và các file `nano-*`. Release `nano-v1` không còn dùng; anh Sơn tự xoá vì phiên làm việc không được phép xoá release. Thay đổi release chỉ làm qua workflow (ví dụ `.github/workflows/voices-nano.yml` trên nhánh `voices-nano`).
+Kho giọng: release `voices-v1` (pre-release) có ZeroTTS, Turbo, 25 giọng, `sea_g2p.bin`, `LICENSES.txt` và các file `nano-*`. Release `nano-v1` và tag của nó đã được anh Sơn xoá (16/12/2026). Thay đổi release chỉ làm qua workflow (ví dụ `.github/workflows/voices-nano.yml` trên nhánh `voices-nano`).
 
 ## 1. Bối cảnh
 
@@ -63,8 +63,7 @@ Kiểm tra trên máy làm việc: `tsc`, Biome, toàn bộ vitest (19.390 test)
 3. Cần anh Sơn thử trên máy: tải truyện khi tắt màn hình, xuất MP3 khi tắt màn hình (kể cả lúc đang tải truyện), "Tải truyện này" trong Kho truyện, đổi icon khi rời app, tốc độ ZeroTTS, sao lưu rồi nhập lại giọng.
 4. Trang cần trình duyệt để hiện nội dung vẫn phải mở app mới tải được.
 5. Chưa thử trên máy thật: khung chọn mới của 1.4.2 trên WebView của Huawei, giọng ZeroTTS khi nghe sách, phông dòng tên chương, ô chọn chương và màn Bộ nhớ của 1.4.3 (nhất là xóa MP3 trong Music và bộ nhớ đệm trình duyệt, chỉ biên dịch trong GitHub Actions). Của 1.4.4: thời gian dự kiến có sát thực tế không, tự xuất tiếp sau khi máy đóng app, công tắc giữ màn hình sáng qua 卓易通 (code Rust phần Android và Kotlin chỉ biên dịch trong GitHub Actions).
-6. Release `nano-v1` chờ anh Sơn tự xoá.
-7. Nếu anh muốn, số trang ở chân trang cũng có thể theo phông chữ đọc như dòng tên chương.
+6. Nếu anh muốn, số trang ở chân trang cũng có thể theo phông chữ đọc như dòng tên chương.
 
 ## 7. Build và ký APK
 
