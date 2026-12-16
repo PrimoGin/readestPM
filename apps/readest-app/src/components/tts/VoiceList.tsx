@@ -42,6 +42,8 @@ interface VoiceListProps {
   // Only the voices whose name or language contains it, in any case; the
   // gender tab narrows them further.
   query?: string;
+  // Repeats the selected voice in its own list above the others.
+  showCurrent?: boolean;
 }
 
 // Every group names its engine, though the type leaves it optional.
@@ -57,6 +59,9 @@ const isNarration = (voice: TTSVoice) => voice.id === MEDIA_OVERLAY_VOICE_ID;
 // favorited ones repeated in a Favorites list above the engines. A row's round
 // button previews the voice and its heart favorites it; the rest of the row
 // picks it.
+// More voices than fit on a phone screen.
+const LONG_LIST = 8;
+
 const VoiceList: React.FC<VoiceListProps> = ({
   groups,
   selected,
@@ -64,6 +69,7 @@ const VoiceList: React.FC<VoiceListProps> = ({
   onUpgrade,
   preview,
   query = '',
+  showCurrent = false,
 }) => {
   const _ = useTranslation();
   const [gender, setGender] = useState<GenderFilter>('all');
@@ -102,6 +108,21 @@ const VoiceList: React.FC<VoiceListProps> = ({
       .filter((voice) => listed.includes(favoriteKeyOf(group, voice)))
       .map((voice) => ({ group, voice })),
   );
+  // The voice being read with, on top, so it is found without scrolling a long list.
+  const currentRows =
+    showCurrent && shown.reduce((count, { voices }) => count + voices.length, 0) > LONG_LIST
+      ? shown.flatMap(({ group, voices }) =>
+          voices
+            .filter(
+              (voice) =>
+                !!selected &&
+                selected.voiceId === voice.id &&
+                !isNarration(voice) &&
+                (!selected.engine || selected.engine === group.engine),
+            )
+            .map((voice) => ({ group, voice })),
+        )
+      : [];
   const narration = shown.filter(({ voices }) => voices.some(isNarration));
   const engines = shown.filter(({ voices }) => !voices.some(isNarration));
 
@@ -158,7 +179,7 @@ const VoiceList: React.FC<VoiceListProps> = ({
           type='button'
           disabled={voice.disabled && !locked}
           // The Favorites copy shows the check too, but only one row is current.
-          aria-current={(isSelected && section !== 'favorites') || undefined}
+          aria-current={(isSelected && section === 'group') || undefined}
           onClick={() => (locked ? onUpgrade() : onSelect(group, voice))}
           className='flex min-w-0 flex-1 items-center gap-2 self-stretch py-2 text-start disabled:cursor-not-allowed'
         >
@@ -175,7 +196,7 @@ const VoiceList: React.FC<VoiceListProps> = ({
                 </span>
               )}
             </span>
-            <span className='text-base-content/65 truncate text-[0.85em]'>
+            <span className='text-base-content/65 text-[0.85em] leading-snug'>
               {[
                 getVoiceLanguageName(voice.lang),
                 voice.variant === 'multilingual' && _('Multilingual'),
@@ -267,6 +288,11 @@ const VoiceList: React.FC<VoiceListProps> = ({
         </p>
       )}
       {narration.map(renderGroup)}
+      {currentRows.length > 0 && (
+        <BoxedList title={_('Current Voice')}>
+          {currentRows.map(({ group, voice }) => renderRow(group, voice, 'current'))}
+        </BoxedList>
+      )}
       {favoriteRows.length > 0 && (
         <BoxedList title={_('Favorites')}>
           {favoriteRows.map(({ group, voice }) => renderRow(group, voice, 'favorites'))}

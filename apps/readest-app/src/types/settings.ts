@@ -569,6 +569,8 @@ export interface SystemSettings {
   alwaysOnTop: boolean;
   openBookInNewWindow: boolean;
   ttsNarrationSkipSeconds?: number;
+  // readestPM: list Edge and the browser's voices beside the offline ones.
+  ttsOnlineVoices?: boolean;
   autoCheckUpdates: boolean;
   updateChannel: 'stable' | 'nightly';
   screenWakeLock: boolean;

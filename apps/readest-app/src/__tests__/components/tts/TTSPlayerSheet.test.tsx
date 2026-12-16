@@ -8,6 +8,7 @@ import {
   render,
   screen,
   waitFor as waitForWithOptions,
+  within,
 } from '@testing-library/react';
 
 // One key with a real translation, so a name that must stay literal can be told
@@ -66,7 +67,11 @@ const settings = {
 const saveSettings = vi.fn();
 const settingsState = { settings, setSettings: vi.fn(), saveSettings };
 vi.mock('@/store/settingsStore', () => ({
-  useSettingsStore: Object.assign(() => settingsState, { getState: () => settingsState }),
+  useSettingsStore: Object.assign(
+    (select?: (state: typeof settingsState) => unknown) =>
+      select ? select(settingsState) : settingsState,
+    { getState: () => settingsState },
+  ),
 }));
 
 const getBookData = vi.fn();
@@ -124,6 +129,7 @@ vi.mock('@/app/reader/components/tts/TTSChaptersView', () => ({
 
 import TTSPlayerSheet from '@/app/reader/components/tts/TTSPlayerSheet';
 import { TTSUtils } from '@/services/tts/TTSUtils';
+import { useVieneuStore } from '@/store/vieneuStore';
 
 const waitFor = <T,>(callback: () => T | Promise<T>) =>
   waitForWithOptions(callback, { interval: 1 });
@@ -139,6 +145,10 @@ const voiceGroups = [
     ],
   },
 ];
+
+const engines = () => screen.getByRole('radiogroup', { name: 'Voice Engine' });
+const pickEngine = (name: string) =>
+  fireEvent.click(within(engines()).getByRole('radio', { name }));
 
 const makeProps = (overrides: Record<string, unknown> = {}) => ({
   bookKey: 'b1',
@@ -747,16 +757,13 @@ describe('TTSPlayerSheet', () => {
     expect(viewSettings['ttsVoice']).toBe('guy');
   });
 
-  test('voice view shows the engine picker and the voice filter', async () => {
+  test('voice view shows the voice filter, and no engine picker for one engine', async () => {
     render(<TTSPlayerSheet {...makeProps()} />);
     fireEvent.click(screen.getByLabelText('Voice'));
-    expect(screen.getByLabelText('Voice Engine')).toBeTruthy();
     // Groups load async; 'All' plus one engine once they arrive.
     await waitFor(() => screen.getByText('Guy'));
-    const select = screen
-      .getByLabelText('Voice Engine')
-      .parentElement?.parentElement?.querySelector('select');
-    expect(select?.querySelectorAll('option').length).toBe(2);
+    // One engine needs no picker.
+    expect(screen.queryByRole('radiogroup', { name: 'Voice Engine' })).toBeNull();
     expect(screen.getByLabelText('Filter voices')).toBeTruthy();
   });
 
@@ -785,10 +792,7 @@ describe('TTSPlayerSheet', () => {
     );
     fireEvent.click(screen.getByLabelText('Voice'));
     await waitFor(() => screen.getByText('Aseng'));
-    const engineSelect = screen
-      .getByLabelText('Voice Engine')
-      .parentElement?.parentElement?.querySelector('select');
-    fireEvent.change(engineSelect!, { target: { value: 'edge-tts/edge' } });
+    pickEngine('Edge TTS');
     expect(screen.getByText('Guy')).toBeTruthy();
     expect(screen.queryByText('Aseng')).toBeNull();
   });
@@ -809,15 +813,12 @@ describe('TTSPlayerSheet', () => {
     );
     fireEvent.click(screen.getByLabelText('Voice'));
     await waitFor(() => screen.getByText('Aseng'));
-    const engineSelect = screen
-      .getByLabelText('Voice Engine')
-      .parentElement?.parentElement?.querySelector('select');
 
-    fireEvent.change(engineSelect!, { target: { value: 'edge-tts/edge' } });
+    pickEngine('Edge TTS');
     expect(screen.getByText('Favorites')).toBeTruthy();
     expect(screen.getAllByText('Guy')).toHaveLength(2);
 
-    fireEvent.change(engineSelect!, { target: { value: 'xunfei-tts/xunfei' } });
+    pickEngine('Xunfei Speech');
     expect(screen.queryByText('Favorites')).toBeNull();
   });
 
@@ -834,22 +835,63 @@ describe('TTSPlayerSheet', () => {
     render(
       <TTSPlayerSheet {...makeProps({ onGetVoices: vi.fn().mockResolvedValue(twoEngines) })} />,
     );
-    const engineSelect = () =>
-      screen
-        .getByLabelText('Voice Engine')
-        .parentElement?.parentElement?.querySelector('select') as HTMLSelectElement;
     fireEvent.click(screen.getByLabelText('Voice'));
     await waitFor(() => screen.getByText('Aseng'));
-    fireEvent.change(engineSelect(), { target: { value: 'xunfei-tts/xunfei' } });
+    pickEngine('Xunfei Speech');
     fireEvent.change(screen.getByLabelText('Filter voices'), { target: { value: 'Ase' } });
     expect(screen.queryByText('Guy')).toBeNull();
 
     fireEvent.click(screen.getByLabelText('Go Back'));
     fireEvent.click(screen.getByLabelText('Voice'));
-    expect(engineSelect().value).toBe('');
+    expect(within(engines()).getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
     expect((screen.getByLabelText('Filter voices') as HTMLInputElement).value).toBe('');
     expect(screen.getByText('Guy')).toBeTruthy();
     expect(screen.getByText('Aseng')).toBeTruthy();
+  });
+
+  test('with offline voices on the phone, Edge waits behind the online switch', async () => {
+    const status = {
+      supported: true,
+      installed: true,
+      installing: false,
+      started: true,
+      bytes: 1,
+      totalBytes: 1,
+    };
+    useVieneuStore.setState({
+      models: { nano: status, turbo: status, zero: { ...status, installed: false } },
+      refresh: async () => {},
+    });
+    const groups = [
+      ...voiceGroups,
+      {
+        id: 'vieneu',
+        name: 'VieNeu Turbo',
+        engine: 'vieneu-tts',
+        voices: [{ id: 'ngoclan', name: 'Ngọc Lan', lang: 'vi-VN', disabled: false }],
+      },
+    ];
+    try {
+      render(
+        <TTSPlayerSheet
+          {...makeProps({
+            onGetVoices: vi.fn().mockResolvedValue(groups),
+            onGetVoiceId: vi.fn().mockReturnValue('ngoclan'),
+            voiceId: 'ngoclan',
+          })}
+        />,
+      );
+      fireEvent.click(screen.getByLabelText('Voice'));
+      await waitFor(() => screen.getByText('Ngọc Lan'));
+      expect(screen.queryByText('Ava')).toBeNull();
+      fireEvent.click(screen.getByLabelText(/Online Voices/));
+      expect(screen.getByText('Ava')).toBeTruthy();
+      expect(saveSysSettings).toHaveBeenCalledWith(expect.anything(), 'ttsOnlineVoices', true);
+    } finally {
+      useVieneuStore.setState({ models: null });
+    }
   });
 
   test('escape in the filter field does not dismiss the player sheet', async () => {
@@ -887,20 +929,21 @@ describe('TTSPlayerSheet', () => {
     expect(screen.getByText('Ava')).toBeTruthy();
     expect(screen.queryByText('Guy')).toBeNull();
 
-    const engineSelect = screen
-      .getByLabelText('Voice Engine')
-      .parentElement?.parentElement?.querySelector('select');
     // The genderless engine has no gender metadata; its voices must still
     // list although the retained tab is Female and the tabs are hidden.
-    fireEvent.change(engineSelect!, { target: { value: 'custom-tts/custom' } });
+    pickEngine('My Service');
     await waitFor(() => screen.getByText('Aseng'));
     // An engine with only male voices must not hide behind the retained
     // Female tab either: its voices stay listed, with "All" shown selected.
-    fireEvent.change(engineSelect!, { target: { value: 'male-tts/maleonly' } });
+    pickEngine('Male Only');
     await waitFor(() => screen.getByText('MaleOne'));
-    expect(screen.getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true');
+    expect(
+      within(screen.getByRole('radiogroup', { name: 'Gender' }))
+        .getByRole('radio', { name: 'All' })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
     // Back to the gendered engine: the retained Female tab narrows it again.
-    fireEvent.change(engineSelect!, { target: { value: 'edge-tts/edge' } });
+    pickEngine('Edge TTS');
     expect(screen.getByText('Ava')).toBeTruthy();
     expect(screen.queryByText('Guy')).toBeNull();
   });

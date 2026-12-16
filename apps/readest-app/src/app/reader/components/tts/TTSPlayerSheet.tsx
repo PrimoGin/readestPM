@@ -51,6 +51,7 @@ import {
   SettingsInput,
   SettingsRow,
   SettingsSelect,
+  SettingsSwitchRow,
 } from '@/components/settings/primitives';
 import PlayPauseGlyph from '@/components/lucian/PlayPauseGlyph';
 import '@/components/lucian/lucian-474.css';
@@ -70,6 +71,8 @@ import { usePlayerResize } from './usePlayerResize';
 import SpeedRuler, { formatRate } from './SpeedRuler';
 import TTSChaptersView from './TTSChaptersView';
 import ExportPanel from '@/pm/ExportPanel';
+import { modelLabel } from '@/pm/modelNames';
+import { VIENEU_MODELS, vieneuEngineId } from '@/services/tts/vieneu';
 import QueueList from '@/pm/QueueList';
 import { TTS_STOP_AT_CHAPTER_END } from '@/services/tts/TTSSessionManager';
 import type { UseTTSDownloadsResult } from '@/app/reader/hooks/useTTSDownloads';
@@ -80,6 +83,11 @@ type SheetView = 'main' | 'speed' | 'voice' | 'offline' | 'timer' | 'chapters' |
 // engine within it (those share an engine id). Mirrors the Settings voice
 // library so this picker narrows the very same groups that one does.
 const sectionKey = (group: TTSVoicesGroup) => `${group.engine}/${group.id}`;
+
+// The voices that need internet, kept out of the list while offline ones are on the phone.
+const ONLINE_ENGINES = ['edge-tts', 'web-speech'];
+const vieneuModelOf = (group: TTSVoicesGroup) =>
+  VIENEU_MODELS.find((model) => vieneuEngineId(model) === group.engine);
 
 // Exported so the audiobook player route (src/app/player/components/PlayerView.tsx)
 // can reuse the same sleep-timer preset list instead of duplicating it.
@@ -242,6 +250,8 @@ const TTSPlayerSheet = ({
   const [voiceQuery, setVoiceQuery] = useState('');
   const { models: offlineVoices, refresh: refreshOfflineVoices } = useVieneuStore();
   const hasOfflineVoices = hasVieneuVoices({ models: offlineVoices });
+  const savedOnlineVoices = useSettingsStore((state) => !!state.settings.ttsOnlineVoices);
+  const [onlineVoices, setOnlineVoices] = useState(savedOnlineVoices);
   const [rate, setRate] = useState(viewSettings?.ttsRate ?? 1.0);
   const [selectedVoice, setSelectedVoice] = useState('');
   // Previews read the page being read aloud, else a sample in the voice's
@@ -349,6 +359,7 @@ const TTSPlayerSheet = ({
     setRate(getViewSettings(bookKey)?.ttsRate ?? 1.0);
     setSelectedVoice(onGetVoiceId());
     setVoiceLanguage('');
+    setOnlineVoices(savedOnlineVoices);
     void refreshOfflineVoices();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
@@ -381,19 +392,37 @@ const TTSPlayerSheet = ({
   // The engine picker narrows the list to one section; the text filter (and
   // VoiceList's gender tabs) narrow it further. Same model as the Settings
   // voice library, so the two pages behave identically.
-  const activeSection = voiceGroups.some((group) => sectionKey(group) === voiceSection)
+  // With offline voices on the phone, Edge and the browser's voices wait behind
+  // a switch; the one being read with stays listed.
+  const listedGroups =
+    hasOfflineVoices && !onlineVoices
+      ? voiceGroups.filter(
+          (group) =>
+            !ONLINE_ENGINES.includes(group.engine ?? '') ||
+            group.voices.some((voice) => voice.id === selectedVoice),
+        )
+      : voiceGroups;
+  const activeSection = listedGroups.some((group) => sectionKey(group) === voiceSection)
     ? voiceSection
     : '';
   const shownGroups = activeSection
-    ? voiceGroups.filter((group) => sectionKey(group) === activeSection)
-    : voiceGroups;
+    ? listedGroups.filter((group) => sectionKey(group) === activeSection)
+    : listedGroups;
+  const engineLabel = (group: TTSVoicesGroup) => {
+    const model = vieneuModelOf(group);
+    if (model) return modelLabel(_, model);
+    return group.literalName ? group.name : _(group.name);
+  };
   const sections = [
     { value: '', label: _('All') },
-    ...voiceGroups.map((group) => ({
-      value: sectionKey(group),
-      label: group.literalName ? group.name : _(group.name),
-    })),
+    ...listedGroups.map((group) => ({ value: sectionKey(group), label: engineLabel(group) })),
   ];
+
+  const handleOnlineVoices = () => {
+    const next = !onlineVoices;
+    setOnlineVoices(next);
+    void saveSysSettings(envConfig, 'ttsOnlineVoices', next);
+  };
 
   const handleLanguageChange = (event: ChangeEvent<HTMLSelectElement>) => {
     voicePreview.stop();
@@ -402,9 +431,9 @@ const TTSPlayerSheet = ({
     setVoiceLanguage(event.target.value === ttsLang ? '' : event.target.value);
   };
 
-  const handleSectionChange = (event: ChangeEvent<HTMLSelectElement>) => {
+  const handleSectionChange = (section: string) => {
     voicePreview.stop();
-    setVoiceSection(event.target.value);
+    setVoiceSection(section);
   };
 
   const handleSelectRate = (value: number) => {
@@ -1004,14 +1033,6 @@ const TTSPlayerSheet = ({
                 />
               </SettingsRow>
             )}
-            <SettingsRow label={_('Voice Engine')}>
-              <SettingsSelect
-                value={activeSection}
-                onChange={handleSectionChange}
-                ariaLabel={_('Voice Engine')}
-                options={sections}
-              />
-            </SettingsRow>
             {offlineVoices?.turbo.supported && (
               <NavigationRow
                 title={_('Offline Voices')}
@@ -1023,7 +1044,41 @@ const TTSPlayerSheet = ({
                 onClick={() => setView('offline')}
               />
             )}
+            {hasOfflineVoices && (
+              <SettingsSwitchRow
+                label={_('Online Voices')}
+                description={_('Edge and the browser voices, which need internet.')}
+                checked={onlineVoices}
+                onChange={handleOnlineVoices}
+              />
+            )}
           </BoxedList>
+          {sections.length > 2 && (
+            <div
+              role='radiogroup'
+              aria-label={_('Voice Engine')}
+              className='-mx-1 flex flex-wrap gap-2 px-1'
+            >
+              {sections.map((section) => (
+                <button
+                  key={section.value}
+                  type='button'
+                  role='radio'
+                  aria-checked={activeSection === section.value}
+                  onClick={() => handleSectionChange(section.value)}
+                  className={clsx(
+                    'eink-bordered flex min-h-9 items-center rounded-full px-4 text-[0.9em] font-medium transition-colors',
+                    'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
+                    activeSection === section.value
+                      ? 'bg-base-content text-base-100 eink-inverted'
+                      : 'bg-base-200 text-base-content/80 hover:bg-base-300',
+                  )}
+                >
+                  {section.label}
+                </button>
+              ))}
+            </div>
+          )}
           <div className='eink-bordered bg-base-100 focus-within:ring-base-content/15 eink:focus-within:ring-base-content flex h-9 w-full items-center rounded-lg focus-within:ring-2'>
             <MdSearch className='text-base-content/50 ms-3 h-4 w-4 shrink-0' />
             <input
@@ -1056,6 +1111,7 @@ const TTSPlayerSheet = ({
             )}
           </div>
           <VoiceList
+            showCurrent
             groups={shownGroups}
             query={voiceQuery}
             selected={
