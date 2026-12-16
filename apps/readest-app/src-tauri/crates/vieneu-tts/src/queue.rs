@@ -151,6 +151,9 @@ const COVER: &str = "cover";
 const MAX_COVER_BYTES: u64 = 3_000_000;
 /// Not a job: no digits in its name.
 const PACES: &str = "paces.json";
+/// There while the queue should be reading: started and neither paused nor
+/// finished. Still there after a restart means the app was closed under it.
+const GOING: &str = "going";
 
 impl Queue {
     pub fn new(dir: PathBuf) -> Self {
@@ -271,13 +274,36 @@ impl Queue {
     /// Stops after the piece of text being read.
     pub fn pause(&self) {
         self.stop.store(true, Ordering::SeqCst);
+        self.going(false);
     }
 
     /// Takes the right to call `run`; false when it already runs. Undoes a
     /// pause that has not taken effect yet.
     pub fn begin(&self) -> bool {
         self.stop.store(false, Ordering::SeqCst);
+        self.going(true);
         !self.running.swap(true, Ordering::SeqCst)
+    }
+
+    /// The queue was reading when the app was closed, by the phone rather
+    /// than by a pause, and has text left that did not fail.
+    pub fn was_cut_off(&self) -> bool {
+        !self.running.load(Ordering::SeqCst)
+            && self.dir.join(GOING).exists()
+            && self
+                .list()
+                .iter()
+                .find(|entry| !entry.done)
+                .is_some_and(|entry| entry.error.is_none())
+    }
+
+    fn going(&self, on: bool) {
+        let mark = self.dir.join(GOING);
+        if !on {
+            let _ = fs::remove_file(mark);
+        } else if fs::create_dir_all(&self.dir).is_ok() {
+            let _ = fs::write(mark, b"");
+        }
     }
 
     /// Reads job after job until none is left or someone pauses. A job that
@@ -294,6 +320,8 @@ impl Queue {
             let _finish = Finish(self);
             while !self.stop.load(Ordering::SeqCst) {
                 let Some(next) = self.list().into_iter().find(|entry| !entry.done) else {
+                    // All read: nothing to go on with after a restart.
+                    self.going(false);
                     break;
                 };
                 *self.active() = Some(next.id.clone());
@@ -307,6 +335,8 @@ impl Queue {
                     let mut progress: Progress = read_json(&dir.join(PROGRESS)).unwrap_or_default();
                     progress.error = Some(error);
                     let _ = write_json(&dir.join(PROGRESS), &progress);
+                    // Waits for the listener rather than failing again.
+                    self.going(false);
                     break;
                 }
             }
@@ -662,6 +692,41 @@ mod tests {
         }
         let title: Vec<u8> = "Nhóm 1".encode_utf16().flat_map(u16::to_le_bytes).collect();
         assert!(published[0].2.windows(title.len()).any(|w| w == title));
+    }
+
+    #[test]
+    fn knows_when_the_app_was_closed_under_it() {
+        let queue = queue("cut");
+        queue.add(&job("A", &[&["1", "2", "3"]]), None).unwrap();
+        assert!(!queue.was_cut_off());
+        // Paused by the listener: stays paused after a restart.
+        let fake = Fake {
+            pauses_after: Some(("1", &queue)),
+            ..Fake::default()
+        };
+        run(&queue, &fake);
+        assert!(!Queue::new(queue.dir.clone()).was_cut_off());
+
+        // Started and then the app is closed while it reads.
+        assert!(queue.begin());
+        assert!(!queue.was_cut_off());
+        let queue = Queue::new(queue.dir.clone());
+        assert!(queue.was_cut_off());
+        let fake = Fake::default();
+        run(&queue, &fake);
+        assert_eq!(*fake.spoken.lock().unwrap(), ["2", "3"]);
+        // Finished: nothing to go on with.
+        assert!(!Queue::new(queue.dir.clone()).was_cut_off());
+    }
+
+    #[test]
+    fn a_failure_is_not_retried_by_itself() {
+        let queue = queue("cut-fail");
+        queue.add(&job("A", &[&["1", "2"]]), None).unwrap();
+        let fake = Fake::default();
+        *fake.fails_at.lock().unwrap() = Some("2".into());
+        run(&queue, &fake);
+        assert!(!Queue::new(queue.dir.clone()).was_cut_off());
     }
 
     #[test]

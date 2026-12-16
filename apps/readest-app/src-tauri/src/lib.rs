@@ -731,6 +731,8 @@ pub fn run() {
             #[cfg(target_os = "android")]
             export_queue::export_start,
             #[cfg(target_os = "android")]
+            export_queue::export_resume,
+            #[cfg(target_os = "android")]
             novel_fetch::novel_fetch_start,
             #[cfg(target_os = "android")]
             novel_fetch::novel_fetch_take,

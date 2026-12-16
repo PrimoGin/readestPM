@@ -1,3 +1,6 @@
+- 1.4.4: màn xuất MP3 cho biết xuất các chương đã chọn mất khoảng bao lâu; hàng đợi và thông báo cho biết còn bao lâu nữa
+- Khi máy đóng app lúc đang xuất (ví dụ tắt màn hình lâu), mở lại app là tự xuất tiếp từ chỗ dừng; bấm Tạm dừng thì vẫn dừng
+- Công tắc Giữ màn hình sáng trong Hàng chờ: màn hình không tắt trong lúc xuất
 - 1.4.3: màn Bộ nhớ trong Cài đặt: xem app dùng bao nhiêu chỗ, chọn rồi xóa âm thanh lưu tạm, tệp cập nhật, tệp tạm, bộ nhớ đệm trình duyệt, giọng, sách và MP3 đã xuất
 - Ô Từ chương, Đến chương khi xuất MP3: số chỉ áp dụng khi gõ xong, không còn nhảy lung tung
 - 1.4.2: ZeroTTS đọc sách đúng giọng anh chọn, không còn tự về giọng Mai Chi

@@ -9,12 +9,12 @@ import { type ExportEntry, useExportQueue } from './exportQueue';
 import { useLookStore } from './lookStore';
 import { modelLabel } from './modelNames';
 import { sayDuration, timeLabels } from './timeLeft';
-import { StrokeIcon } from './ui';
+import { StrokeIcon, SwitchRow } from './ui';
 
 // The books being read into MP3 files, and the ones waiting.
 const QueueList: React.FC = () => {
   const _ = useTranslation();
-  const { look } = useLookStore();
+  const { look, change } = useLookStore();
   const { running, entries, watch, start, pause, remove } = useExportQueue();
   const getBookByHash = useLibraryStore((state) => state.getBookByHash);
   useEffect(() => watch(), [watch]);
@@ -73,6 +73,16 @@ const QueueList: React.FC = () => {
           </div>
         )}
       </div>
+      {waiting.length > 0 && (
+        <div className='pm-card shrink-0 px-4 py-1.5'>
+          <SwitchRow
+            label={_('Keep the screen on')}
+            detail={_('While MP3 files are exported, so the phone does not stop it')}
+            checked={look.exportScreenOn}
+            onChange={(exportScreenOn) => change({ exportScreenOn })}
+          />
+        </div>
+      )}
       {entries.map((entry) => {
         const book = getBookByHash(entry.bookHash);
         const name = VIENEU_READERS.find(({ id }) => id === entry.voice)?.name ?? entry.voice;

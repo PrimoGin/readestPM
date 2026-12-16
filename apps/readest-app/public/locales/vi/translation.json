@@ -3430,5 +3430,8 @@
   "Counting the words…": "Đang đếm chữ…",
   "A first guess; it gets closer after the first export on this phone": "Mới là ước tính, sẽ sát hơn sau lần xuất đầu tiên trên máy này",
   "At the speed this phone showed while exporting": "Theo tốc độ máy này đã đọc khi xuất",
-  "Starts after {{count}} books in the queue": "Bắt đầu sau {{count}} sách đang chờ"
+  "Starts after {{count}} books in the queue": "Bắt đầu sau {{count}} sách đang chờ",
+  "The MP3 export goes on where it stopped": "Đang xuất MP3 tiếp từ chỗ bị dừng",
+  "Keep the screen on": "Giữ màn hình sáng",
+  "While MP3 files are exported, so the phone does not stop it": "Trong lúc xuất MP3, để máy không dừng việc xuất"
 }

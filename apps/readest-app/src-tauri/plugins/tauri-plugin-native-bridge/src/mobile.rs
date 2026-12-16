@@ -279,7 +279,15 @@ impl<R: Runtime> NativeBridge<R> {
                 .run_mobile_plugin("set_screen_wake_lock", payload)
                 .map_err(Into::into)
         }
-        #[cfg(not(target_os = "ios"))]
+        // readestPM: keeps the screen on while MP3 files are exported.
+        #[cfg(target_os = "android")]
+        {
+            self.0
+                .run_mobile_plugin::<serde_json::Value>("set_screen_wake_lock", payload)
+                .map(|_| ())
+                .map_err(Into::into)
+        }
+        #[cfg(not(any(target_os = "ios", target_os = "android")))]
         {
             let _ = payload;
             Err(crate::Error::UnsupportedPlatformError)

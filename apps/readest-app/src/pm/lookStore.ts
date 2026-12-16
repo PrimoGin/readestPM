@@ -32,6 +32,8 @@ export interface Look {
   iconFollows: boolean;
   // The first-run screen was seen.
   welcomed: boolean;
+  // The screen stays on while MP3 files are exported.
+  exportScreenOn: boolean;
 }
 
 export const DEFAULT_LOOK: Look = {
@@ -50,6 +52,7 @@ export const DEFAULT_LOOK: Look = {
   account: false,
   iconFollows: true,
   welcomed: false,
+  exportScreenOn: false,
 };
 
 const KEY = 'pmLook';

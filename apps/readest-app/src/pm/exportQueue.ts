@@ -69,6 +69,9 @@ interface ExportQueueState extends Snapshot {
   add(job: ExportJob, cover: string | null): Promise<void>;
   remove(id: string): Promise<void>;
   start(labels: TimeLabels): Promise<void>;
+  // Goes on with an export the phone closed the app under (not one the reader
+  // paused); true when there was one.
+  resume(labels: TimeLabels): Promise<boolean>;
   pause(): Promise<void>;
 }
 
@@ -95,6 +98,13 @@ export const useExportQueue = create<ExportQueueState>((set) => ({
   start: async (labels) => {
     set(await invoke<Snapshot>('export_start', { labels }));
     await askForBackground();
+  },
+  resume: async (labels) => {
+    const now = await invoke<Snapshot | null>('export_resume', { labels });
+    if (!now) return false;
+    set(now);
+    await askForBackground();
+    return true;
   },
   pause: async () => set(await invoke<Snapshot>('export_pause')),
 }));

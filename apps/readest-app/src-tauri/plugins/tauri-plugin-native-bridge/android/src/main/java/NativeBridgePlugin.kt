@@ -178,6 +178,11 @@ class SetScreenBrightnessRequestArgs {
 }
 
 @InvokeArg
+class SetScreenWakeLockRequestArgs {
+    var enabled: Boolean = false
+}
+
+@InvokeArg
 class OpenExternalUrlArgs {
     var url: String? = null
 }
@@ -1431,6 +1436,28 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
             ret.put("brightness", -1.0)
         }
         invoke.resolve(ret)
+    }
+
+    // readestPM: the screen stays on while MP3 files are exported, when the
+    // reader asks for it.
+    @Command
+    fun set_screen_wake_lock(invoke: Invoke) {
+        val args = invoke.parseArgs(SetScreenWakeLockRequestArgs::class.java)
+        activity.runOnUiThread {
+            val ret = JSObject()
+            try {
+                if (args.enabled) {
+                    activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+                ret.put("success", true)
+            } catch (e: Exception) {
+                ret.put("success", false)
+                ret.put("error", e.message)
+            }
+            invoke.resolve(ret)
+        }
     }
 
     @Command

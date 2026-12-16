@@ -167,7 +167,29 @@ pub async fn export_start<R: Runtime>(
     state: State<'_, ExportQueue>,
     labels: Option<TimeLabels>,
 ) -> Result<Snapshot, String> {
+    start(app, state.0.clone(), labels)
+}
+
+/// Goes on with an export the phone closed the app under, as when the screen
+/// was off; not one the reader paused. None when there is none.
+#[tauri::command]
+pub async fn export_resume<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, ExportQueue>,
+    labels: Option<TimeLabels>,
+) -> Result<Option<Snapshot>, String> {
     let queue = state.0.clone();
+    if !queue.was_cut_off() {
+        return Ok(None);
+    }
+    start(app, queue, labels).map(Some)
+}
+
+fn start<R: Runtime>(
+    app: AppHandle<R>,
+    queue: Arc<Queue>,
+    labels: Option<TimeLabels>,
+) -> Result<Snapshot, String> {
     if queue.begin() {
         let studio = AppStudio {
             app: app.clone(),

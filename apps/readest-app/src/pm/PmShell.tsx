@@ -1,15 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useEnv } from '@/context/EnvContext';
 import { useKeyDownActions } from '@/hooks/useKeyDownActions';
+import { useTranslation } from '@/hooks/useTranslation';
 import { useThemeStore } from '@/store/themeStore';
 import type { Book } from '@/types/book';
 import { isAudiobook } from '@/utils/audiobook';
+import { eventDispatcher } from '@/utils/event';
 import { useAppUpdate } from './appUpdate';
 import ExportTab from './ExportTab';
 import { useExportQueue } from './exportQueue';
+import { useKeepScreenOn } from './keepScreenOn';
 import { useLookStore } from './lookStore';
 import SettingsTab from './SettingsTab';
 import TabBar, { type PmTab } from './TabBar';
+import { timeLabels } from './timeLeft';
 import { useLook } from './useLook';
 import VoicesTab from './VoicesTab';
 import Welcome from './Welcome';
@@ -25,6 +29,9 @@ const SCREENS: PmTab[] = ['voices', 'export', 'settings'];
 // The tab kept while a book is open, until the app closes.
 let lastTab: PmTab = 'library';
 
+// An export the phone cut off is looked for once each time the app starts.
+let resumeLookedFor = false;
+
 // readestPM's tabs. The bookshelf is the page below; the other three cover it.
 const PmShell: React.FC<{
   books: Book[];
@@ -33,6 +40,7 @@ const PmShell: React.FC<{
   isSelectMode: boolean;
   onImport: (anchor: HTMLElement) => void;
 }> = ({ books, booksLoaded, isSelectMode, onImport }) => {
+  const _ = useTranslation();
   const { appService } = useEnv();
   const { look } = useLookStore();
   const insets = useThemeStore((state) => state.safeAreaInsets);
@@ -41,16 +49,33 @@ const PmShell: React.FC<{
   const [tab, setTab] = useState<PmTab>(lastTab);
   const release = useAppUpdate((state) => state.release);
   const check = useAppUpdate((state) => state.check);
-  const { entries, watch } = useExportQueue();
+  const { entries, running, watch, resume } = useExportQueue();
   const usable = useMemo(() => usableBooks(books), [books]);
   const isAndroid = !!appService?.isAndroidApp;
   useLook();
+  useKeepScreenOn(isAndroid && running && look.exportScreenOn);
 
   useEffect(() => {
     if (!isAndroid) return;
     void check(true);
     return watch();
   }, [isAndroid, check, watch]);
+
+  // The phone may close the app while it exports with the screen off; the
+  // export then goes on where it stopped. One the reader paused stays paused.
+  useEffect(() => {
+    if (!isAndroid || resumeLookedFor) return;
+    resumeLookedFor = true;
+    resume(timeLabels(_))
+      .then((resumed) => {
+        if (!resumed) return;
+        eventDispatcher.dispatch('toast', {
+          type: 'info',
+          message: _('The MP3 export goes on where it stopped'),
+        });
+      })
+      .catch((error) => console.warn('Export not resumed', error));
+  }, [isAndroid, resume, _]);
 
   // The bar moves first; the screen follows once that is on its way, and stays
   // built after that.

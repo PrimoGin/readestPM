@@ -64,6 +64,7 @@ fn main() {
             "export_remove",
             "export_pause",
             "export_start",
+            "export_resume",
             "novel_fetch_start",
             "novel_fetch_take",
             "novel_fetch_pause",

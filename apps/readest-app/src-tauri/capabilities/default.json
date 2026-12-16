@@ -243,6 +243,7 @@
     "allow-export-remove",
     "allow-export-pause",
     "allow-export-start",
+    "allow-export-resume",
     "allow-novel-fetch-start",
     "allow-novel-fetch-take",
     "allow-novel-fetch-pause",
