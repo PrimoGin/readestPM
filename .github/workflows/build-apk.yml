@@ -23,7 +23,7 @@ jobs:
     env:
       # "<password>:<keystore, base64>", one line; the key alias is readest.
       SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
-      PM_VERSION: '1.3'
+      PM_VERSION: '1.4'
       ONNXRUNTIME: '1.22.0'
       # Compiles on all cores: minutes less, for a somewhat larger APK.
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
@@ -83,6 +83,24 @@ jobs:
           "$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded \
             "$RUNNER_TEMP/engine/libaudiocpp.so"
 
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: zerotts
+        with:
+          path: ${{ runner.temp }}/zerotts/libzerotts.so
+          key: zerotts-ndk28.2.13676358-armv8.2-dotprod-fp16-${{ hashFiles('apps/readest-app/src-tauri/crates/vieneu-tts/build-zerotts.sh', 'apps/readest-app/src-tauri/crates/vieneu-tts/zerotts/**') }}
+
+      # ZeroTTS's frame loop, for the same phones.
+      - name: build the ZeroTTS engine
+        if: steps.zerotts.outputs.cache-hit != 'true'
+        working-directory: apps/readest-app/src-tauri/crates/vieneu-tts
+        run: |
+          command -v ninja || (sudo apt-get update -q && sudo apt-get install -qy ninja-build)
+          export NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          ./build-zerotts.sh "$RUNNER_TEMP/zerotts" armv8.2-a+dotprod+fp16 2>&1 | tee "$RUNNER_TEMP/build.log"
+          test "${PIPESTATUS[0]}" = 0
+          "$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded \
+            "$RUNNER_TEMP/zerotts/libzerotts.so"
+
       - name: fetch the light voices' engine
         run: |
           aar="onnxruntime-android-$ONNXRUNTIME.aar"
@@ -98,6 +116,7 @@ jobs:
           NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/28.2.13676358
         run: |
           set -euo pipefail
+          exec > >(tee -a "$RUNNER_TEMP/build.log") 2>&1
           # The official updater would offer an APK signed with another key.
           printf 'NEXT_PUBLIC_APP_PLATFORM=tauri\nNEXT_PUBLIC_DISABLE_UPDATER=true\n' > .env.local
           printf 'NEXT_PUBLIC_PM_VERSION=%s\nNEXT_PUBLIC_PM_BUILD=%s\n' "$PM_VERSION" "$GITHUB_RUN_NUMBER" >> .env.local
@@ -133,13 +152,23 @@ jobs:
           libs=src-tauri/gen/android/app/src/main/jniLibs/arm64-v8a
           mkdir -p "$libs"
           cp "$RUNNER_TEMP"/engine/{libaudiocpp,libonnxruntime}.so "$libs/"
+          cp "$RUNNER_TEMP"/zerotts/libzerotts.so "$libs/"
 
           pnpm tauri android build -t aarch64 --apk
           apk=src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk
           unzip -l "$apk" > "$RUNNER_TEMP/files.txt"
           grep lib/arm64-v8a/libaudiocpp.so "$RUNNER_TEMP/files.txt"
           grep lib/arm64-v8a/libonnxruntime.so "$RUNNER_TEMP/files.txt"
+          grep lib/arm64-v8a/libzerotts.so "$RUNNER_TEMP/files.txt"
           cp "$apk" "$RUNNER_TEMP/readestPM-arm64.apk"
+
+      # The log of a failed run is not readable from everywhere; its end is.
+      - name: report a failure
+        if: failure()
+        run: |
+          [ -f "$RUNNER_TEMP/build.log" ] || exit 0
+          grep -E 'error|Error|FAILED|failed' "$RUNNER_TEMP/build.log" | tail -n 25 | sed 's/^/::error title=build::/' || true
+          tail -n 40 "$RUNNER_TEMP/build.log" | sed 's/^/::error title=tail::/'
 
       - name: publish
         env:
