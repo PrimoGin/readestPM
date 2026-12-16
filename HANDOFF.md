@@ -1,6 +1,6 @@
-# HANDOFF: readestPM 1.4.2
+# HANDOFF: readestPM 1.4.3
 
-Cập nhật: 16/12/2026. Bản mới nhất là 1.4.2, build từ nhánh `wip-1.4` gộp vào `feat/vieneu-turbo` (anh Sơn đã nói "build"). Phiên sau làm tiếp trên `wip-1.4`.
+Cập nhật: 16/12/2026. Bản mới nhất là 1.4.3, build từ nhánh `wip-1.4` gộp vào `feat/vieneu-turbo` (anh Sơn đã nói "build"). Phiên sau làm tiếp trên `wip-1.4`.
 
 ## 0. Các bản trong ngày 16/12/2026
 
@@ -9,12 +9,19 @@ Cập nhật: 16/12/2026. Bản mới nhất là 1.4.2, build từ nhánh `wip-1
 | 1.4 | `readestpm-v1.4-7` | Phần ở mục 2 |
 | 1.4.1 | `readestpm-v1.4.1-8` | Bộ giọng Nhẹ (Nano) chép vào release `voices-v1`; app tải Nano từ `voices-v1` trước (`install.rs`: `{MIRROR}/nano-{file}`, rồi nguồn gốc) |
 | 1.4.2 | `readestpm-v1.4.2-9` | Sửa 3 lỗi anh Sơn báo sau khi thử 1.4.1, xem dưới |
+| 1.4.3 | `readestpm-v1.4.3-10` | Ô chọn chương khi xuất MP3, màn Bộ nhớ; xem dưới |
 
 Sửa trong 1.4.2:
 
 - **ZeroTTS đọc sách ra giọng Mai Chi dù đã chọn giọng nam.** `BufferedTTSClient.getVoiceIdFromLang` chỉ dùng giọng đã lưu làm mặc định, không có thì lấy `pickDefaultVoice` của ZeroTTS (Mai Chi); `setVoice` chỉ đổi giọng hiển thị. Nay giữ `#chosenVoiceId` và dùng nó trước khi ngôn ngữ khớp. Lỗi này cũng làm Turbo bỏ qua giọng riêng của từng sách. Test: `src/__tests__/services/tts-buffered-chosen-voice.test.ts`.
 - **Khung kiểu Android.** `src/pm/ThemedPickers.tsx` (gắn trong `Providers.tsx`): trên Android mọi `<select>` mở khung của app thay cho hộp chọn hệ thống; `appService.ask` và câu hỏi mật khẩu đồng bộ dùng `src/pm/askInApp.ts`. Ô giờ ban đêm trong Giao diện (`LookPage.tsx`) thành hai ô giờ và phút. Test: `src/__tests__/pm/themed-pickers.test.tsx`.
 - **Dòng tên chương đầu trang khác phông chữ đọc.** `SectionInfo.tsx` dùng `useBookPageFont` trong `src/pm/pageFont.ts`. Số trang ở chân trang (`ProgressBar.tsx`) và `HintInfo.tsx` vẫn giữ phông của app (`.pm-page-info` trong `globals.css`).
+
+Trong 1.4.3:
+
+- **Ô Từ chương, Đến chương khi xuất MP3** (`src/pm/ChapterField.tsx`, dùng trong `ExportPanel.tsx`): số chỉ áp dụng khi bấm Tiếp hoặc Đi, hoặc rời ô; Tiếp ở ô đầu chuyển sang ô sau; hai đầu ngược thì đổi chỗ; quá số chương thì lấy chương cuối; bảng chương cuộn tới đầu khoảng chọn. Trước đây mỗi chữ số gõ vào đổi khoảng chọn ngay.
+- **Màn Bộ nhớ** (Cài đặt > Bộ nhớ, chỉ trên Android): `src/pm/storage.ts` đo và chia 7 nhóm, `src/pm/StoragePage.tsx` hiện và xóa. Tick sẵn: âm thanh đọc lưu tạm theo sách (`Cache/tts-cache/<hash>`, trừ sách đang mở), APK cập nhật trong `Cache`, tệp tạm (phần còn lại của `Cache` và `Temp`, chia thành bộ nhớ đệm trình duyệt, ảnh bìa thu nhỏ, bản dịch, tệp khác), việc xuất MP3 đã xong. Không tick sẵn: bộ giọng offline, sách trong thư viện (xóa kiểu purge và đánh dấu đã xóa), MP3 trong `Music/readestPM`. Xóa xong thì hỏi xác nhận bằng khung của app, nhóm không lấy lại được có lời nhắc riêng.
+- **Lệnh native mới** trong `tauri-plugin-native-bridge`: `list_music_files` và `delete_music_files` (MediaStore; file lưu trước khi cài lại app không còn là của app nên báo là không xóa được), `clear_web_cache` (`WebView.clearCache(true)`, giữ cookie nên giữ đăng nhập). Test: `src/__tests__/pm/storage.test.ts`, `storage-page.test.tsx`, `chapter-field.test.tsx`.
 
 Kho giọng: release `voices-v1` (pre-release) có ZeroTTS, Turbo, 25 giọng, `sea_g2p.bin`, `LICENSES.txt` và các file `nano-*`. Release `nano-v1` không còn dùng; anh Sơn tự xoá vì phiên làm việc không được phép xoá release. Thay đổi release chỉ làm qua workflow (ví dụ `.github/workflows/voices-nano.yml` trên nhánh `voices-nano`).
 
@@ -47,7 +54,7 @@ Kiểm tra trên máy làm việc: `tsc`, Biome, toàn bộ vitest (19.390 test)
 2. Chưa có nhãn "Thiếu N chương" trong Chi tiết sách. Lấp chương thiếu hiện dùng nút "Thử lại chương thiếu" và luồng cập nhật truyện.
 3. Cần anh Sơn thử trên máy: tải truyện khi tắt màn hình, xuất MP3 khi tắt màn hình (kể cả lúc đang tải truyện), "Tải truyện này" trong Kho truyện, đổi icon khi rời app, tốc độ ZeroTTS, sao lưu rồi nhập lại giọng.
 4. Trang cần trình duyệt để hiện nội dung vẫn phải mở app mới tải được.
-5. Chưa thử trên máy thật: khung chọn mới của 1.4.2 trên WebView của Huawei, giọng ZeroTTS khi nghe sách, phông dòng tên chương.
+5. Chưa thử trên máy thật: khung chọn mới của 1.4.2 trên WebView của Huawei, giọng ZeroTTS khi nghe sách, phông dòng tên chương, ô chọn chương và màn Bộ nhớ của 1.4.3 (nhất là xóa MP3 trong Music và bộ nhớ đệm trình duyệt, chỉ biên dịch trong GitHub Actions).
 6. Release `nano-v1` chờ anh Sơn tự xoá.
 7. Nếu anh muốn, số trang ở chân trang cũng có thể theo phông chữ đọc như dòng tên chương.
 
