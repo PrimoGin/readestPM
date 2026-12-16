@@ -1,21 +1,29 @@
-// The offline Vietnamese voices: VieNeu-TTS v3, downloaded to the phone once and
-// run there by src-tauri/src/vieneu.rs. Android only. Turbo sounds best; Nano is
-// smaller and quicker.
+// The offline Vietnamese voices: VieNeu-TTS v3 and ZeroTTS, downloaded to the
+// phone once and run there by src-tauri/src/vieneu.rs. Android only. Turbo
+// sounds best; Nano is smaller and quicker; ZeroTTS has eight voices of its own.
 
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { isTauriAppPlatform } from '@/services/environment';
 import { getOSPlatform } from '@/utils/misc';
 
-export type VieneuModel = 'turbo' | 'nano';
+export type VieneuModel = 'turbo' | 'nano' | 'zero';
 
-export const VIENEU_MODELS: VieneuModel[] = ['nano', 'turbo'];
+export const VIENEU_MODELS: VieneuModel[] = ['nano', 'turbo', 'zero'];
 
 // Engine ids. Turbo's has no suffix: saved choices carry it.
 export const VIENEU_TTS_ENGINE = 'vieneu-tts';
 export const VIENEU_NANO_TTS_ENGINE = 'vieneu-nano-tts';
+export const VIENEU_ZERO_TTS_ENGINE = 'vieneu-zero-tts';
 
-export const vieneuEngineId = (model: VieneuModel) =>
-  model === 'turbo' ? VIENEU_TTS_ENGINE : VIENEU_NANO_TTS_ENGINE;
+const ENGINES: Record<VieneuModel, string> = {
+  turbo: VIENEU_TTS_ENGINE,
+  nano: VIENEU_NANO_TTS_ENGINE,
+  zero: VIENEU_ZERO_TTS_ENGINE,
+};
+
+export const vieneuEngineId = (model: VieneuModel) => ENGINES[model];
+
+export const isVieneuEngine = (engine: string) => Object.values(ENGINES).includes(engine);
 
 export interface VieneuStatus {
   // The phone can run the model.

@@ -230,6 +230,10 @@
     background: #ffe3c7;
     color: #7d3c00;
   }
+  .pm-zero {
+    background: #dde4fb;
+    color: #23367a;
+  }
   .pm-model {
     flex: 1 0 auto;
     min-width: 3rem;
@@ -251,8 +255,14 @@
     color: #7d3c00;
     font-weight: 700;
   }
+  .pm-model[aria-pressed='true'].pm-zero {
+    background: #dde4fb;
+    color: #23367a;
+    font-weight: 700;
+  }
   .pm-model.pm-light:not([aria-pressed='true']),
-  .pm-model.pm-heavy:not([aria-pressed='true']) {
+  .pm-model.pm-heavy:not([aria-pressed='true']),
+  .pm-model.pm-zero:not([aria-pressed='true']) {
     background: var(--control);
     color: var(--soft);
   }

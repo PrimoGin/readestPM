@@ -377,7 +377,11 @@ export class TTSController extends EventTarget {
     );
     const vieneuClient = (model: VieneuModel) =>
       new BufferedTTSClient(new VieneuSpeechProvider(model), this, appService);
-    this.ttsVieneuClients = { turbo: vieneuClient('turbo'), nano: vieneuClient('nano') };
+    this.ttsVieneuClients = {
+      turbo: vieneuClient('turbo'),
+      nano: vieneuClient('nano'),
+      zero: vieneuClient('zero'),
+    };
     // Android TextToSpeech, iOS AVSpeechSynthesizer, or Linux speech-dispatcher.
     if (appService?.isAndroidApp || appService?.isIOSApp || appService?.isLinuxApp) {
       this.ttsNativeClient = new NativeTTSClient(this);

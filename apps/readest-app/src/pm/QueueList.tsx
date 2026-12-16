@@ -7,6 +7,7 @@ import { useLibraryStore } from '@/store/libraryStore';
 import { eventDispatcher } from '@/utils/event';
 import { type ExportEntry, useExportQueue } from './exportQueue';
 import { useLookStore } from './lookStore';
+import { modelLabel } from './modelNames';
 import { StrokeIcon } from './ui';
 
 // The books being read into MP3 files, and the ones waiting.
@@ -86,9 +87,7 @@ const QueueList: React.FC = () => {
                         last: entry.lastNumber,
                       })}
                 </small>
-                <small className='block truncate'>
-                  {`${name}, ${entry.model === 'nano' ? _('Light') : _('Heavy')}`}
-                </small>
+                <small className='block truncate'>{`${name}, ${modelLabel(_, entry.model)}`}</small>
               </div>
               <button
                 type='button'

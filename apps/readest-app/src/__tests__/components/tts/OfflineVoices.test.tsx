@@ -56,7 +56,7 @@ describe('OfflineVoices', () => {
       started: false,
       bytes: 0,
     };
-    useVieneuStore.setState({ models: null, errors: { turbo: null, nano: null } });
+    useVieneuStore.setState({ models: null, errors: { turbo: null, nano: null, zero: null } });
   });
   afterEach(() => {
     cleanup();

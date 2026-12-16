@@ -24,6 +24,7 @@ import { eventDispatcher } from '@/utils/event';
 import { useBookVoices, voiceForBook } from './bookVoices';
 import { openBookText } from './bookText';
 import { useLookStore } from './lookStore';
+import { modelClass, modelLabel } from './modelNames';
 import { BigButton, Chip, HeartButton, StrokeIcon } from './ui';
 
 // Text the previews read when there is no book to take a sentence from.
@@ -93,10 +94,12 @@ const ModelsLine: React.FC<{ onManage: () => void }> = ({ onManage }) => {
   const megabytes = (bytes: number) => Math.round(bytes / 1_000_000);
   const status = missing && models[missing];
   const title = !missing
-    ? _('Both voice sets are on this phone')
+    ? _('All voice sets are on this phone')
     : missing === 'nano'
       ? _('Add {{count}} light voices', { count: VIENEU_VOICES.nano.length })
-      : _('Add {{count}} heavy voices', { count: VIENEU_VOICES.turbo.length });
+      : missing === 'turbo'
+        ? _('Add {{count}} heavy voices', { count: VIENEU_VOICES.turbo.length })
+        : _('Add {{count}} ZeroTTS voices', { count: VIENEU_VOICES.zero.length });
   const left = status ? megabytes(status.totalBytes - status.bytes) : 0;
   return (
     <div className='pm-card pm-row py-2 pe-2.5 ps-4'>
@@ -199,7 +202,9 @@ const VoicesTab: React.FC<{ books: Book[]; current: Book | null }> = ({ books, c
         message:
           model === 'nano'
             ? _('Download the light voices first')
-            : _('Download the heavy voices first'),
+            : model === 'turbo'
+              ? _('Download the heavy voices first')
+              : _('Download the ZeroTTS voices first'),
       });
       return;
     }
@@ -236,24 +241,18 @@ const VoicesTab: React.FC<{ books: Book[]; current: Book | null }> = ({ books, c
   };
 
   const about = (r: VieneuReader) =>
-    `${r.gender === 'female' ? _('Female') : _('Male')}, ${_(r.region)}`;
+    `${r.gender === 'female' ? _('Female') : _('Male')}, ${_(r.region || r.style)}`;
 
   const modelButtons = (r: VieneuReader, long = false) =>
     r.models.map((model) => (
       <button
         key={model}
         type='button'
-        className={clsx('pm-model', model === 'nano' ? 'pm-light' : 'pm-heavy')}
+        className={clsx('pm-model', modelClass(model))}
         aria-pressed={r.id === chosenReader && model === chosenModel}
         onClick={() => choose(r, model)}
       >
-        {model === 'nano'
-          ? long
-            ? _('Use the light one')
-            : _('Light')
-          : long
-            ? _('Use the heavy one')
-            : _('Heavy')}
+        {modelLabel(_, model, long)}
       </button>
     ));
 
@@ -463,7 +462,7 @@ const VoicesTab: React.FC<{ books: Book[]; current: Book | null }> = ({ books, c
                 <small className='min-w-0 flex-1 whitespace-nowrap !text-xs leading-snug'>
                   {r.gender === 'female' ? _('Female') : _('Male')}
                   <br />
-                  {_(r.region)}
+                  {_(r.region || r.style)}
                 </small>
                 <span className='-me-2'>
                   <HeartButton

@@ -94,12 +94,29 @@ describe('voices of books', () => {
   });
 
   test('the same person reads in the model that is on the phone', () => {
-    const models = { nano: status(true), turbo: status(false) };
+    const models = { nano: status(true), turbo: status(false), zero: status(false) };
     expect(playableVoice('xuan_vinh', models)).toBe('nano:xuan_vinh');
-    expect(playableVoice('nano:ai_han', { nano: status(false), turbo: status(true) })).toBe(
-      'minh_quan_pro',
-    );
-    expect(playableVoice('xuan_vinh', { nano: status(false), turbo: status(false) })).toBeNull();
+    expect(
+      playableVoice('nano:ai_han', {
+        nano: status(false),
+        turbo: status(true),
+        zero: status(false),
+      }),
+    ).toBe('minh_quan_pro');
+    expect(
+      playableVoice('xuan_vinh', {
+        nano: status(false),
+        turbo: status(false),
+        zero: status(false),
+      }),
+    ).toBeNull();
+    // ZeroTTS has its own people; another model starts with its own default.
+    expect(
+      playableVoice('zero:hamy', { nano: status(false), turbo: status(true), zero: status(false) }),
+    ).toBe('minh_quan_pro');
+    expect(
+      playableVoice('xuan_vinh', { nano: status(false), turbo: status(false), zero: status(true) }),
+    ).toBe('zero:maichi');
   });
 
   test('a voice picked while reading stays with that book', () => {

@@ -31,6 +31,7 @@ const Welcome: React.FC<{ hasBooks: boolean; onImport: (anchor: HTMLElement) => 
   const names: Record<VieneuModel, [string, string]> = {
     nano: [_('Light'), _('{{count}} voices, quick', { count: VIENEU_VOICES.nano.length })],
     turbo: [_('Heavy'), _('{{count}} voices, best sound', { count: VIENEU_VOICES.turbo.length })],
+    zero: ['ZeroTTS', _('{{count}} voices of its own', { count: VIENEU_VOICES.zero.length })],
   };
 
   return (

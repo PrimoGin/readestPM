@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import {
   DEFAULT_VIENEU_READER,
+  defaultReaderOf,
   parseVieneuVoiceId,
   VIENEU_READERS,
   VIENEU_VOICES,
@@ -101,10 +102,11 @@ export const playableVoice = (voiceId: string, models: Models): string | null =>
   if (!models) return null;
   const { model, readerId } = parseVieneuVoiceId(voiceId);
   if (models[model].installed) return voiceId;
-  const other = VIENEU_MODELS.find((m) => m !== model && models[m].installed);
-  if (!other) return null;
-  const known = readerOf(voiceId).models.includes(other);
-  return vieneuVoiceId(other, known ? readerId : DEFAULT_VIENEU_READER);
+  const here = VIENEU_MODELS.filter((m) => m !== model && models[m].installed);
+  const same = here.find((m) => readerOf(voiceId).models.includes(m));
+  if (same) return vieneuVoiceId(same, readerId);
+  const other = here[0];
+  return other ? vieneuVoiceId(other, defaultReaderOf(other)) : null;
 };
 
 export const voiceForBook = (
@@ -116,12 +118,10 @@ export const voiceForBook = (
 export const applyBookVoice = (controller: TTSController, bookHash: string, lang: string) => {
   const voiceId = useBookVoices.getState().own[bookHash];
   if (!voiceId || !lang.toLowerCase().startsWith(LANG)) return;
-  const other = vieneuVoiceId(
-    parseVieneuVoiceId(voiceId).model === 'nano' ? 'turbo' : 'nano',
-    parseVieneuVoiceId(voiceId).readerId,
-  );
-  // The other model's voice of the same person, when only that one is here.
-  const here = [voiceId, other].find((id) =>
+  const { readerId } = parseVieneuVoiceId(voiceId);
+  const others = readerOf(voiceId).models.map((model) => vieneuVoiceId(model, readerId));
+  // Another model's voice of the same person, when only that one is here.
+  const here = [voiceId, ...others].find((id) =>
     controller.ttsVieneuVoices.some((voice) => voice.id === id),
   );
   if (here) controller.readWithVoice(here);

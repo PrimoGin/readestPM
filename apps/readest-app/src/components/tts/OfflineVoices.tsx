@@ -7,7 +7,7 @@ import { useEnv } from '@/context/EnvContext';
 import { useScreenWakeLock } from '@/hooks/useScreenWakeLock';
 import { useTranslation } from '@/hooks/useTranslation';
 import {
-  DEFAULT_VIENEU_READER,
+  defaultReaderOf,
   VIENEU_MODEL_NAMES,
   VIENEU_VOICES,
 } from '@/services/tts/providers/vieneu';
@@ -38,7 +38,7 @@ const SpeedTest: React.FC<{ model: VieneuModel }> = ({ model }) => {
     setResults([]);
     setState('run');
     try {
-      await measureVieneu(model, DEFAULT_VIENEU_READER, (result) =>
+      await measureVieneu(model, defaultReaderOf(model), (result) =>
         setResults((all) => [...all, result]),
       );
       setState('done');
@@ -134,9 +134,13 @@ const ModelVoices: React.FC<{ model: VieneuModel; status: VieneuStatus }> = ({ m
             ? _('Light: {{count}} voices, quick and easy on the battery.', {
                 count: VIENEU_VOICES.nano.length,
               })
-            : _('Heavy: {{count}} voices, the best sound.', {
-                count: VIENEU_VOICES.turbo.length,
-              })}
+            : model === 'turbo'
+              ? _('Heavy: {{count}} voices, the best sound.', {
+                  count: VIENEU_VOICES.turbo.length,
+                })
+              : _('ZeroTTS: {{count}} voices of its own, clear and lively.', {
+                  count: VIENEU_VOICES.zero.length,
+                })}
         </p>
       </div>
 
@@ -181,7 +185,7 @@ const ModelVoices: React.FC<{ model: VieneuModel; status: VieneuStatus }> = ({ m
   );
 };
 
-// The two models of offline Vietnamese voices.
+// The models of offline Vietnamese voices.
 const OfflineVoices: React.FC = () => {
   const _ = useTranslation();
   const { appService } = useEnv();

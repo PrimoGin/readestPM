@@ -6,7 +6,7 @@ import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { DownloadChapter } from '@/services/tts/downloadChapters';
 import { parseVieneuVoiceId, vieneuVoiceId } from '@/services/tts/providers/vieneu';
-import { VIENEU_MODELS, type VieneuModel } from '@/services/tts/vieneu';
+import type { VieneuModel } from '@/services/tts/vieneu';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useVieneuStore } from '@/store/vieneuStore';
 import type { Book } from '@/types/book';
@@ -309,7 +309,11 @@ const ExportPanel: React.FC<{
               {_('Voice: {{name}}', { name: readerOf(picked).name })}
             </b>
             <small>
-              {voice.model === 'nano' ? _('Light, exports quickly') : _('Heavy, sounds better')}
+              {voice.model === 'nano'
+                ? _('Light, exports quickly')
+                : voice.model === 'turbo'
+                  ? _('Heavy, sounds better')
+                  : _('ZeroTTS, its own eight voices')}
             </small>
           </div>
           {onChangeVoice && (
@@ -331,7 +335,7 @@ const ExportPanel: React.FC<{
       {voice && offered.length > 1 && (
         <SegmentedTabs
           label={_('Voice Engine')}
-          options={VIENEU_MODELS.map((value) => ({
+          options={offered.map((value) => ({
             value,
             label: value === 'nano' ? _('Light, quick') : _('Heavy, better'),
           }))}

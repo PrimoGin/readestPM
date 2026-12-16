@@ -10,7 +10,13 @@ import {
 } from './providers/openaiCompatible';
 import { fetchReadestVoicePreview } from './providers/readest';
 import { parseVieneuVoiceId } from './providers/vieneu';
-import { synthesizeVieneu, VIENEU_NANO_TTS_ENGINE, VIENEU_TTS_ENGINE } from './vieneu';
+import {
+  isVieneuEngine,
+  synthesizeVieneu,
+  VIENEU_NANO_TTS_ENGINE,
+  VIENEU_TTS_ENGINE,
+  VIENEU_ZERO_TTS_ENGINE,
+} from './vieneu';
 import { asTTSController, ttsSessionManager } from './TTSSessionManager';
 
 // Voice previews: a short passage spoken by one voice, straight from its
@@ -39,6 +45,7 @@ const PREVIEW_ENGINES = new Set([
   CUSTOM_TTS_PROVIDER_ID,
   VIENEU_TTS_ENGINE,
   VIENEU_NANO_TTS_ENGINE,
+  VIENEU_ZERO_TTS_ENGINE,
   WEB_SPEECH_ENGINE,
   NATIVE_TTS_ENGINE,
 ]);
@@ -208,7 +215,7 @@ export const playVoicePreview = async (
     data = await synthesizeEdge(preview);
   } else if (engine === READEST_TTS_ENGINE) {
     data = await fetchReadestVoicePreview({ text, voice: voiceId, lang }, signal);
-  } else if (engine === VIENEU_TTS_ENGINE || engine === VIENEU_NANO_TTS_ENGINE) {
+  } else if (isVieneuEngine(engine)) {
     const { model, readerId } = parseVieneuVoiceId(voiceId);
     data = (await synthesizeVieneu(model, text, readerId, 'wav')).buffer;
   } else if (engine === CUSTOM_TTS_PROVIDER_ID) {

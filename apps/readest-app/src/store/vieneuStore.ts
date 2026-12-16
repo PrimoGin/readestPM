@@ -35,11 +35,15 @@ export const useVieneuStore = create<VieneuState>((set, get) => {
     set({ errors: { ...get().errors, [model]: error } });
   return {
     models: null,
-    errors: { turbo: null, nano: null },
+    errors: { turbo: null, nano: null, zero: null },
 
     refresh: async () => {
-      const [nano, turbo] = await Promise.all(VIENEU_MODELS.map(getVieneuStatus));
-      set({ models: { nano: nano!, turbo: turbo! } });
+      const found = await Promise.all(VIENEU_MODELS.map(getVieneuStatus));
+      set({
+        models: Object.fromEntries(
+          VIENEU_MODELS.map((model, i) => [model, found[i]!]),
+        ) as PerModel<VieneuStatus>,
+      });
     },
 
     install: async (model) => {

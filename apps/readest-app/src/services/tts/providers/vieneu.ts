@@ -1,4 +1,4 @@
-// VieNeu-TTS v3 as a SpeechProvider: Vietnamese, on the phone, offline.
+// VieNeu-TTS v3 and ZeroTTS as SpeechProviders: Vietnamese, on the phone, offline.
 
 import { stubTranslation as _ } from '@/utils/misc';
 import type { TTSVoice } from '../types';
@@ -22,6 +22,8 @@ const SOUTH = _('Southern');
 const NATURAL = _('Natural');
 const STORY = _('Storytelling');
 const NEWS = _('News');
+const CARTOON = _('Cartoon');
+const COMMENTARY = _('Commentary');
 
 // A person who reads in one or both models.
 export interface VieneuReader {
@@ -73,18 +75,29 @@ export const VIENEU_READERS: VieneuReader[] = [
   reader('huu_quan', 'Hữu Quân', 'male', NORTH, NATURAL, ['nano']),
   reader('minh_quan', 'Minh Quân', 'male', NORTH, NATURAL, ['nano']),
   reader('xuan_tien', 'Xuân Tiên', 'female', NORTH, NATURAL, ['nano']),
+  // ZeroTTS's own eight, which say nothing of where they are from.
+  reader('maichi', 'Mai Chi', 'female', '', STORY, ['zero']),
+  reader('baotrang', 'Bảo Trang', 'female', '', NEWS, ['zero']),
+  reader('kimoanh', 'Kim Oanh', 'female', '', STORY, ['zero']),
+  reader('hamy', 'Hà My', 'female', '', CARTOON, ['zero']),
+  reader('giahuy', 'Gia Huy', 'male', '', STORY, ['zero']),
+  reader('huuduc', 'Hữu Đức', 'male', '', STORY, ['zero']),
+  reader('quangminh', 'Quang Minh', 'male', '', NEWS, ['zero']),
+  reader('tiendat', 'Tiến Đạt', 'male', '', COMMENTARY, ['zero']),
 ];
 
-// Both models name their voices alike, so Nano's ids carry a prefix.
-const NANO_PREFIX = 'nano:';
+// Turbo's ids are bare, as saved choices carry them; the others' carry a prefix.
+const PREFIXED: VieneuModel[] = ['nano', 'zero'];
 
 export const vieneuVoiceId = (model: VieneuModel, readerId: string) =>
-  model === 'nano' ? NANO_PREFIX + readerId : readerId;
+  model === 'turbo' ? readerId : `${model}:${readerId}`;
 
-export const parseVieneuVoiceId = (voiceId: string): { model: VieneuModel; readerId: string } =>
-  voiceId.startsWith(NANO_PREFIX)
-    ? { model: 'nano', readerId: voiceId.slice(NANO_PREFIX.length) }
+export const parseVieneuVoiceId = (voiceId: string): { model: VieneuModel; readerId: string } => {
+  const model = PREFIXED.find((m) => voiceId.startsWith(`${m}:`));
+  return model
+    ? { model, readerId: voiceId.slice(model.length + 1) }
     : { model: 'turbo', readerId: voiceId };
+};
 
 const voicesOf = (model: VieneuModel): TTSVoice[] =>
   VIENEU_READERS.filter((r) => r.models.includes(model)).map((r) => ({
@@ -93,20 +106,27 @@ const voicesOf = (model: VieneuModel): TTSVoice[] =>
     lang: 'vi-VN',
     gender: r.gender,
     literalName: true,
-    traits: [r.region, r.style],
+    traits: [r.region, r.style].filter(Boolean),
   }));
 
 export const VIENEU_VOICES: Record<VieneuModel, TTSVoice[]> = {
   turbo: voicesOf('turbo'),
   nano: voicesOf('nano'),
+  zero: voicesOf('zero'),
 };
 
 export const VIENEU_MODEL_NAMES: Record<VieneuModel, string> = {
   turbo: 'VieNeu Turbo',
   nano: 'VieNeu Nano',
+  zero: 'ZeroTTS',
 };
 
 export const DEFAULT_VIENEU_READER = 'minh_quan_pro';
+export const DEFAULT_ZERO_READER = 'maichi';
+
+// The reader a model falls back to.
+export const defaultReaderOf = (model: VieneuModel) =>
+  model === 'zero' ? DEFAULT_ZERO_READER : DEFAULT_VIENEU_READER;
 
 // Sentences kept for replay and for the preload that runs ahead of playback.
 const KEPT_SENTENCES = 40;
@@ -133,7 +153,7 @@ export class VieneuSpeechProvider implements SpeechProvider {
   constructor(private readonly model: VieneuModel) {
     this.id = vieneuEngineId(model);
     this.label = VIENEU_MODEL_NAMES[model];
-    this.fallbackVoiceId = vieneuVoiceId(model, DEFAULT_VIENEU_READER);
+    this.fallbackVoiceId = vieneuVoiceId(model, defaultReaderOf(model));
   }
 
   async init(): Promise<boolean> {
