@@ -1,6 +1,6 @@
-# HANDOFF: readestPM 1.4.7 (1.4.8 đang code, chưa build)
+# HANDOFF: readestPM 1.4.8
 
-Cập nhật: 17/12/2026. Bản đã phát hành mới nhất là **1.4.7**, release `readestpm-v1.4.7-14` (17/12/2026, cùng gói, cùng khoá), chưa thử trên máy anh Sơn. 1.4.6 (`readestpm-v1.4.6-13`) đã cài và đo trên máy anh. Phiên sau làm tiếp trên nhánh `wip-1.4` của repo `PrimoGin/readestPM`. File này viết để một phiên Claude mới, không có ngữ cảnh gì, làm tiếp được.
+Cập nhật: 17/12/2026. Bản đã phát hành mới nhất là **1.4.8**, release `readestpm-v1.4.8-15` (17/12/2026 tối, cùng gói, cùng khoá), chưa thử trên máy anh Sơn. 1.4.7 (`readestpm-v1.4.7-14`) cũng chưa thử. 1.4.6 (`readestpm-v1.4.6-13`) đã cài và đo trên máy anh. Phiên sau làm tiếp trên nhánh `wip-1.4` của repo `PrimoGin/readestPM`. File này viết để một phiên Claude mới, không có ngữ cảnh gì, làm tiếp được.
 
 ## Đọc trước tiên
 
@@ -49,7 +49,7 @@ Anh Sơn nhờ rà xem cần tinh gọn gì. Xếp theo đáng làm nhất:
 
 1. **Gộp 2 cài đặt ở Hàng chờ thành 1** (cần build; anh Sơn chưa hiểu rõ, đã giải thích lại 17/12, chưa chọn). Hiện có công tắc "Giữ màn hình sáng" (1.4.4) và lựa chọn "Âm thanh khi xuất" Mưa/Sóng biển/Tắt (1.4.5). Anh đã thử: chỉ cần có âm thanh là xuất tiếp khi tắt màn hình, nên giữ màn hình sáng gần như thừa. Đề xuất một dòng "Khi tắt màn hình": Mưa / Sóng biển / Giữ màn hình sáng / Dừng xuất. File: `src/pm/QueueList.tsx`, `src/pm/keepScreenOn.ts`, `PmShell.tsx`.
 2. **Workflow `vieneu-engine.yml` chỉ chạy khi bấm tay** (không cần build app). Nay nó tự chạy mỗi lần code giọng đọc đổi (khoảng 10 phút, lưu file "speech" khoảng 4 MB giữ 90 ngày), làm tốn phút và bộ nhớ Actions mà anh đang lo. Bỏ phần `push:`, giữ `workflow_dispatch`. Chỉ đổi trên GitHub; nút nghe thử giọng trong app không liên quan (app tự đọc bằng máy). Anh Sơn hỏi lại 17/12, chưa chọn.
-3. **Tắt hẳn việc gửi thống kê sử dụng về Readest gốc (PostHog)** (cần build). App gốc mặc định tắt cho người mới nhưng hỏi 10% người dùng; khoá PostHog trong `.env` là của Readest gốc. Bản riêng của anh không cần gửi gì. Cách: bỏ hộp hỏi và luôn tắt (`Providers.tsx`, `PHContext.tsx`). **Anh Sơn đồng ý 17/12; đã code vào 1.4.8, chưa build**: `PM_SENDS_NO_USAGE = true` trong `src/context/PHContext.tsx` làm `initPostHog` không bao giờ chạy, hộp hỏi không hiện; công tắc thống kê trong cài đặt gốc của Readest vẫn còn nhưng không gửi gì. Test: `src/__tests__/pm/no-usage-data.test.ts`.
+3. **Tắt hẳn việc gửi thống kê sử dụng về Readest gốc (PostHog)** (cần build). App gốc mặc định tắt cho người mới nhưng hỏi 10% người dùng; khoá PostHog trong `.env` là của Readest gốc. Bản riêng của anh không cần gửi gì. Cách: bỏ hộp hỏi và luôn tắt (`Providers.tsx`, `PHContext.tsx`). **Anh Sơn đồng ý 17/12; đã phát hành trong 1.4.8**: `PM_SENDS_NO_USAGE = true` trong `src/context/PHContext.tsx` làm `initPostHog` không bao giờ chạy, hộp hỏi không hiện; công tắc thống kê trong cài đặt gốc của Readest vẫn còn nhưng không gửi gì. Test: `src/__tests__/pm/no-usage-data.test.ts`.
 4. **Xoá 5 nhánh thử cũ** (không ảnh hưởng app): `bench/voices`, `trial/zerotts`, `trial/zerotts-audio`, `voices-notes`, `feat/export-mp3` (app MP3 cũ, các release `mp3-v0.12.26-*` vẫn giữ). Giữ `main`, `wip-1.4`, `feat/vieneu-turbo`, `voices`, `voices-nano`. Anh Sơn hỏi từng nhánh là gì (17/12), chưa cho xoá. `bench/voices`: kết quả so giọng ngày 15–16/12 (bản ghi, so tốc độ, so int8 với fp16), khoảng 16 MB. `trial/zerotts`: bản thử ZeroTTS trước khi đưa vào app. `trial/zerotts-audio`: 13 file MP3 nghe thử của lần thử đó, khoảng 11 MB. `voices-notes`: ghi chú do workflow `voices-release.yml` tự tạo lại mỗi lần chạy. `feat/export-mp3`: app "Readest MP3" đầu tiên (các release `mp3-v0.12.26-*`).
 5. **Rút gọn HANDOFF.md** (anh Sơn bảo giữ nguyên, 17/12; không làm): mục 0 và mục 2 kể chi tiết từng bản cũ; gom lại còn tính năng hiện có, để phiên sau đọc nhanh hơn.
 
@@ -61,11 +61,11 @@ Anh Sơn để các mục 1, 2, 4 tính sau (17/12).
 - Sentry (báo lỗi) đã tắt sẵn vì không có DSN; các workflow của Readest gốc (nightly, codeql, e2e...) không chạy trên repo này.
 - File Nano bản fp32 trong release `voices-v1` (khoảng 140 MB) máy không tải (chỉ tải bản int8), nhưng release lưu miễn phí nên để đó.
 
-### Thời gian xuất MP3 dự kiến (17/12/2026, anh Sơn chọn làm cả A và B, đã code vào 1.4.8, chưa build)
+### Thời gian xuất MP3 dự kiến (17/12/2026, anh Sơn chọn làm cả A và B, đã phát hành trong 1.4.8)
 
 Anh Sơn thấy thời gian dự kiến không chuẩn, nhảy theo %, và muốn xem file xuất xong mất bao nhiêu phút để so. Cách tính hiện nay (`queue.rs`): số chữ còn lại ÷ tốc độ đọc đo trên máy (chữ mỗi giây của giọng đó, theo khoảng 30 phút đọc gần nhất, lưu ở `paces.json`, giữ qua các lần xuất; đoạn đầu mỗi lần xuất không tính vì còn nạp giọng). Chưa đo thì dùng số đoán `GUESSED_SPEEDS`. Vì sao nhảy: tốc độ đo cũ của các bản chậm trước 1.4.6 vẫn còn trong 30 phút đọc đó nên lúc đầu dự kiến dài rồi tụt nhanh; % đếm theo số đoạn còn thời gian tính theo số chữ, nên hai số không đi cùng nhau; tắt màn hình máy chạy chậm hơn; làm tròn lên phút, trên 2 giờ làm tròn 10 phút. App chưa lưu thời gian thực tế: xong chỉ hiện "Xong, đã lưu ở Music/...".
 Đề xuất: (A) lưu thời gian thực sự chạy của từng file (không tính lúc tạm dừng hay lúc máy dừng) và dự kiến lúc bắt đầu, khi xong hiện "Xong sau 47 phút (dự kiến 50 phút)"; (B) % tính theo số chữ cho đi cùng thời gian, và khi bắt đầu xuất chỉ dùng tốc độ đo của lần xuất này sau vài đoạn đầu, bỏ dần số cũ.
-Đã làm (1.4.8, chưa build):
+Đã làm (1.4.8, release `readestpm-v1.4.8-15`, chưa thử trên máy anh):
 - (A) `queue.rs`: `Progress.seconds` cộng thời gian đọc thực của từng đoạn (không tính lúc tạm dừng hay lúc app bị tắt); `Job.expected_seconds` lưu dự kiến lúc bấm Xuất (tính trong `ExportPanel.tsx` theo tốc độ đã lưu, có tính Xuất nhanh); `Entry` trả về `seconds_spent` và `expected_seconds`. `QueueList.tsx` dùng `doneText` trong `timeLeft.ts`: "Xong sau 12 phút (dự kiến 14 phút), đã lưu vào Music/..."; việc cũ trước 1.4.8 vẫn hiện "Xong, đã lưu vào ...".
 - (B) `queue.rs`: % = số chữ đã đọc ÷ tổng số chữ (trước là theo số đoạn); thời gian còn lại dùng tốc độ của chính lần xuất đang chạy (`run_pace`, đoạn đầu nạp giọng không tính) khi đã có, chưa có thì dùng tốc độ đã lưu ở `paces.json`.
 - Test: 3 test mới trong crate (`a_finished_job_tells_its_time_and_what_was_expected`, `progress_counts_words_as_the_time_left_does`, `the_job_being_read_goes_by_its_own_pace`), 2 test mới trong `src/__tests__/pm/time-left.test.ts`. Chữ tiếng Việt mới ở `public/locales/vi/translation.json`.
@@ -94,7 +94,7 @@ Workflow "Build readestPM" chạy khoảng 15 đến 20 phút, đăng release `r
 | 1.4.4 | `readestpm-v1.4.4-11` | Thời gian xuất MP3 dự kiến, tự xuất tiếp, giữ màn hình sáng; xem dưới |
 | 1.4.5 | `readestpm-v1.4.5-12` | Tiếng mưa hoặc sóng biển khi xuất, giọng offline tạo trước, tốc độ khi xuất; xem dưới |
 | 1.4.6 | `readestpm-v1.4.6-13` | Giọng Nhẹ nhanh hơn (2 lần chạy gộp 1), đo tốc độ thêm 8 và 10 luồng; xem dưới |
-| 1.4.8 | chưa build | Không gửi thống kê sử dụng về Readest gốc; xuất xong hiện thời gian thực so với dự kiến, % và thời gian còn lại tính theo số chữ |
+| 1.4.8 | `readestpm-v1.4.8-15` | Không gửi thống kê sử dụng về Readest gốc; xuất xong hiện thời gian thực so với dự kiến, % và thời gian còn lại tính theo số chữ |
 | 1.4.7 | `readestpm-v1.4.7-14` | Tự xoá APK cập nhật, Xuất nhanh, nhãn Thiếu N chương, số trang theo phông đọc, chữ Tắt rõ hơn; xem dưới |
 
 Sửa trong 1.4.2:
@@ -127,6 +127,8 @@ Trong 1.4.6 (anh Sơn đã nói "build", release `readestpm-v1.4.6-13`). Anh Sơ
 
 - **Giọng Nhẹ chạy 2 lần mỗi bước trong 1 lượt.** Mỗi bước của `nano.rs` cần hướng theo chữ và hướng theo "không gì" (guidance). File `vector_estimator_int8.onnx` cố định cỡ đầu là 1, nên `crates/vieneu-tts/src/batch.rs` sửa cỡ đó thành tên `batch` (và bỏ `value_info`) ngay trong bộ nhớ khi mở, không đụng file đã tải. `flow_pair` ghép 2 điều kiện, chữ ngắn hơn được đệm và che bằng `ctx_mask`. Lỗi thì quay về chạy từng lượt (`paired = false`). Đo trên máy chủ 4 nhân bằng `bench`: RTF 0,11 xuống 0,093 (nhanh hơn khoảng 1/5); âm thanh khác cỡ như đổi nhiễu đầu vào 1% (do lượng tử int8 động tính trên cả lô). Trên điện thoại anh Sơn: 2,7x lên 4,8x (cùng với mức 8 luồng). Đo lại trên máy làm việc: `cargo build --release --features bench --bin bench` trong crate `vieneu-tts`, rồi chạy `bench <libonnxruntime.so> <thư mục model Nano> <giọng> sample.txt out.wav <luồng>` (model tải từ release `voices-v1`, các file `nano-*`).
 - **Đo tốc độ thêm 8 và 10 luồng** (`MEASURED_THREADS` trong `service.rs`, `THREADS` trong `OfflineVoices.tsx`, lọc theo số nhân). Máy anh Sơn trước đó: Nhẹ 1,9x/2,2x/2,7x ở 2/4/6 luồng. Có hơn 3 ô thì khung đồng hồ cao 400px, ô xuống hàng thứ hai (`has-rows` trong `lucian-277.css`).
+
+Trong 1.4.8 (anh Sơn nói "build" 17/12/2026 19:16, release `readestpm-v1.4.8-15`, run 15, chứng chỉ ký SHA-256 6071fadd…1984, gói `com.primogin.readest`; chưa thử trên máy anh): không gửi thống kê về Readest gốc; xuất MP3 xong hiện thời gian thực so với dự kiến; % và thời gian còn lại khi xuất tính theo số chữ và tốc độ của lần xuất đang chạy. Chi tiết ở mục "Thời gian xuất MP3 dự kiến" và "Đề xuất tinh gọn" mục 3.
 
 Trong 1.4.7 (anh Sơn nói "build" 17/12/2026, release `readestpm-v1.4.7-14`, chứng chỉ ký SHA-256 6071fadd…1984, gói `com.primogin.readest`; chưa thử trên máy anh):
 
