@@ -1,6 +1,6 @@
-# HANDOFF: readestPM 1.4.6 (1.4.7 đã code, chưa build)
+# HANDOFF: readestPM 1.4.7
 
-Cập nhật: 17/12/2026. Bản đã phát hành mới nhất là **1.4.6**; **1.4.7 đã code trên `wip-1.4`, chờ anh Sơn nói "build"**, release `readestpm-v1.4.6-13`, đã cài và đo trên máy anh Sơn. Phiên sau làm tiếp trên nhánh `wip-1.4` của repo `PrimoGin/readestPM`. File này viết để một phiên Claude mới, không có ngữ cảnh gì, làm tiếp được.
+Cập nhật: 17/12/2026. Bản đã phát hành mới nhất là **1.4.7**, release `readestpm-v1.4.7-14` (17/12/2026, cùng gói, cùng khoá), chưa thử trên máy anh Sơn. 1.4.6 (`readestpm-v1.4.6-13`) đã cài và đo trên máy anh. Phiên sau làm tiếp trên nhánh `wip-1.4` của repo `PrimoGin/readestPM`. File này viết để một phiên Claude mới, không có ngữ cảnh gì, làm tiếp được.
 
 ## Đọc trước tiên
 
@@ -12,7 +12,7 @@ Cập nhật: 17/12/2026. Bản đã phát hành mới nhất là **1.4.6**; **1
 - Không bao giờ commit file `.jks`, `keystore.properties` hay mật khẩu.
 - Không thêm thứ anh không yêu cầu. Ý tưởng của mình thì đề xuất, anh đồng ý mới làm.
 - Không tự xoá hay sửa release. Thay đổi release chỉ làm qua workflow.
-- Commit chỉ để cập nhật tài liệu thì thêm `[skip ci]` (không build).
+- Commit chỉ để cập nhật tài liệu thì thêm `[skip ci]` (không build). Nếu commit trên cùng khi gộp sang `feat/vieneu-turbo` có `[skip ci]`, GitHub không build: chạy tay `gh api -X POST repos/PrimoGin/readestPM/actions/workflows/build-apk.yml/dispatches -f ref=feat/vieneu-turbo` (đã làm cho 1.4.7).
 - **Sau mỗi phiên làm việc, cập nhật file HANDOFF.md này** (anh Sơn dặn 17/12/2026), commit `[skip ci]`.
 
 ### Máy của anh Sơn
@@ -69,7 +69,7 @@ Workflow "Build readestPM" chạy khoảng 15 đến 20 phút, đăng release `r
 | 1.4.4 | `readestpm-v1.4.4-11` | Thời gian xuất MP3 dự kiến, tự xuất tiếp, giữ màn hình sáng; xem dưới |
 | 1.4.5 | `readestpm-v1.4.5-12` | Tiếng mưa hoặc sóng biển khi xuất, giọng offline tạo trước, tốc độ khi xuất; xem dưới |
 | 1.4.6 | `readestpm-v1.4.6-13` | Giọng Nhẹ nhanh hơn (2 lần chạy gộp 1), đo tốc độ thêm 8 và 10 luồng; xem dưới |
-| 1.4.7 | chưa build | Tự xoá APK cập nhật, Xuất nhanh, nhãn Thiếu N chương, số trang theo phông đọc, chữ Tắt rõ hơn; xem dưới |
+| 1.4.7 | `readestpm-v1.4.7-14` | Tự xoá APK cập nhật, Xuất nhanh, nhãn Thiếu N chương, số trang theo phông đọc, chữ Tắt rõ hơn; xem dưới |
 
 Sửa trong 1.4.2:
 
@@ -102,7 +102,7 @@ Trong 1.4.6 (anh Sơn đã nói "build", release `readestpm-v1.4.6-13`). Anh Sơ
 - **Giọng Nhẹ chạy 2 lần mỗi bước trong 1 lượt.** Mỗi bước của `nano.rs` cần hướng theo chữ và hướng theo "không gì" (guidance). File `vector_estimator_int8.onnx` cố định cỡ đầu là 1, nên `crates/vieneu-tts/src/batch.rs` sửa cỡ đó thành tên `batch` (và bỏ `value_info`) ngay trong bộ nhớ khi mở, không đụng file đã tải. `flow_pair` ghép 2 điều kiện, chữ ngắn hơn được đệm và che bằng `ctx_mask`. Lỗi thì quay về chạy từng lượt (`paired = false`). Đo trên máy chủ 4 nhân bằng `bench`: RTF 0,11 xuống 0,093 (nhanh hơn khoảng 1/5); âm thanh khác cỡ như đổi nhiễu đầu vào 1% (do lượng tử int8 động tính trên cả lô). Trên điện thoại anh Sơn: 2,7x lên 4,8x (cùng với mức 8 luồng). Đo lại trên máy làm việc: `cargo build --release --features bench --bin bench` trong crate `vieneu-tts`, rồi chạy `bench <libonnxruntime.so> <thư mục model Nano> <giọng> sample.txt out.wav <luồng>` (model tải từ release `voices-v1`, các file `nano-*`).
 - **Đo tốc độ thêm 8 và 10 luồng** (`MEASURED_THREADS` trong `service.rs`, `THREADS` trong `OfflineVoices.tsx`, lọc theo số nhân). Máy anh Sơn trước đó: Nhẹ 1,9x/2,2x/2,7x ở 2/4/6 luồng. Có hơn 3 ô thì khung đồng hồ cao 400px, ô xuống hàng thứ hai (`has-rows` trong `lucian-277.css`).
 
-Trong 1.4.7 (đã code, chưa build):
+Trong 1.4.7 (anh Sơn nói "build" 17/12/2026, release `readestpm-v1.4.7-14`, chứng chỉ ký SHA-256 6071fadd…1984, gói `com.primogin.readest`; chưa thử trên máy anh):
 
 - **Tự xoá APK cập nhật.** App tải bản mới vào `Cache/readestPM-<build>.apk` (`updateFileName` trong `src/pm/appUpdate.ts`). Mỗi lần mở app trên Android, `PmShell.tsx` gọi `removeInstalledUpdates`: xoá các file `readestPM-<n>.apk` với n từ số build đang chạy trở xuống (chỉ kiểm tra đúng các tên này, không quét cả thư mục Cache vì trong đó có âm thanh đọc lưu tạm). Bản build tay (số build 0) không xoá gì. Test: `src/__tests__/pm/app-update-cleanup.test.ts`.
 
