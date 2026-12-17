@@ -1,8 +1,8 @@
-# HANDOFF: readestPM 1.4.4
+# HANDOFF: readestPM 1.4.5
 
-Cập nhật: 17/12/2026. Bản mới nhất là 1.4.4, build từ nhánh `wip-1.4` gộp vào `feat/vieneu-turbo` (anh Sơn đã nói "build"). Phiên sau làm tiếp trên `wip-1.4`.
+Cập nhật: 17/12/2026. Bản mới nhất là 1.4.5, build từ nhánh `wip-1.4` gộp vào `feat/vieneu-turbo` (anh Sơn đã nói "build"). Phiên sau làm tiếp trên `wip-1.4`.
 
-## 0. Các bản trong ngày 16/12/2026
+## 0. Các bản trong ngày 16 và 17/12/2026
 
 | Bản | Release | Nội dung |
 |---|---|---|
@@ -11,6 +11,7 @@ Cập nhật: 17/12/2026. Bản mới nhất là 1.4.4, build từ nhánh `wip-1
 | 1.4.2 | `readestpm-v1.4.2-9` | Sửa 3 lỗi anh Sơn báo sau khi thử 1.4.1, xem dưới |
 | 1.4.3 | `readestpm-v1.4.3-10` | Ô chọn chương khi xuất MP3, màn Bộ nhớ; xem dưới |
 | 1.4.4 | `readestpm-v1.4.4-11` | Thời gian xuất MP3 dự kiến, tự xuất tiếp, giữ màn hình sáng; xem dưới |
+| 1.4.5 | `readestpm-v1.4.5-12` | Tiếng mưa hoặc sóng biển khi xuất, giọng offline tạo trước, tốc độ khi xuất; xem dưới |
 
 Sửa trong 1.4.2:
 
@@ -31,7 +32,7 @@ Trong 1.4.4:
 - **Công tắc Giữ màn hình sáng** trong Hàng chờ (`look.exportScreenOn`, mặc định tắt). Khi bật và đang xuất, `src/pm/keepScreenOn.ts` gọi `set_screen_wake_lock`, nay có bản Android trong `NativeBridgePlugin.kt` (`FLAG_KEEP_SCREEN_ON`). Chỉ giữ khi đang ở các tab của readestPM (PmShell); mở sách đọc thì theo cài đặt của màn đọc.
 - Test: `src/__tests__/pm/export-resume.test.ts`, `time-left.test.ts`; Rust `queue::tests::knows_when_the_app_was_closed_under_it`, `a_failure_is_not_retried_by_itself`.
 
-1.4.5 (trên `wip-1.4`, CHƯA build; chỉ build khi anh Sơn nói "build"; PM_VERSION và ghi chú phát hành đã để sẵn 1.4.5):
+Trong 1.4.5 (anh Sơn đã nói "build", release `readestpm-v1.4.5-12`, chưa thử trên máy):
 
 - **Âm thanh khi xuất.** 1.4.4 cho thấy qua 卓易通 tắt màn hình là việc xuất đứng (app bị đóng băng, mở màn hình lại thì chạy tiếp), còn đọc sách thì vẫn chạy. Nên trong lúc xuất, `Hush.kt` (native-bridge) phát tiếng mưa hoặc sóng biển do app tự tạo (lặp 20 giây, theo âm lượng nhạc). Chọn trong Hàng chờ: Mưa (mặc định), Sóng biển, Tắt (`look.exportSound`, lệnh `set_export_sound`, lưu ở SharedPreferences `readestpm_export`). `ExportService` bật khi việc `mp3` chạy, tắt khi xong. Chưa chắc HarmonyOS coi đó là đang phát nhạc: cần anh Sơn thử.
 - **Đọc liền mạch hơn với giọng offline.** `VieneuSpeechProvider` nay có `prefetch`, nên `BufferedTTSClient` và `TTSController` coi là giọng "windowed": tạo trước khoảng 3 phút, kể cả các đoạn sau. Câu của đoạn đang đọc đi trước câu của đoạn sau (`background`). Chỉ trong bộ nhớ, giữ tối đa 80 câu (khoảng 40 câu vừa đọc), đóng sách là xoá.
@@ -90,7 +91,7 @@ Trước khi đẩy, hook `pre-push` chạy kiểm tra định dạng, lint và 
 - GitHub không cho đọc lại secret, nên cần giữ một bản sao khoá ở nơi riêng. Mất khoá là không cài đè lên bản cũ được nữa.
 - Thiếu secret thì workflow ký bằng khoá tạm: APK đó không cài đè được lên bản đang dùng.
 - Không bao giờ commit file `.jks`, `keystore.properties` hay mật khẩu.
-- Kiểm tra chữ ký: `apksigner verify --print-certs readestPM-arm64.apk`, so với APK bản 1.3. SHA-256 chứng chỉ của 1.3 đến 1.4.4: `6071fadd972559b7c83c28191d02f63192df99f22d9f894dc365311ab1041984`.
+- Kiểm tra chữ ký: `apksigner verify --print-certs readestPM-arm64.apk`, so với APK bản 1.3. SHA-256 chứng chỉ của 1.3 đến 1.4.5: `6071fadd972559b7c83c28191d02f63192df99f22d9f894dc365311ab1041984`.
 
 ### Chạy thử khi phát triển
 
