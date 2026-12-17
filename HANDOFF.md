@@ -1,6 +1,56 @@
 # HANDOFF: readestPM 1.4.6
 
-Cập nhật: 17/12/2026. Bản mới nhất là 1.4.6, build từ nhánh `wip-1.4` gộp vào `feat/vieneu-turbo` (anh Sơn đã nói "build"). Phiên sau làm tiếp trên `wip-1.4`.
+Cập nhật: 17/12/2026. Bản mới nhất là **1.4.6**, release `readestpm-v1.4.6-13`, đã cài và đo trên máy anh Sơn. Phiên sau làm tiếp trên nhánh `wip-1.4` của repo `PrimoGin/readestPM`. File này viết để một phiên Claude mới, không có ngữ cảnh gì, làm tiếp được.
+
+## Đọc trước tiên
+
+### Quy ước với anh Sơn
+
+- Trả lời bằng tiếng Việt.
+- **Chỉ build khi anh Sơn nói "build".** Mọi câu hỏi, mọi ý định sửa: bàn với anh trước. Code xong trên `wip-1.4` thì báo, chờ chữ "build" rồi mới gộp sang `feat/vieneu-turbo` (gộp là build).
+- Giữ nguyên tên gói `com.primogin.readest` và khoá ký (xem mục Ký) để bản mới cài đè lên bản cũ.
+- Không bao giờ commit file `.jks`, `keystore.properties` hay mật khẩu.
+- Không thêm thứ anh không yêu cầu. Ý tưởng của mình thì đề xuất, anh đồng ý mới làm.
+- Không tự xoá hay sửa release. Thay đổi release chỉ làm qua workflow.
+- Commit chỉ để cập nhật tài liệu thì thêm `[skip ci]` (không build).
+
+### Máy của anh Sơn
+
+- Huawei Mate 80 RS Ultimate, HarmonyOS 7. APK Android arm64 chạy qua 卓易通 (lớp chạy app Android của Huawei).
+- Máy có 8 đến 9 nhân (màn Tốc độ hiện đến mức 8 luồng, không có mức 10).
+
+### Kết quả anh Sơn thử trên máy (17/12/2026)
+
+- **Xuất MP3 khi tắt màn hình** (1.4.5): chỉ chạy khi đang phát âm thanh nền Mưa hoặc Sóng biển. Chọn Tắt thì không phát gì và việc xuất đứng lại cho đến khi mở màn hình. Để âm lượng Mưa ở 0 vẫn chạy (luồng âm thanh vẫn còn, chỉ không nghe tiếng). Đọc sách trực tiếp thì vẫn chạy khi tắt màn hình.
+- **Tốc độ tạo giọng** (1.4.6, Cài đặt > Giọng offline > Tốc độ; số là bao nhiêu lần nhanh hơn thời gian thật):
+
+| Giọng | 2 luồng | 4 | 6 | 8 | Mức app giữ | Một giờ âm thanh mất khoảng |
+|---|---|---|---|---|---|---|
+| Nhẹ (VieNeu Nano) | 3x | 4,4x | 4,4x | **4,8x** | 8 | 12 đến 13 phút |
+| Nặng (Turbo) | 1,6x | 2,1x | 2,1x | 1,9x | 4 | 29 phút |
+| ZeroTTS | 1,4x | 1,6x | 1,4x | 1,3x | 4 | 38 phút |
+
+  Trước 1.4.6, giọng Nhẹ chỉ đạt 2,7x (6 luồng). Anh Sơn xuất MP3 bằng giọng Nhẹ.
+
+### Việc còn mở
+
+1. Nhãn "Thiếu N chương" trong Chi tiết sách: chưa làm.
+2. Nhiều phần chỉ biên dịch trong GitHub Actions, chưa thử trên máy (xem mục 3).
+3. Ý tưởng chưa đề xuất làm, chỉ làm nếu anh hỏi: khi xuất MP3 giảm số bước của giọng Nhẹ từ 8 xuống 6 (nhanh hơn khoảng 1/4, chất lượng giảm một chút).
+4. **App .hap cho HarmonyOS 7 (đang gác lại).** Anh Sơn muốn có readestPM bản .hap chạy thẳng trên HarmonyOS. Đề xuất đã bàn: trước tiên làm một .hap thử nhỏ có ký và cài lên máy; nếu được thì vỏ ArkTS + ArkWeb chứa giao diện web của Readest, phần TTS và xuất MP3 viết lại bằng code gốc (chọn cách này thay vì Tauri trên HarmonyOS). Vướng: anh chưa có tài khoản Huawei Developer; trang Trung Quốc cần CMND và thẻ ngân hàng Trung Quốc, công cụ cài ngoài (小白调试助手) vẫn cần đăng nhập tài khoản nhà phát triển; trang quốc tế dùng hộ chiếu nhưng chưa chắc chứng chỉ của nó dùng được trên máy bản Trung Quốc. Anh dùng Windows. Ngày 17/12/2026 anh chọn giữ APK qua 卓易通; chỉ bàn lại khi anh nhắc.
+
+### Phát hành một bản mới (sau khi anh nói "build")
+
+```sh
+cd apps/readest-app   # sửa code, chạy test
+# 1. Sửa PM_VERSION trong .github/workflows/build-apk.yml, thêm dòng mới ở đầu .github/readestpm-notes.md
+# 2. Commit trên wip-1.4, rồi đẩy nhanh sang nhánh phát hành:
+git fetch origin feat/vieneu-turbo
+git merge-base --is-ancestor FETCH_HEAD wip-1.4 && git push origin wip-1.4:feat/vieneu-turbo
+git push origin wip-1.4
+```
+
+Workflow "Build readestPM" chạy khoảng 15 đến 20 phút, đăng release `readestpm-v<PM_VERSION>-<số lần chạy>` có `readestPM-arm64.apk`. Sau đó tải APK về kiểm tra chữ ký (mục Ký). `gh release download` hỏng vì GraphQL bị chặn ở môi trường Claude; dùng `gh api -H "Accept: application/octet-stream" repos/PrimoGin/readestPM/releases/assets/<id>`.
 
 ## 0. Các bản trong ngày 16 và 17/12/2026
 
@@ -11,8 +61,8 @@ Cập nhật: 17/12/2026. Bản mới nhất là 1.4.6, build từ nhánh `wip-1
 | 1.4.2 | `readestpm-v1.4.2-9` | Sửa 3 lỗi anh Sơn báo sau khi thử 1.4.1, xem dưới |
 | 1.4.3 | `readestpm-v1.4.3-10` | Ô chọn chương khi xuất MP3, màn Bộ nhớ; xem dưới |
 | 1.4.4 | `readestpm-v1.4.4-11` | Thời gian xuất MP3 dự kiến, tự xuất tiếp, giữ màn hình sáng; xem dưới |
-| 1.4.6 | `readestpm-v1.4.6-13` | Giọng Nhẹ nhanh hơn (2 lần chạy gộp 1), đo tốc độ thêm 8 và 10 luồng; xem dưới |
 | 1.4.5 | `readestpm-v1.4.5-12` | Tiếng mưa hoặc sóng biển khi xuất, giọng offline tạo trước, tốc độ khi xuất; xem dưới |
+| 1.4.6 | `readestpm-v1.4.6-13` | Giọng Nhẹ nhanh hơn (2 lần chạy gộp 1), đo tốc độ thêm 8 và 10 luồng; xem dưới |
 
 Sửa trong 1.4.2:
 
@@ -33,16 +83,16 @@ Trong 1.4.4:
 - **Công tắc Giữ màn hình sáng** trong Hàng chờ (`look.exportScreenOn`, mặc định tắt). Khi bật và đang xuất, `src/pm/keepScreenOn.ts` gọi `set_screen_wake_lock`, nay có bản Android trong `NativeBridgePlugin.kt` (`FLAG_KEEP_SCREEN_ON`). Chỉ giữ khi đang ở các tab của readestPM (PmShell); mở sách đọc thì theo cài đặt của màn đọc.
 - Test: `src/__tests__/pm/export-resume.test.ts`, `time-left.test.ts`; Rust `queue::tests::knows_when_the_app_was_closed_under_it`, `a_failure_is_not_retried_by_itself`.
 
-Trong 1.4.5 (anh Sơn đã nói "build", release `readestpm-v1.4.5-12`, chưa thử trên máy):
+Trong 1.4.5 (release `readestpm-v1.4.5-12`, anh Sơn đã thử: xem "Kết quả anh Sơn thử trên máy" ở đầu file):
 
-- **Âm thanh khi xuất.** 1.4.4 cho thấy qua 卓易通 tắt màn hình là việc xuất đứng (app bị đóng băng, mở màn hình lại thì chạy tiếp), còn đọc sách thì vẫn chạy. Nên trong lúc xuất, `Hush.kt` (native-bridge) phát tiếng mưa hoặc sóng biển do app tự tạo (lặp 20 giây, theo âm lượng nhạc). Chọn trong Hàng chờ: Mưa (mặc định), Sóng biển, Tắt (`look.exportSound`, lệnh `set_export_sound`, lưu ở SharedPreferences `readestpm_export`). `ExportService` bật khi việc `mp3` chạy, tắt khi xong. Chưa chắc HarmonyOS coi đó là đang phát nhạc: cần anh Sơn thử.
+- **Âm thanh khi xuất.** 1.4.4 cho thấy qua 卓易通 tắt màn hình là việc xuất đứng (app bị đóng băng, mở màn hình lại thì chạy tiếp), còn đọc sách thì vẫn chạy. Nên trong lúc xuất, `Hush.kt` (native-bridge) phát tiếng mưa hoặc sóng biển do app tự tạo (lặp 20 giây, theo âm lượng nhạc). Chọn trong Hàng chờ: Mưa (mặc định), Sóng biển, Tắt (`look.exportSound`, lệnh `set_export_sound`, lưu ở SharedPreferences `readestpm_export`). `ExportService` bật khi việc `mp3` chạy, tắt khi xong. Trên máy anh Sơn cách này có tác dụng: có Mưa hoặc Sóng biển thì việc xuất chạy khi tắt màn hình, chọn Tắt thì đứng.
 - **Đọc liền mạch hơn với giọng offline.** `VieneuSpeechProvider` nay có `prefetch`, nên `BufferedTTSClient` và `TTSController` coi là giọng "windowed": tạo trước khoảng 3 phút, kể cả các đoạn sau. Câu của đoạn đang đọc đi trước câu của đoạn sau (`background`). Chỉ trong bộ nhớ, giữ tối đa 80 câu (khoảng 40 câu vừa đọc), đóng sách là xoá.
 - **Tốc độ khi xuất MP3** (0.8x đến 2x, mặc định 1x) trong màn xuất (`EXPORT_SPEEDS` trong `ExportPanel.tsx`). `Job.speed` trong `queue.rs` (việc cũ là 1), `Service::synthesize_at` co giãn bằng `crates/vieneu-tts/src/stretch.rs` (Sonic, cùng thuật toán với `timeStretch.ts`) rồi mới mã hoá MP3. Thời gian xuất dự kiến không đổi theo tốc độ vì nó đo thời gian tạo giọng.
 - Test: `tts-vieneu-provider.test.ts` (2 test mới), Rust `stretch::tests`.
 
 Trong 1.4.6 (anh Sơn đã nói "build", release `readestpm-v1.4.6-13`). Anh Sơn đo trên máy ngày 17/12: Nhẹ 3x/4,4x/4,4x/4,8x ở 2/4/6/8 luồng (trước là 2,7x), Nặng 1,6x/2,1x/2,1x/1,9x, ZeroTTS 1,4x/1,6x/1,4x/1,3x; máy không hiện mức 10 (ít hơn 10 nhân). Khung 2 hàng ô hiển thị đúng:
 
-- **Giọng Nhẹ chạy 2 lần mỗi bước trong 1 lượt.** Mỗi bước của `nano.rs` cần hướng theo chữ và hướng theo "không gì" (guidance). File `vector_estimator_int8.onnx` cố định cỡ đầu là 1, nên `crates/vieneu-tts/src/batch.rs` sửa cỡ đó thành tên `batch` (và bỏ `value_info`) ngay trong bộ nhớ khi mở, không đụng file đã tải. `flow_pair` ghép 2 điều kiện, chữ ngắn hơn được đệm và che bằng `ctx_mask`. Lỗi thì quay về chạy từng lượt (`paired = false`). Đo trên máy chủ 4 nhân bằng `bench`: RTF 0,11 xuống 0,093 (nhanh hơn khoảng 1/5); âm thanh khác cỡ như đổi nhiễu đầu vào 1% (do lượng tử int8 động tính trên cả lô). Chưa đo trên điện thoại.
+- **Giọng Nhẹ chạy 2 lần mỗi bước trong 1 lượt.** Mỗi bước của `nano.rs` cần hướng theo chữ và hướng theo "không gì" (guidance). File `vector_estimator_int8.onnx` cố định cỡ đầu là 1, nên `crates/vieneu-tts/src/batch.rs` sửa cỡ đó thành tên `batch` (và bỏ `value_info`) ngay trong bộ nhớ khi mở, không đụng file đã tải. `flow_pair` ghép 2 điều kiện, chữ ngắn hơn được đệm và che bằng `ctx_mask`. Lỗi thì quay về chạy từng lượt (`paired = false`). Đo trên máy chủ 4 nhân bằng `bench`: RTF 0,11 xuống 0,093 (nhanh hơn khoảng 1/5); âm thanh khác cỡ như đổi nhiễu đầu vào 1% (do lượng tử int8 động tính trên cả lô). Trên điện thoại anh Sơn: 2,7x lên 4,8x (cùng với mức 8 luồng). Đo lại trên máy làm việc: `cargo build --release --features bench --bin bench` trong crate `vieneu-tts`, rồi chạy `bench <libonnxruntime.so> <thư mục model Nano> <giọng> sample.txt out.wav <luồng>` (model tải từ release `voices-v1`, các file `nano-*`).
 - **Đo tốc độ thêm 8 và 10 luồng** (`MEASURED_THREADS` trong `service.rs`, `THREADS` trong `OfflineVoices.tsx`, lọc theo số nhân). Máy anh Sơn trước đó: Nhẹ 1,9x/2,2x/2,7x ở 2/4/6 luồng. Có hơn 3 ô thì khung đồng hồ cao 400px, ô xuống hàng thứ hai (`has-rows` trong `lucian-277.css`).
 
 Kho giọng: release `voices-v1` (pre-release) có ZeroTTS, Turbo, 25 giọng, `sea_g2p.bin`, `LICENSES.txt` và các file `nano-*`. Release `nano-v1` và tag của nó đã được anh Sơn xoá (16/12/2026). Thay đổi release chỉ làm qua workflow (ví dụ `.github/workflows/voices-nano.yml` trên nhánh `voices-nano`).
@@ -79,7 +129,7 @@ Kiểm tra trên máy làm việc: `tsc`, Biome, toàn bộ vitest (19.390 test)
 5. Chưa thử trên máy thật: khung chọn mới của 1.4.2 trên WebView của Huawei, giọng ZeroTTS khi nghe sách, phông dòng tên chương, ô chọn chương và màn Bộ nhớ của 1.4.3 (nhất là xóa MP3 trong Music và bộ nhớ đệm trình duyệt, chỉ biên dịch trong GitHub Actions). Của 1.4.4: thời gian dự kiến có sát thực tế không, tự xuất tiếp sau khi máy đóng app, công tắc giữ màn hình sáng qua 卓易通 (code Rust phần Android và Kotlin chỉ biên dịch trong GitHub Actions).
 6. Nếu anh muốn, số trang ở chân trang cũng có thể theo phông chữ đọc như dòng tên chương.
 
-## 7. Build và ký APK
+## 4. Build và ký APK
 
 ### Cách thường dùng: GitHub Actions
 
@@ -89,7 +139,7 @@ Kiểm tra trên máy làm việc: `tsc`, Biome, toàn bộ vitest (19.390 test)
 4. Nếu bước tải `onnxruntime` hỏng với lỗi 429 (Maven quá tải), chạy lại các job hỏng là được.
 5. Kết quả là release `readestpm-v<phiên bản>-<số lần build>` có file `readestPM-arm64.apk`. App tự thấy bản mới.
 
-Trước khi đẩy, hook `pre-push` chạy kiểm tra định dạng, lint và toàn bộ test, mất khoảng 10 phút. Đừng sửa file trong lúc đó. Hook cần Node 24 trong `PATH`, nếu không nó thất bại mà không báo gì. Trên máy mới, chạy `pnpm --filter @readest/readest-app setup-vendors` trước, không thì 4 test PDF hỏng vì thiếu `public/vendor/pdfjs`.
+Trước khi đẩy, hook `pre-push` chạy kiểm tra định dạng, lint và toàn bộ test, mất khoảng 10 phút. Đừng sửa file trong lúc đó. Hook cần Node 24 trong `PATH` (và `CI=1` khi chạy không có terminal), nếu không nó thất bại mà không báo gì. Chạy vài test riêng: `npx dotenv -e .env -e .env.test.local -- vitest run <đường dẫn>` trong `apps/readest-app`. Trên máy mới, chạy `pnpm --filter @readest/readest-app setup-vendors` trước, không thì 4 test PDF hỏng vì thiếu `public/vendor/pdfjs`.
 
 ### Ký
 
