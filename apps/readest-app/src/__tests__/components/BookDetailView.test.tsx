@@ -472,3 +472,16 @@ describe('BookDetailView untrusted description', () => {
     expect(description.querySelector('iframe')).toBeNull();
   });
 });
+
+describe('BookDetailView chapters a web novel still lacks', () => {
+  it('says how many chapters are missing above Update Chapters', () => {
+    renderView({ onUpdateChapters: vi.fn(), missingChapters: 3 });
+    expect(screen.getByText('{{count}} chapters missing')).toBeTruthy();
+    expect(screen.getByText('Update Chapters')).toBeTruthy();
+  });
+
+  it('says nothing when no chapter is missing', () => {
+    renderView({ onUpdateChapters: vi.fn(), missingChapters: 0 });
+    expect(screen.queryByText('{{count}} chapters missing')).toBeNull();
+  });
+});

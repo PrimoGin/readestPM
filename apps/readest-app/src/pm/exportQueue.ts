@@ -29,6 +29,8 @@ export interface ExportJob {
   tags: boolean;
   // How fast the files are read, at the same pitch; 1 is the voice's own pace.
   speed: number;
+  // The light voice with fewer steps: quicker, a little rougher.
+  fast: boolean;
   chapters: ExportChapter[];
 }
 

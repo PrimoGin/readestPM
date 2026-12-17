@@ -44,10 +44,25 @@ pub struct Job {
     /// How fast the files are read; 1 in jobs from before 1.4.5.
     #[serde(default = "normal_speed")]
     pub speed: f32,
+    /// The light voice with fewer steps; false in jobs from before 1.4.7.
+    #[serde(default)]
+    pub fast: bool,
     /// All chapters in one file of this name; only in jobs from before 1.1.
     #[serde(default)]
     pub single_file: Option<String>,
     pub chapters: Vec<Chapter>,
+}
+
+/// The share of the usual time a fast export takes (6 steps of 8, measured
+/// on a test machine). The pace is kept as for a usual export.
+pub const FAST_SHARE: f64 = 0.77;
+
+fn time_share(job: &Job) -> f64 {
+    if job.fast && job.model == Model::Nano {
+        FAST_SHARE
+    } else {
+        1.0
+    }
 }
 
 fn normal_speed() -> f32 {
@@ -101,8 +116,16 @@ pub struct Entry {
 /// What the queue needs from the outside.
 pub trait Studio {
     /// MP3 frames; empty when there is nothing to say.
-    /// `speed` times as fast as the voice reads, at the same pitch.
-    fn speak(&self, model: Model, voice: &str, text: &str, speed: f32) -> Result<Vec<u8>, String>;
+    /// `speed` times as fast as the voice reads, at the same pitch; `fast`
+    /// trades some of the light voice's sound for time.
+    fn speak(
+        &self,
+        model: Model,
+        voice: &str,
+        text: &str,
+        speed: f32,
+        fast: bool,
+    ) -> Result<Vec<u8>, String>;
     /// Moves a finished file to where the listener finds it.
     fn publish(&self, file: &Path, name: &str, folder: &str) -> Result<(), String>;
     fn changed(&self);
@@ -256,7 +279,7 @@ impl Queue {
                     .sum();
                 let seconds_left = speeds
                     .get(&job.model)
-                    .map(|speed| words_left as f64 / speed);
+                    .map(|speed| words_left as f64 / speed * time_share(&job));
                 Some(Entry {
                     active: active.as_ref() == Some(&id) && !done,
                     id,
@@ -365,9 +388,10 @@ impl Queue {
                     return Ok(());
                 }
                 let start = Instant::now();
-                let frames = studio.speak(job.model, &job.voice, piece, job.speed)?;
+                let frames = studio.speak(job.model, &job.voice, piece, job.speed, job.fast)?;
                 if warm {
-                    self.note_pace(job.model, count_words(piece), start.elapsed().as_secs_f64());
+                    let seconds = start.elapsed().as_secs_f64() / time_share(&job);
+                    self.note_pace(job.model, count_words(piece), seconds);
                 }
                 warm = true;
                 if !dir.is_dir() {
@@ -521,7 +545,7 @@ mod tests {
     }
 
     impl Studio for Fake {
-        fn speak(&self, _: Model, _: &str, text: &str, _: f32) -> Result<Vec<u8>, String> {
+        fn speak(&self, _: Model, _: &str, text: &str, _: f32, _: bool) -> Result<Vec<u8>, String> {
             if self.fails_at.lock().unwrap().as_deref() == Some(text) {
                 return Err("no voice".into());
             }
@@ -559,6 +583,7 @@ mod tests {
             voice: "xuan_vinh".into(),
             tags: false,
             speed: 1.0,
+            fast: false,
             single_file: None,
             chapters: chapters
                 .iter()
@@ -744,6 +769,19 @@ mod tests {
         // Marks written apart from their letter stay in the word.
         assert_eq!(count_words("Vie\u{302}\u{323}t Nam"), 2);
         assert_eq!(count_words(" … "), 0);
+    }
+
+    #[test]
+    fn a_fast_export_is_expected_to_take_less_time() {
+        let queue = queue("fast");
+        let mut fast = job("A", &[&["một hai", "ba"]]);
+        fast.model = Model::Nano;
+        fast.fast = true;
+        queue.add(&fast, None).unwrap();
+        queue.note_pace(Model::Nano, 30, 10.0);
+        queue.note_pace(Model::Nano, 30, 10.0);
+        let left = queue.list()[0].seconds_left.unwrap();
+        assert!((left - 1.0 * FAST_SHARE).abs() < 1e-9);
     }
 
     #[test]

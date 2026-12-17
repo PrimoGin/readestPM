@@ -1,6 +1,6 @@
 //! Speaks a text file and reports the speed.
 //! bench <libaudiocpp, libonnxruntime for the light model, or libzerotts> <folder for the model> <voice> <text file> <out.wav> [threads]
-//! For ZeroTTS, ORT_LIB names the ONNX Runtime library.
+//! For ZeroTTS, ORT_LIB names the ONNX Runtime library. FAST=1 makes the light voice as a fast export does.
 
 use std::sync::atomic::AtomicBool;
 use std::time::Instant;
@@ -51,6 +51,8 @@ fn main() -> Result<(), String> {
         }
         Model::Nano => {
             let mut engine = Nano::open(library, dir, &dictionary, threads)?;
+            // FAST=1 speaks as a fast export does.
+            engine.set_fast(env::var("FAST").is_ok_and(|v| v == "1"));
             Box::new(move |text| engine.synthesize(text, voice, 42))
         }
         Model::Zero => {

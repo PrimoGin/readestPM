@@ -88,12 +88,14 @@ const QueueList: React.FC = () => {
               options={[
                 { value: 'rain', label: _('Rain') },
                 { value: 'waves', label: _('Sea Waves') },
-                { value: 'off', label: _('Off') },
+                { value: 'off', label: _('Off, stops when locked') },
               ]}
               onChange={(exportSound) => change({ exportSound })}
             />
             <small className='mt-1.5 block'>
-              {_('The phone keeps exporting with the screen off while a sound plays')}
+              {look.exportSound === 'off'
+                ? _('With no sound the phone stops exporting when the screen goes off')
+                : _('The phone keeps exporting with the screen off while a sound plays')}
             </small>
           </div>
         </div>

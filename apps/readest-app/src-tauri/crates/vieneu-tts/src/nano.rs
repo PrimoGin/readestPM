@@ -27,6 +27,8 @@ const MAX_SECONDS: f64 = 15.0;
 const GUIDANCE: f32 = 3.0;
 /// Steps are packed where the speech takes shape, so 8 of them are enough.
 const STEPS: usize = 8;
+/// Fewer steps for a faster export, at some cost to the voice.
+pub const FAST_STEPS: usize = 6;
 const SWAY: f64 = -1.0;
 
 /// What `Nano::open` reads from the model's folder.
@@ -75,6 +77,8 @@ pub struct Nano {
     codec_decoder: Session,
     /// The estimator steers by the text and by nothing in one run.
     paired: bool,
+    /// How many times the sound is moved from noise towards speech.
+    steps: usize,
     config: Config,
     voices: Vec<f32>,
     /// Steering by nothing; guidance pushes away from it.
@@ -113,6 +117,7 @@ impl Nano {
             vector_estimator,
             codec_decoder: session(FILES[4])?,
             paired,
+            steps: STEPS,
             config,
             voices,
             nothing: Condition {
@@ -124,6 +129,11 @@ impl Nano {
     }
 
     /// Speaks `text`, or returns `None` when it holds nothing to say.
+    /// `fast` uses fewer steps, for exports where speed counts more.
+    pub fn set_fast(&mut self, fast: bool) {
+        self.steps = if fast { FAST_STEPS } else { STEPS };
+    }
+
     pub fn synthesize(
         &mut self,
         text: &str,
@@ -172,7 +182,7 @@ impl Nano {
             shape: vec![1, CHANNELS, frames],
             data: noise(CHANNELS * frames, seed),
         };
-        let times = times(STEPS, SWAY);
+        let times = times(self.steps, SWAY);
         for step in times.windows(2) {
             let (towards, away) = self.flows(&sound, step[0], &wanted)?;
             let length = step[1] - step[0];

@@ -12,6 +12,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { useMetadataEdit } from './useMetadataEdit';
 import { DeleteAction } from '@/types/system';
 import { novelSourceOf } from '@/services/novel/novelRecord';
+import { missingChapterCount, readNovelRecord } from '@/services/novel/novelUpdate';
 import { eventDispatcher } from '@/utils/event';
 import { isAbsOfflineCapable } from '@/utils/audiobook';
 import { isWebAppPlatform } from '@/services/environment';
@@ -97,6 +98,7 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
   const [bookMeta, setBookMeta] = useState<BookMetadata | null>(null);
   const [bookTags, setBookTags] = useState<string[]>(book.tags ?? []);
   const [fileSize, setFileSize] = useState<number | null>(null);
+  const [missingChapters, setMissingChapters] = useState(0);
   // The parent owns the `book` prop and does not re-pass it after a metadata
   // save, so the details view tracks the saved book locally to refresh its
   // cover/title/author immediately (otherwise it shows the stale prop).
@@ -159,6 +161,23 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
     fetchBookDetails();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book]);
+
+  // A book made from a web novel says how many chapters it still lacks.
+  useEffect(() => {
+    setMissingChapters(0);
+    if (!handleNovelUpdate || fileSize === null || !novelSourceOf(book)) return;
+    let current = true;
+    (async () => {
+      const appService = await envConfig.getAppService();
+      const { file } = await appService.loadBookContent(book);
+      const record = await readNovelRecord(file);
+      if (current && record) setMissingChapters(missingChapterCount(record));
+    })().catch((error) => console.warn('Missing chapters not counted', error));
+    return () => {
+      current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book, fileSize]);
 
   useEffect(() => {
     bookHashRef.current = book.hash;
@@ -408,6 +427,7 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
           }
           offlinePremiumLabel={offlinePremiumLabel}
           onMetadataValueClick={onMetadataValueClick}
+          missingChapters={missingChapters}
           onUpdateChapters={
             handleNovelUpdate && fileSize !== null && novelSourceOf(book)
               ? () => {

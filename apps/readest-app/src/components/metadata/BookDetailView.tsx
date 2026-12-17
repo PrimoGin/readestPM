@@ -65,6 +65,8 @@ interface BookDetailViewProps {
   offlinePremiumLabel?: string;
   onMetadataValueClick?: (type: MetadataValueType, value: string) => void;
   onUpdateChapters?: () => void;
+  /** Chapters of a web novel that could not be downloaded. */
+  missingChapters?: number;
 }
 
 const BookDetailView: React.FC<BookDetailViewProps> = ({
@@ -86,6 +88,7 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
   offlinePremiumLabel,
   onMetadataValueClick,
   onUpdateChapters,
+  missingChapters = 0,
 }) => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
@@ -352,6 +355,11 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
         </div>
       </div>
 
+      {onUpdateChapters && missingChapters > 0 && (
+        <p className='text-warning mb-2 text-center text-sm'>
+          {_('{{count}} chapters missing', { count: missingChapters })}
+        </p>
+      )}
       {onUpdateChapters && (
         <button
           type='button'

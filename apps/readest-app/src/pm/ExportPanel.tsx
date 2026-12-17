@@ -68,14 +68,18 @@ export const planFiles = (
 const FORM_KEY = 'pmExportForm';
 // How fast the MP3 files are read, at the same pitch.
 export const EXPORT_SPEEDS = [0.8, 1, 1.25, 1.5, 1.75, 2];
+// The share of the usual time a fast export of the light voice takes; as
+// FAST_SHARE in the export queue.
+export const FAST_EXPORT_SHARE = 0.77;
 
 interface Form {
   split: Split;
   tags: boolean;
   speed: number;
+  fast: boolean;
 }
 const loadForm = (): Form => {
-  const form: Form = { split: 'chapter', tags: true, speed: 1 };
+  const form: Form = { split: 'chapter', tags: true, speed: 1, fast: false };
   try {
     const { single, ...stored } = JSON.parse(localStorage.getItem(FORM_KEY) ?? '{}');
     // Before 1.1 there was only a switch for one file.
@@ -271,6 +275,7 @@ const ExportPanel: React.FC<{
           voice: voice.readerId,
           tags: form.tags,
           speed: EXPORT_SPEEDS.includes(form.speed) ? form.speed : 1,
+          fast: voice.model === 'nano' && form.fast,
           chapters: ready,
         },
         hasCover ? await appService.resolveFilePath(cover, 'Books') : null,
@@ -312,6 +317,7 @@ const ExportPanel: React.FC<{
 
   const share = chapters.length ? chosen.length / chapters.length : 0;
   const pace = voice ? paceOf(voice.model, speeds) : null;
+  const fast = !!voice && voice.model === 'nano' && form.fast;
   const countedWords = chosen.flatMap(({ key }) => {
     const words = wordsByKey.current.get(key);
     return words === undefined ? [] : [words];
@@ -534,6 +540,14 @@ const ExportPanel: React.FC<{
             onChange={(speed) => changeForm({ speed: Number(speed) })}
           />
         </div>
+        {!!voice && voice.model === 'nano' && (
+          <SwitchRow
+            label={_('Fast export')}
+            detail={_('About a quarter quicker; the voice sounds a little rougher')}
+            checked={form.fast}
+            onChange={(fast) => changeForm({ fast })}
+          />
+        )}
         <SwitchRow
           label={_('Add cover and chapter names')}
           detail={_('In the right order in any music app')}
@@ -559,7 +573,10 @@ const ExportPanel: React.FC<{
             {!pace
               ? _('Shown after the first paragraphs are read')
               : enoughCounted
-                ? sayDuration(_, chosenWords / pace.wordsPerSecond)
+                ? sayDuration(
+                    _,
+                    (chosenWords / pace.wordsPerSecond) * (fast ? FAST_EXPORT_SHARE : 1),
+                  )
                 : _('Counting the words…')}
           </b>
           {pace && enoughCounted && (

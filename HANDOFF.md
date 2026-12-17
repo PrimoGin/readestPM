@@ -41,16 +41,9 @@ Cập nhật: 17/12/2026. Bản đã phát hành mới nhất là **1.4.6**; **1
 4. Ý tưởng chưa đề xuất làm, chỉ làm nếu anh hỏi: khi xuất MP3 giảm số bước của giọng Nhẹ từ 8 xuống 6 (nhanh hơn khoảng 1/4, chất lượng giảm một chút).
 5. **App .hap cho HarmonyOS 7 (đang gác lại).** Anh Sơn muốn có readestPM bản .hap chạy thẳng trên HarmonyOS. Đề xuất đã bàn: trước tiên làm một .hap thử nhỏ có ký và cài lên máy; nếu được thì vỏ ArkTS + ArkWeb chứa giao diện web của Readest, phần TTS và xuất MP3 viết lại bằng code gốc (chọn cách này thay vì Tauri trên HarmonyOS). Vướng: anh chưa có tài khoản Huawei Developer; trang Trung Quốc cần CMND và thẻ ngân hàng Trung Quốc, công cụ cài ngoài (小白调试助手) vẫn cần đăng nhập tài khoản nhà phát triển; trang quốc tế dùng hộ chiếu nhưng chưa chắc chứng chỉ của nó dùng được trên máy bản Trung Quốc. Anh dùng Windows. Ngày 17/12/2026 anh chọn giữ APK qua 卓易通; chỉ bàn lại khi anh nhắc.
 
-### Đề xuất sau khi rà soát (17/12/2026, chưa làm, chờ anh Sơn chọn)
+### Đề xuất sau khi rà soát (17/12/2026)
 
-Anh Sơn nhờ rà soát cả app và màn đọc sách. Theo quy ước, màn đọc giữ nguyên như Readest trừ khi anh đồng ý. Xếp theo đáng làm nhất:
-
-1. **Đổi chữ lựa chọn "Tắt" ở Âm thanh khi xuất** (Hàng chờ, `QueueList.tsx`) thành rõ là máy sẽ dừng xuất khi tắt màn hình, vì anh đã thử thấy đúng vậy. Rủi ro rất thấp, chỉ sửa chữ.
-2. **Nhãn "Thiếu N chương" trong Chi tiết sách** (việc còn mở từ 1.4). Rủi ro thấp, chỉ thêm một dòng chữ.
-3. **Số trang ở chân trang theo phông chữ đọc**, giống dòng tên chương ở đầu trang (`ProgressBar.tsx`, `.pm-page-info`). Đây là thay đổi nhỏ trên màn đọc. Rủi ro thấp.
-4. **Tuỳ chọn "Xuất nhanh" cho giọng Nhẹ:** khi xuất MP3 chạy 6 bước thay vì 8, nhanh hơn khoảng 1/5, giọng kém đi một chút. Cần nghe thử trước khi quyết. Rủi ro vừa (chất lượng giọng).
-
-Không cần sửa, chỉ cần anh thử: đọc trực tiếp bằng giọng Nhẹ khi tắt màn hình có còn khựng không (1.4.5 đã tạo giọng trước 3 phút, 1.4.6 tạo nhanh gần gấp đôi). Màn đọc đã có sẵn hẹn giờ tắt và dừng ở cuối chương nên không đề xuất thêm.
+Anh Sơn chọn cả 4 đề xuất; đã làm trong 1.4.7 (xem "Trong 1.4.7"). Còn cần anh thử: đọc trực tiếp bằng giọng Nhẹ khi tắt màn hình có còn khựng không.
 
 ### Phát hành một bản mới (sau khi anh nói "build")
 
@@ -76,7 +69,7 @@ Workflow "Build readestPM" chạy khoảng 15 đến 20 phút, đăng release `r
 | 1.4.4 | `readestpm-v1.4.4-11` | Thời gian xuất MP3 dự kiến, tự xuất tiếp, giữ màn hình sáng; xem dưới |
 | 1.4.5 | `readestpm-v1.4.5-12` | Tiếng mưa hoặc sóng biển khi xuất, giọng offline tạo trước, tốc độ khi xuất; xem dưới |
 | 1.4.6 | `readestpm-v1.4.6-13` | Giọng Nhẹ nhanh hơn (2 lần chạy gộp 1), đo tốc độ thêm 8 và 10 luồng; xem dưới |
-| 1.4.7 | chưa build | Tự xoá file APK cập nhật đã cài; xem dưới |
+| 1.4.7 | chưa build | Tự xoá APK cập nhật, Xuất nhanh, nhãn Thiếu N chương, số trang theo phông đọc, chữ Tắt rõ hơn; xem dưới |
 
 Sửa trong 1.4.2:
 
@@ -112,6 +105,11 @@ Trong 1.4.6 (anh Sơn đã nói "build", release `readestpm-v1.4.6-13`). Anh Sơ
 Trong 1.4.7 (đã code, chưa build):
 
 - **Tự xoá APK cập nhật.** App tải bản mới vào `Cache/readestPM-<build>.apk` (`updateFileName` trong `src/pm/appUpdate.ts`). Mỗi lần mở app trên Android, `PmShell.tsx` gọi `removeInstalledUpdates`: xoá các file `readestPM-<n>.apk` với n từ số build đang chạy trở xuống (chỉ kiểm tra đúng các tên này, không quét cả thư mục Cache vì trong đó có âm thanh đọc lưu tạm). Bản build tay (số build 0) không xoá gì. Test: `src/__tests__/pm/app-update-cleanup.test.ts`.
+
+- **Xuất nhanh** (công tắc trong màn xuất, chỉ hiện với giọng Nhẹ, mặc định tắt, lưu trong form xuất): `Job.fast` (việc cũ là false) đi qua `Studio::speak` tới `Service::synthesize_at(.., fast)`, đặt `Nano::set_fast` (6 bước thay vì 8, `FAST_STEPS`) cho lần đọc đó rồi trả về 8. Trên máy làm việc, 4 luồng: RTF 0,097 xuống 0,075 (nhanh hơn khoảng 1/4). Thời gian dự kiến và thời gian còn lại nhân `FAST_SHARE` 0,77 (Rust `queue.rs`) và `FAST_EXPORT_SHARE` (JS `ExportPanel.tsx`); tốc độ đo khi xuất nhanh được quy về tốc độ thường trước khi lưu. Hai đoạn nghe thử 8 và 6 bước (giọng `ngoc_huyen`) gửi anh Sơn ngày 17/12. Bench: `FAST=1`.
+- **Nhãn "Thiếu N chương"** trên nút Cập nhật chương trong Chi tiết sách (`BookDetailView.tsx`, prop `missingChapters`): `BookDetailModal.tsx` mở file sách, đọc `readNovelRecord`, đếm `missingChapterCount`.
+- **Số trang ở chân trang theo phông chữ đọc**: `ProgressBar.tsx` dùng `useBookPageFont` như `SectionInfo.tsx`.
+- **Lựa chọn Tắt âm thanh khi xuất**: chữ là "Tắt (khoá máy là dừng)", chọn Tắt thì dòng nhắc đổi thành máy dừng xuất khi tắt màn hình.
 
 Kho giọng: release `voices-v1` (pre-release) có ZeroTTS, Turbo, 25 giọng, `sea_g2p.bin`, `LICENSES.txt` và các file `nano-*`. Release `nano-v1` và tag của nó đã được anh Sơn xoá (16/12/2026). Thay đổi release chỉ làm qua workflow (ví dụ `.github/workflows/voices-nano.yml` trên nhánh `voices-nano`).
 

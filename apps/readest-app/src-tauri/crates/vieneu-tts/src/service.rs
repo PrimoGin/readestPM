@@ -190,28 +190,34 @@ impl Service {
     /// Empty when the text holds nothing to say. Blocks while another text is
     /// being spoken.
     pub fn synthesize(&self, text: &str, voice: &str, format: Format) -> Result<Vec<u8>, String> {
-        self.synthesize_at(text, voice, format, 1.0)
+        self.synthesize_at(text, voice, format, 1.0, false)
     }
 
-    /// As `synthesize`, read `speed` times as fast at the same pitch.
+    /// As `synthesize`, read `speed` times as fast at the same pitch; `fast`
+    /// makes the light voice quicker to make at some cost to its sound.
     pub fn synthesize_at(
         &self,
         text: &str,
         voice: &str,
         format: Format,
         speed: f32,
+        fast: bool,
     ) -> Result<Vec<u8>, String> {
         self.check(voice)?;
         let mut engine = self.engine();
         if engine.is_none() {
             *engine = Some(self.open(self.threads())?);
         }
-        let speech = engine
-            .as_mut()
-            .unwrap()
-            .synthesize(&self.dir, text, voice)?;
+        let loaded = engine.as_mut().unwrap();
+        if let Loaded::Nano(nano) = loaded {
+            nano.set_fast(fast);
+        }
+        let speech = loaded.synthesize(&self.dir, text, voice);
+        if let Loaded::Nano(nano) = loaded {
+            nano.set_fast(false);
+        }
         drop(engine);
-        let speech = speech.map(|speech| match speed {
+        let speech = speech?.map(|speech| match speed {
             speed if speed == 1.0 => speech,
             speed => Speech {
                 samples: crate::stretch::stretch(&speech.samples, speech.sample_rate, speed),

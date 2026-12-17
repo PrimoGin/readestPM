@@ -77,11 +77,18 @@ fn time_left(seconds: f64, labels: &TimeLabels) -> String {
 }
 
 impl<R: Runtime> Studio for AppStudio<R> {
-    fn speak(&self, model: Model, voice: &str, text: &str, speed: f32) -> Result<Vec<u8>, String> {
+    fn speak(
+        &self,
+        model: Model,
+        voice: &str,
+        text: &str,
+        speed: f32,
+        fast: bool,
+    ) -> Result<Vec<u8>, String> {
         self.app
             .state::<Vieneu>()
             .service(model)
-            .synthesize_at(text, voice, Format::Mp3, speed)
+            .synthesize_at(text, voice, Format::Mp3, speed, fast)
     }
 
     fn publish(&self, file: &Path, name: &str, folder: &str) -> Result<(), String> {

@@ -38,6 +38,7 @@ import { SIZE_PER_LOC, SIZE_PER_TIME_UNIT } from '@/services/constants';
 import { getChapterScreensVersion, subscribeChapterScreens } from '@/utils/chapterScreens';
 import { getScreenPageInfo, usesScreenPages } from '../utils/screenPages';
 import { useMedianPageDurationSecs } from '@/hooks/useMedianPageDurationSecs';
+import { useBookPageFont } from '@/pm/pageFont';
 
 // Private-use characters standing in for the time and the page count in a
 // translated readout; no translation contains them.
@@ -112,6 +113,12 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
   const liveProgress = useBookProgress(bookKey);
   const progress = preview?.progress ?? liveProgress;
   const { section, pageinfo } = progress || {};
+  // The page numbers are set in the font of the text above them.
+  const pageFont = useBookPageFont(
+    () => view?.renderer.getContents?.().map(({ doc }) => doc) ?? [],
+    viewSettings,
+    progress?.sectionLabel,
+  );
 
   const showDoubleBorder = viewSettings.vertical && viewSettings.doubleBorder;
   const isVertical = viewSettings.vertical;
@@ -389,6 +396,7 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
         // Set on the container so the pills, the status widgets and the sticky
         // bar (which inherits currentColor) all resolve from one place.
         fontSize: `${fontSize}px`,
+        ...(pageFont ? { fontFamily: pageFont } : {}),
         ...(textColor ? { color: textColor } : {}),
         ...(isVertical
           ? {

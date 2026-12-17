@@ -3437,5 +3437,11 @@
   "Sound while exporting": "Âm thanh khi xuất",
   "Rain": "Mưa",
   "Sea Waves": "Sóng biển",
-  "The phone keeps exporting with the screen off while a sound plays": "Có âm thanh phát thì máy vẫn xuất khi tắt màn hình"
+  "The phone keeps exporting with the screen off while a sound plays": "Có âm thanh phát thì máy vẫn xuất khi tắt màn hình",
+  "Off, stops when locked": "Tắt (khoá máy là dừng)",
+  "With no sound the phone stops exporting when the screen goes off": "Không có âm thanh thì máy dừng xuất khi tắt màn hình, mở màn hình lại mới xuất tiếp",
+  "{{count}} chapters missing": "Thiếu {{count}} chương",
+  "{{count}} chapters missing_other": "Thiếu {{count}} chương",
+  "Fast export": "Xuất nhanh",
+  "About a quarter quicker; the voice sounds a little rougher": "Nhanh hơn khoảng 1/4, giọng kém đi một chút"
 }

@@ -49,6 +49,10 @@ export const readNovelRecord = async (
   }
 };
 
+/** How many chapters of the book could not be downloaded. */
+export const missingChapterCount = (record: Pick<NovelRecord, 'chapters'>): number =>
+  record.chapters.filter(({ missing }) => missing).length;
+
 export interface NovelNews {
   /** Published after the book's last chapter. */
   added: NovelChapterLink[];
