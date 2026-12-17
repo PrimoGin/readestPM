@@ -80,6 +80,7 @@ Anh Sơn chọn (17/12 21:23): làm cách (5) "Cho chạy nền" trước, kèm 
 - `PM_VERSION` 1.4.9; ghi chú ở đầu `.github/readestpm-notes.md`.
 - Anh Sơn nói "build" 21:39 mà không trả lời câu hỏi có đổi thanh trượt độ sáng và tiến độ sang kiểu mảnh không: giữ như cũ, hỏi lại nếu anh nhắc.
 - Việc tiếp theo trên máy anh: cài 1.4.9, bật Cho chạy nền trong Cài đặt, xuất lại chương 901 lúc tắt màn hình, so với 32 phút lần trước.
+- 17/12 22:11 anh Sơn cài 1.4.9: mục Cho chạy nền báo **đã bật sẵn**. Nghĩa là Android đã miễn tối ưu pin từ trước (có thể từ lần hỏi ở lần xuất đầu, hoặc 卓易通 không áp tối ưu pin), nên lần xuất 32 phút lúc tắt màn hình đã có miễn này. Kết luận: phần bóp đến từ HarmonyOS quản lý cả 卓易通 (hạ xung, dồn nhân tiết kiệm), không phải Android. Đã hỏi anh chọn tiếp: (1) anh chỉnh pin/khởi chạy cho 卓易通 trong cài đặt HarmonyOS (quản lý thủ công, cho chạy nền, tắt chế độ tiết kiệm pin) rồi xuất lại chương 901, không cần build (em đề xuất cách này trước); (2) code giảm luồng khi tắt màn hình; (3) code làm sẵn khoảng 15 phút thay cho 3 phút khi đọc trực tiếp.
 
 ### Đọc trực tiếp giọng Nhẹ khựng dần khi tắt màn hình (17/12/2026 tối, 1.4.9 làm cách (5); các cách khác chưa làm)
 
