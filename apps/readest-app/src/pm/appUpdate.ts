@@ -17,6 +17,36 @@ const AUTO_KEY = 'pmAutoUpdateCheck';
 export const CURRENT_BUILD = Number(process.env['NEXT_PUBLIC_PM_BUILD']) || 0;
 export const CURRENT_VERSION = process.env['NEXT_PUBLIC_PM_VERSION'] || '0';
 
+// Updates are downloaded into the cache as readestPM-<build>.apk. Once that
+// build (or a newer one) is running, the file has done its job. Builds are
+// numbered from 1, so the names to look for are known; this avoids walking
+// the whole cache, which holds the spoken audio too.
+export const updateFileName = (build: number) => `readestPM-${build}.apk`;
+
+interface CacheFiles {
+  exists(path: string, base: 'Cache'): Promise<boolean>;
+  deleteFile(path: string, base: 'Cache'): Promise<void>;
+}
+
+// Removes the update files of builds already installed; returns how many went.
+export const removeInstalledUpdates = async (
+  files: CacheFiles,
+  current = CURRENT_BUILD,
+): Promise<number> => {
+  let removed = 0;
+  for (let build = current; build > 0; build--) {
+    const name = updateFileName(build);
+    try {
+      if (!(await files.exists(name, 'Cache'))) continue;
+      await files.deleteFile(name, 'Cache');
+      removed += 1;
+    } catch (error) {
+      console.warn('Old update not removed', name, error);
+    }
+  }
+  return removed;
+};
+
 export interface AppRelease {
   version: string;
   build: number;
@@ -112,7 +142,7 @@ export const useAppUpdate = create<AppUpdateState>((set, get) => ({
     if (!release || progress !== null) return;
     set({ progress: 0, error: null });
     try {
-      const file = `${folder}/readestPM-${release.build}.apk`;
+      const file = `${folder}/${updateFileName(release.build)}`;
       await tauriDownload(release.url, file, ({ progress: bytes, total }) =>
         set({ progress: Math.min(1, bytes / (total || release.bytes)) }),
       );

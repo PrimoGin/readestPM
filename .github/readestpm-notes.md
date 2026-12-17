@@ -1,3 +1,4 @@
+- 1.4.7: sau khi cài bản mới, app tự xoá file APK cập nhật đã tải về máy
 - 1.4.6: giọng Nhẹ tạo giọng nhanh hơn, cả khi đọc lẫn khi xuất MP3
 - Mục Tốc độ trên máy này thử thêm mức 8 và 10 luồng nếu máy đủ nhân, rồi giữ mức nhanh nhất
 - 1.4.5: trong lúc xuất MP3, app phát tiếng mưa hoặc sóng biển để máy vẫn xuất khi tắt màn hình; chọn trong Hàng chờ, có thể tắt

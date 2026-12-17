@@ -6,7 +6,7 @@ import { useThemeStore } from '@/store/themeStore';
 import type { Book } from '@/types/book';
 import { isAudiobook } from '@/utils/audiobook';
 import { eventDispatcher } from '@/utils/event';
-import { useAppUpdate } from './appUpdate';
+import { removeInstalledUpdates, useAppUpdate } from './appUpdate';
 import ExportTab from './ExportTab';
 import { useExportQueue } from './exportQueue';
 import { useExportSound, useKeepScreenOn } from './keepScreenOn';
@@ -61,6 +61,14 @@ const PmShell: React.FC<{
     void check(true);
     return watch();
   }, [isAndroid, check, watch]);
+
+  // The update that was downloaded is installed by now; its file can go.
+  useEffect(() => {
+    if (!isAndroid || !appService) return;
+    removeInstalledUpdates(appService).catch((error) =>
+      console.warn('Old updates not removed', error),
+    );
+  }, [isAndroid, appService]);
 
   // The phone may close the app while it exports with the screen off; the
   // export then goes on where it stopped. One the reader paused stays paused.
