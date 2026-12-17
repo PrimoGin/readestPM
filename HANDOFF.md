@@ -35,15 +35,29 @@ Cập nhật: 17/12/2026. Bản đã phát hành mới nhất là **1.4.7**, rel
 
 ### Việc còn mở
 
-1. Nhãn "Thiếu N chương" trong Chi tiết sách: chưa làm.
-2. Nhiều phần chỉ biên dịch trong GitHub Actions, chưa thử trên máy (xem mục 3).
-3. APK cũ và bộ nhớ GitHub. Anh Sơn quyết (17/12/2026): **giữ mọi release** vì repo công khai nên lưu miễn phí. Chỉ khi bộ nhớ GitHub Actions đầy (như repo readerPM bị) mới xoá artifact. Build APK không tạo artifact; chỉ workflow `vieneu-engine.yml` lưu file "speech" khoảng 4 MB mỗi lần (giữ 90 ngày). Ngày 17/12/2026 đã xoá theo lời anh 12 artifact đọc thử ("speech" và "zerotts-trial"). Anh chọn cho app tự xoá APK cập nhật trên máy: làm trong 1.4.7 (xem dưới).
-4. Ý tưởng chưa đề xuất làm, chỉ làm nếu anh hỏi: khi xuất MP3 giảm số bước của giọng Nhẹ từ 8 xuống 6 (nhanh hơn khoảng 1/4, chất lượng giảm một chút).
-5. **App .hap cho HarmonyOS 7 (đang gác lại).** Anh Sơn muốn có readestPM bản .hap chạy thẳng trên HarmonyOS. Đề xuất đã bàn: trước tiên làm một .hap thử nhỏ có ký và cài lên máy; nếu được thì vỏ ArkTS + ArkWeb chứa giao diện web của Readest, phần TTS và xuất MP3 viết lại bằng code gốc (chọn cách này thay vì Tauri trên HarmonyOS). Vướng: anh chưa có tài khoản Huawei Developer; trang Trung Quốc cần CMND và thẻ ngân hàng Trung Quốc, công cụ cài ngoài (小白调试助手) vẫn cần đăng nhập tài khoản nhà phát triển; trang quốc tế dùng hộ chiếu nhưng chưa chắc chứng chỉ của nó dùng được trên máy bản Trung Quốc. Anh dùng Windows. Ngày 17/12/2026 anh chọn giữ APK qua 卓易通; chỉ bàn lại khi anh nhắc.
+1. Nhiều phần chỉ biên dịch trong GitHub Actions, chưa thử trên máy (xem mục 3).
+2. APK cũ và bộ nhớ GitHub. Anh Sơn quyết (17/12/2026): **giữ mọi release** vì repo công khai nên lưu miễn phí. Chỉ khi bộ nhớ GitHub Actions đầy (như repo readerPM bị) mới xoá artifact. Build APK không tạo artifact; chỉ workflow `vieneu-engine.yml` lưu file "speech" khoảng 4 MB mỗi lần (giữ 90 ngày). Ngày 17/12/2026 đã xoá theo lời anh 12 artifact đọc thử ("speech" và "zerotts-trial"). Anh chọn cho app tự xoá APK cập nhật trên máy: làm trong 1.4.7 (xem dưới).
+3. **App .hap cho HarmonyOS 7 (đang gác lại).** Anh Sơn muốn có readestPM bản .hap chạy thẳng trên HarmonyOS. Đề xuất đã bàn: trước tiên làm một .hap thử nhỏ có ký và cài lên máy; nếu được thì vỏ ArkTS + ArkWeb chứa giao diện web của Readest, phần TTS và xuất MP3 viết lại bằng code gốc (chọn cách này thay vì Tauri trên HarmonyOS). Vướng: anh chưa có tài khoản Huawei Developer; trang Trung Quốc cần CMND và thẻ ngân hàng Trung Quốc, công cụ cài ngoài (小白调试助手) vẫn cần đăng nhập tài khoản nhà phát triển; trang quốc tế dùng hộ chiếu nhưng chưa chắc chứng chỉ của nó dùng được trên máy bản Trung Quốc. Anh dùng Windows. Ngày 17/12/2026 anh chọn giữ APK qua 卓易通; chỉ bàn lại khi anh nhắc.
 
 ### Đề xuất sau khi rà soát (17/12/2026)
 
 Anh Sơn chọn cả 4 đề xuất; đã làm trong 1.4.7 (xem "Trong 1.4.7"). Còn cần anh thử: đọc trực tiếp bằng giọng Nhẹ khi tắt màn hình có còn khựng không.
+
+### Đề xuất tinh gọn (17/12/2026, chờ anh Sơn chọn, chưa làm)
+
+Anh Sơn nhờ rà xem cần tinh gọn gì. Xếp theo đáng làm nhất:
+
+1. **Gộp 2 cài đặt ở Hàng chờ thành 1** (cần build). Hiện có công tắc "Giữ màn hình sáng" (1.4.4) và lựa chọn "Âm thanh khi xuất" Mưa/Sóng biển/Tắt (1.4.5). Anh đã thử: chỉ cần có âm thanh là xuất tiếp khi tắt màn hình, nên giữ màn hình sáng gần như thừa. Đề xuất một dòng "Khi tắt màn hình": Mưa / Sóng biển / Giữ màn hình sáng / Dừng xuất. File: `src/pm/QueueList.tsx`, `src/pm/keepScreenOn.ts`, `PmShell.tsx`.
+2. **Workflow `vieneu-engine.yml` chỉ chạy khi bấm tay** (không cần build app). Nay nó tự chạy mỗi lần code giọng đọc đổi (khoảng 10 phút, lưu file "speech" khoảng 4 MB giữ 90 ngày), làm tốn phút và bộ nhớ Actions mà anh đang lo. Bỏ phần `push:`, giữ `workflow_dispatch`.
+3. **Tắt hẳn việc gửi thống kê sử dụng về Readest gốc (PostHog)** (cần build). App gốc mặc định tắt cho người mới nhưng hỏi 10% người dùng; khoá PostHog trong `.env` là của Readest gốc. Bản riêng của anh không cần gửi gì. Cách: bỏ hộp hỏi và luôn tắt (`Providers.tsx`, `PHContext.tsx`).
+4. **Xoá 5 nhánh thử cũ** (không ảnh hưởng app): `bench/voices`, `trial/zerotts`, `trial/zerotts-audio`, `voices-notes`, `feat/export-mp3` (app MP3 cũ, các release `mp3-v0.12.26-*` vẫn giữ). Giữ `main`, `wip-1.4`, `feat/vieneu-turbo`, `voices`, `voices-nano`.
+5. **Rút gọn HANDOFF.md** (chỉ tài liệu): mục 0 và mục 2 kể chi tiết từng bản cũ; gom lại còn tính năng hiện có, để phiên sau đọc nhanh hơn.
+
+Đã xem và không nên làm:
+- Nén thư viện trong APK: file tải về giảm từ 100 MB còn khoảng 52 MB, nhưng cài lên máy tốn thêm khoảng 50 MB (máy phải giải nén ra) và mở app có thể chậm hơn. Phần nặng nhất là `libreadestlib.so` 70 MB (app Readest gốc, đã strip), `libonnxruntime.so` 18 MB (Nhẹ và ZeroTTS cần), `libaudiocpp.so` 5 MB (Nặng).
+- Bỏ giọng Nặng hoặc ZeroTTS: APK chỉ nhẹ đi 1–5 MB; giọng chưa tải thì không tốn chỗ trên máy (xoá ở màn Bộ nhớ).
+- Sentry (báo lỗi) đã tắt sẵn vì không có DSN; các workflow của Readest gốc (nightly, codeql, e2e...) không chạy trên repo này.
+- File Nano bản fp32 trong release `voices-v1` (khoảng 140 MB) máy không tải (chỉ tải bản int8), nhưng release lưu miễn phí nên để đó.
 
 ### Phát hành một bản mới (sau khi anh nói "build")
 
