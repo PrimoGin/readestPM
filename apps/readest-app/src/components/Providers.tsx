@@ -8,7 +8,7 @@ import { AuthProvider } from '@/context/AuthContext';
 import { useEnv } from '@/context/EnvContext';
 import WindowResizeHandles from '@/components/WindowResizeHandles';
 import WindowOutline from '@/components/WindowOutline';
-import { CSPostHogProvider, initPostHog } from '@/context/PHContext';
+import { CSPostHogProvider, initPostHog, PM_SENDS_NO_USAGE } from '@/context/PHContext';
 import { SyncProvider } from '@/context/SyncContext';
 import { initSystemThemeListener, loadDataTheme } from '@/store/themeStore';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -179,7 +179,8 @@ const Providers = ({ children }: { children: React.ReactNode }) => {
           appService,
           settings,
           isNewUser: !hadSettingsFile,
-          onShowPrompt: () => setShowTelemetryConsent(true),
+          // readestPM never starts PostHog, so there is nothing to ask.
+          onShowPrompt: () => !PM_SENDS_NO_USAGE && setShowTelemetryConsent(true),
         });
         // Consent is final now, so PostHog may start.
         initPostHog();

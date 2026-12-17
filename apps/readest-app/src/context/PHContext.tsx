@@ -14,6 +14,7 @@ const posthogKey =
   atob(process.env['NEXT_PUBLIC_DEFAULT_POSTHOG_KEY_BASE64']!);
 
 let initialized = false;
+export const PM_SENDS_NO_USAGE = true;
 
 /**
  * Start PostHog after the boot code has resolved the consent decision, so the
@@ -22,7 +23,9 @@ let initialized = false;
  * file is loaded and `reconcileTelemetryConsent` has run (issue #6422).
  */
 export const initPostHog = () => {
+  // readestPM sends no usage data: the key above belongs to Readest itself.
   if (
+    PM_SENDS_NO_USAGE ||
     initialized ||
     typeof window === 'undefined' ||
     process.env['NODE_ENV'] !== 'production' ||

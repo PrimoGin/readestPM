@@ -1,4 +1,4 @@
-# HANDOFF: readestPM 1.4.7
+# HANDOFF: readestPM 1.4.7 (1.4.8 đang code, chưa build)
 
 Cập nhật: 17/12/2026. Bản đã phát hành mới nhất là **1.4.7**, release `readestpm-v1.4.7-14` (17/12/2026, cùng gói, cùng khoá), chưa thử trên máy anh Sơn. 1.4.6 (`readestpm-v1.4.6-13`) đã cài và đo trên máy anh. Phiên sau làm tiếp trên nhánh `wip-1.4` của repo `PrimoGin/readestPM`. File này viết để một phiên Claude mới, không có ngữ cảnh gì, làm tiếp được.
 
@@ -47,11 +47,11 @@ Anh Sơn chọn cả 4 đề xuất; đã làm trong 1.4.7 (xem "Trong 1.4.7"). 
 
 Anh Sơn nhờ rà xem cần tinh gọn gì. Xếp theo đáng làm nhất:
 
-1. **Gộp 2 cài đặt ở Hàng chờ thành 1** (cần build). Hiện có công tắc "Giữ màn hình sáng" (1.4.4) và lựa chọn "Âm thanh khi xuất" Mưa/Sóng biển/Tắt (1.4.5). Anh đã thử: chỉ cần có âm thanh là xuất tiếp khi tắt màn hình, nên giữ màn hình sáng gần như thừa. Đề xuất một dòng "Khi tắt màn hình": Mưa / Sóng biển / Giữ màn hình sáng / Dừng xuất. File: `src/pm/QueueList.tsx`, `src/pm/keepScreenOn.ts`, `PmShell.tsx`.
-2. **Workflow `vieneu-engine.yml` chỉ chạy khi bấm tay** (không cần build app). Nay nó tự chạy mỗi lần code giọng đọc đổi (khoảng 10 phút, lưu file "speech" khoảng 4 MB giữ 90 ngày), làm tốn phút và bộ nhớ Actions mà anh đang lo. Bỏ phần `push:`, giữ `workflow_dispatch`.
-3. **Tắt hẳn việc gửi thống kê sử dụng về Readest gốc (PostHog)** (cần build). App gốc mặc định tắt cho người mới nhưng hỏi 10% người dùng; khoá PostHog trong `.env` là của Readest gốc. Bản riêng của anh không cần gửi gì. Cách: bỏ hộp hỏi và luôn tắt (`Providers.tsx`, `PHContext.tsx`).
-4. **Xoá 5 nhánh thử cũ** (không ảnh hưởng app): `bench/voices`, `trial/zerotts`, `trial/zerotts-audio`, `voices-notes`, `feat/export-mp3` (app MP3 cũ, các release `mp3-v0.12.26-*` vẫn giữ). Giữ `main`, `wip-1.4`, `feat/vieneu-turbo`, `voices`, `voices-nano`.
-5. **Rút gọn HANDOFF.md** (chỉ tài liệu): mục 0 và mục 2 kể chi tiết từng bản cũ; gom lại còn tính năng hiện có, để phiên sau đọc nhanh hơn.
+1. **Gộp 2 cài đặt ở Hàng chờ thành 1** (cần build; anh Sơn chưa hiểu rõ, đã giải thích lại 17/12, chưa chọn). Hiện có công tắc "Giữ màn hình sáng" (1.4.4) và lựa chọn "Âm thanh khi xuất" Mưa/Sóng biển/Tắt (1.4.5). Anh đã thử: chỉ cần có âm thanh là xuất tiếp khi tắt màn hình, nên giữ màn hình sáng gần như thừa. Đề xuất một dòng "Khi tắt màn hình": Mưa / Sóng biển / Giữ màn hình sáng / Dừng xuất. File: `src/pm/QueueList.tsx`, `src/pm/keepScreenOn.ts`, `PmShell.tsx`.
+2. **Workflow `vieneu-engine.yml` chỉ chạy khi bấm tay** (không cần build app). Nay nó tự chạy mỗi lần code giọng đọc đổi (khoảng 10 phút, lưu file "speech" khoảng 4 MB giữ 90 ngày), làm tốn phút và bộ nhớ Actions mà anh đang lo. Bỏ phần `push:`, giữ `workflow_dispatch`. Chỉ đổi trên GitHub; nút nghe thử giọng trong app không liên quan (app tự đọc bằng máy). Anh Sơn hỏi lại 17/12, chưa chọn.
+3. **Tắt hẳn việc gửi thống kê sử dụng về Readest gốc (PostHog)** (cần build). App gốc mặc định tắt cho người mới nhưng hỏi 10% người dùng; khoá PostHog trong `.env` là của Readest gốc. Bản riêng của anh không cần gửi gì. Cách: bỏ hộp hỏi và luôn tắt (`Providers.tsx`, `PHContext.tsx`). **Anh Sơn đồng ý 17/12; đã code vào 1.4.8, chưa build**: `PM_SENDS_NO_USAGE = true` trong `src/context/PHContext.tsx` làm `initPostHog` không bao giờ chạy, hộp hỏi không hiện; công tắc thống kê trong cài đặt gốc của Readest vẫn còn nhưng không gửi gì. Test: `src/__tests__/pm/no-usage-data.test.ts`.
+4. **Xoá 5 nhánh thử cũ** (không ảnh hưởng app): `bench/voices`, `trial/zerotts`, `trial/zerotts-audio`, `voices-notes`, `feat/export-mp3` (app MP3 cũ, các release `mp3-v0.12.26-*` vẫn giữ). Giữ `main`, `wip-1.4`, `feat/vieneu-turbo`, `voices`, `voices-nano`. Anh Sơn hỏi từng nhánh là gì (17/12), chưa cho xoá. `bench/voices`: kết quả so giọng ngày 15–16/12 (bản ghi, so tốc độ, so int8 với fp16), khoảng 16 MB. `trial/zerotts`: bản thử ZeroTTS trước khi đưa vào app. `trial/zerotts-audio`: 13 file MP3 nghe thử của lần thử đó, khoảng 11 MB. `voices-notes`: ghi chú do workflow `voices-release.yml` tự tạo lại mỗi lần chạy. `feat/export-mp3`: app "Readest MP3" đầu tiên (các release `mp3-v0.12.26-*`).
+5. **Rút gọn HANDOFF.md** (anh Sơn bảo giữ nguyên, 17/12; không làm): mục 0 và mục 2 kể chi tiết từng bản cũ; gom lại còn tính năng hiện có, để phiên sau đọc nhanh hơn.
 
 Đã xem và không nên làm:
 - Nén thư viện trong APK: file tải về giảm từ 100 MB còn khoảng 52 MB, nhưng cài lên máy tốn thêm khoảng 50 MB (máy phải giải nén ra) và mở app có thể chậm hơn. Phần nặng nhất là `libreadestlib.so` 70 MB (app Readest gốc, đã strip), `libonnxruntime.so` 18 MB (Nhẹ và ZeroTTS cần), `libaudiocpp.so` 5 MB (Nặng).
@@ -83,6 +83,7 @@ Workflow "Build readestPM" chạy khoảng 15 đến 20 phút, đăng release `r
 | 1.4.4 | `readestpm-v1.4.4-11` | Thời gian xuất MP3 dự kiến, tự xuất tiếp, giữ màn hình sáng; xem dưới |
 | 1.4.5 | `readestpm-v1.4.5-12` | Tiếng mưa hoặc sóng biển khi xuất, giọng offline tạo trước, tốc độ khi xuất; xem dưới |
 | 1.4.6 | `readestpm-v1.4.6-13` | Giọng Nhẹ nhanh hơn (2 lần chạy gộp 1), đo tốc độ thêm 8 và 10 luồng; xem dưới |
+| 1.4.8 | chưa build | Không gửi thống kê sử dụng về Readest gốc |
 | 1.4.7 | `readestpm-v1.4.7-14` | Tự xoá APK cập nhật, Xuất nhanh, nhãn Thiếu N chương, số trang theo phông đọc, chữ Tắt rõ hơn; xem dưới |
 
 Sửa trong 1.4.2:

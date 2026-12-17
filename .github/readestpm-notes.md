@@ -1,3 +1,4 @@
+- 1.4.8: app không gửi thống kê sử dụng về Readest gốc
 - 1.4.7: sau khi cài bản mới, app tự xoá file APK cập nhật đã tải về máy
 - Công tắc Xuất nhanh cho giọng Nhẹ: xuất MP3 nhanh hơn khoảng 1/4, giọng kém đi một chút
 - Chi tiết sách hiện số chương còn thiếu của truyện tải từ web
