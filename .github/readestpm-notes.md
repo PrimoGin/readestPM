@@ -1,3 +1,6 @@
+- 1.4.5: trong lúc xuất MP3, app phát tiếng mưa hoặc sóng biển để máy vẫn xuất khi tắt màn hình; chọn trong Hàng chờ, có thể tắt
+- Giọng offline tạo trước khoảng 3 phút khi đọc, đọc liền mạch hơn giữa các câu và các đoạn
+- Chọn tốc độ đọc khi xuất MP3, từ 0.8x đến 2x, giọng giữ nguyên cao độ
 - 1.4.4: màn xuất MP3 cho biết xuất các chương đã chọn mất khoảng bao lâu; hàng đợi và thông báo cho biết còn bao lâu nữa
 - Khi máy đóng app lúc đang xuất (ví dụ tắt màn hình lâu), mở lại app là tự xuất tiếp từ chỗ dừng; bấm Tạm dừng thì vẫn dừng
 - Công tắc Giữ màn hình sáng trong Hàng chờ: màn hình không tắt trong lúc xuất

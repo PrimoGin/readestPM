@@ -80,6 +80,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::get_screen_brightness,
             commands::set_screen_brightness,
             commands::set_screen_wake_lock,
+            commands::set_export_sound,
             commands::has_ambient_light_sensor,
             commands::start_ambient_light_updates,
             commands::stop_ambient_light_updates,

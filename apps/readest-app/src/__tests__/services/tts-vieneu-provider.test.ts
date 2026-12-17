@@ -95,4 +95,34 @@ describe('VieneuSpeechProvider', () => {
     await expect(provider.synthesize(request('lỗi'), live())).rejects.toThrow('engine');
     expect(native.spoken).toHaveLength(3);
   });
+
+  test('makes the coming sentences ahead and hands them over when they are read', async () => {
+    const delivered: string[] = [];
+    provider.prefetch([request('một'), request('hai')], 'listen', live(), {
+      onDelivered: (req) => delivered.push(req.text),
+    });
+    await vi.waitFor(() => expect(delivered).toEqual(['một', 'hai']));
+    await provider.synthesize(request('hai'), live());
+    expect(native.spoken).toEqual(['xuan_vinh/wav: một', 'xuan_vinh/wav: hai']);
+  });
+
+  test('the paragraph being read goes before paragraphs further on', async () => {
+    native.hold = true;
+    const first = provider.synthesize(request('một'), live());
+    provider.prefetch([request('đoạn sau')], 'listen', live(), { background: true });
+    const now = provider.synthesize(request('hai'), live());
+    await vi.waitFor(() => expect(native.finish).toHaveLength(1));
+    native.finish[0]!();
+    await first;
+    await vi.waitFor(() => expect(native.finish).toHaveLength(2));
+    native.finish[1]!();
+    await now;
+    await vi.waitFor(() => expect(native.finish).toHaveLength(3));
+    native.finish[2]!();
+    expect(native.spoken).toEqual([
+      'xuan_vinh/wav: một',
+      'xuan_vinh/wav: hai',
+      'xuan_vinh/wav: đoạn sau',
+    ]);
+  });
 });

@@ -27,6 +27,8 @@ export interface ExportJob {
   // Without the model's prefix.
   voice: string;
   tags: boolean;
+  // How fast the files are read, at the same pitch; 1 is the voice's own pace.
+  speed: number;
   chapters: ExportChapter[];
 }
 

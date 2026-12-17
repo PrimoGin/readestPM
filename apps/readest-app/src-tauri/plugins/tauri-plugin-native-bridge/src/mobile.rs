@@ -296,6 +296,22 @@ impl<R: Runtime> NativeBridge<R> {
 }
 
 impl<R: Runtime> NativeBridge<R> {
+    // readestPM: the sound played while MP3 files are exported.
+    pub fn set_export_sound(&self, payload: SetExportSoundRequest) -> crate::Result<()> {
+        #[cfg(target_os = "android")]
+        {
+            self.0
+                .run_mobile_plugin::<serde_json::Value>("set_export_sound", payload)
+                .map(|_| ())
+                .map_err(Into::into)
+        }
+        #[cfg(not(target_os = "android"))]
+        {
+            let _ = payload;
+            Err(crate::Error::UnsupportedPlatformError)
+        }
+    }
+
     pub fn get_screen_brightness(&self) -> crate::Result<GetScreenBrightnessResponse> {
         self.0
             .run_mobile_plugin("get_screen_brightness", ())

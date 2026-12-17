@@ -357,6 +357,13 @@ pub struct SetScreenWakeLockRequest {
     pub enabled: bool,
 }
 
+/// readestPM: "rain", "waves" or "off".
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetExportSoundRequest {
+    pub sound: String,
+}
+
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SetScreenBrightnessRequest {

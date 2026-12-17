@@ -207,6 +207,15 @@ pub(crate) async fn set_screen_wake_lock<R: Runtime>(
     app.native_bridge().set_screen_wake_lock(payload)
 }
 
+// readestPM: the sound played while MP3 files are exported.
+#[command]
+pub(crate) async fn set_export_sound<R: Runtime>(
+    app: AppHandle<R>,
+    payload: SetExportSoundRequest,
+) -> Result<()> {
+    app.native_bridge().set_export_sound(payload)
+}
+
 #[command]
 pub(crate) async fn get_screen_brightness<R: Runtime>(
     app: AppHandle<R>,

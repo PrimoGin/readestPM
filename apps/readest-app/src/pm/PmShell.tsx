@@ -9,7 +9,7 @@ import { eventDispatcher } from '@/utils/event';
 import { useAppUpdate } from './appUpdate';
 import ExportTab from './ExportTab';
 import { useExportQueue } from './exportQueue';
-import { useKeepScreenOn } from './keepScreenOn';
+import { useExportSound, useKeepScreenOn } from './keepScreenOn';
 import { useLookStore } from './lookStore';
 import SettingsTab from './SettingsTab';
 import TabBar, { type PmTab } from './TabBar';
@@ -54,6 +54,7 @@ const PmShell: React.FC<{
   const isAndroid = !!appService?.isAndroidApp;
   useLook();
   useKeepScreenOn(isAndroid && running && look.exportScreenOn);
+  useExportSound(look.exportSound, isAndroid);
 
   useEffect(() => {
     if (!isAndroid) return;

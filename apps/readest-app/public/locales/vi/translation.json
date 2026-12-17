@@ -3433,5 +3433,9 @@
   "Starts after {{count}} books in the queue": "Bắt đầu sau {{count}} sách đang chờ",
   "The MP3 export goes on where it stopped": "Đang xuất MP3 tiếp từ chỗ bị dừng",
   "Keep the screen on": "Giữ màn hình sáng",
-  "While MP3 files are exported, so the phone does not stop it": "Trong lúc xuất MP3, để máy không dừng việc xuất"
+  "While MP3 files are exported, so the phone does not stop it": "Trong lúc xuất MP3, để máy không dừng việc xuất",
+  "Sound while exporting": "Âm thanh khi xuất",
+  "Rain": "Mưa",
+  "Sea Waves": "Sóng biển",
+  "The phone keeps exporting with the screen off while a sound plays": "Có âm thanh phát thì máy vẫn xuất khi tắt màn hình"
 }

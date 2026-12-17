@@ -289,6 +289,11 @@ export async function setScreenWakeLock(enabled: boolean): Promise<void> {
   await invoke('plugin:native-bridge|set_screen_wake_lock', { payload: { enabled } });
 }
 
+// readestPM: the sound played while MP3 files are exported.
+export async function setExportSound(sound: string): Promise<void> {
+  await invoke('plugin:native-bridge|set_export_sound', { payload: { sound } });
+}
+
 export async function getScreenBrightness(): Promise<GetScreenBrightnessResponse> {
   const result = await invoke<GetScreenBrightnessResponse>(
     'plugin:native-bridge|get_screen_brightness',

@@ -41,10 +41,17 @@ pub struct Job {
     pub voice: String,
     /// Write names and cover into the files.
     pub tags: bool,
+    /// How fast the files are read; 1 in jobs from before 1.4.5.
+    #[serde(default = "normal_speed")]
+    pub speed: f32,
     /// All chapters in one file of this name; only in jobs from before 1.1.
     #[serde(default)]
     pub single_file: Option<String>,
     pub chapters: Vec<Chapter>,
+}
+
+fn normal_speed() -> f32 {
+    1.0
 }
 
 impl Job {
@@ -94,7 +101,8 @@ pub struct Entry {
 /// What the queue needs from the outside.
 pub trait Studio {
     /// MP3 frames; empty when there is nothing to say.
-    fn speak(&self, model: Model, voice: &str, text: &str) -> Result<Vec<u8>, String>;
+    /// `speed` times as fast as the voice reads, at the same pitch.
+    fn speak(&self, model: Model, voice: &str, text: &str, speed: f32) -> Result<Vec<u8>, String>;
     /// Moves a finished file to where the listener finds it.
     fn publish(&self, file: &Path, name: &str, folder: &str) -> Result<(), String>;
     fn changed(&self);
@@ -357,7 +365,7 @@ impl Queue {
                     return Ok(());
                 }
                 let start = Instant::now();
-                let frames = studio.speak(job.model, &job.voice, piece)?;
+                let frames = studio.speak(job.model, &job.voice, piece, job.speed)?;
                 if warm {
                     self.note_pace(job.model, count_words(piece), start.elapsed().as_secs_f64());
                 }
@@ -513,7 +521,7 @@ mod tests {
     }
 
     impl Studio for Fake {
-        fn speak(&self, _: Model, _: &str, text: &str) -> Result<Vec<u8>, String> {
+        fn speak(&self, _: Model, _: &str, text: &str, _: f32) -> Result<Vec<u8>, String> {
             if self.fails_at.lock().unwrap().as_deref() == Some(text) {
                 return Err("no voice".into());
             }
@@ -550,6 +558,7 @@ mod tests {
             model: Model::Nano,
             voice: "xuan_vinh".into(),
             tags: false,
+            speed: 1.0,
             single_file: None,
             chapters: chapters
                 .iter()

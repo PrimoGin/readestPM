@@ -188,6 +188,17 @@ impl Service {
     /// Empty when the text holds nothing to say. Blocks while another text is
     /// being spoken.
     pub fn synthesize(&self, text: &str, voice: &str, format: Format) -> Result<Vec<u8>, String> {
+        self.synthesize_at(text, voice, format, 1.0)
+    }
+
+    /// As `synthesize`, read `speed` times as fast at the same pitch.
+    pub fn synthesize_at(
+        &self,
+        text: &str,
+        voice: &str,
+        format: Format,
+        speed: f32,
+    ) -> Result<Vec<u8>, String> {
         self.check(voice)?;
         let mut engine = self.engine();
         if engine.is_none() {
@@ -198,6 +209,13 @@ impl Service {
             .unwrap()
             .synthesize(&self.dir, text, voice)?;
         drop(engine);
+        let speech = speech.map(|speech| match speed {
+            speed if speed == 1.0 => speech,
+            speed => Speech {
+                samples: crate::stretch::stretch(&speech.samples, speech.sample_rate, speed),
+                sample_rate: speech.sample_rate,
+            },
+        });
         match (speech, format) {
             (None, _) => Ok(Vec::new()),
             (Some(speech), Format::Wav) => Ok(encode::wav(&speech)),

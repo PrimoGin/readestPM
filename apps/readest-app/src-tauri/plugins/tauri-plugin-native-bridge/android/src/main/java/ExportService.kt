@@ -69,6 +69,7 @@ class ExportService : Service() {
         front = null
         wakeLock?.takeIf { it.isHeld }?.release()
         wakeLock = null
+        Hush.stop()
         super.onDestroy()
     }
 
@@ -103,6 +104,7 @@ class ExportService : Service() {
         @Synchronized
         fun show(context: Context, work: String, state: State): Boolean {
             shown[work] = state
+            if (work == "mp3") Hush.start(context)
             if (instance != null || starting) {
                 context.getSystemService(NotificationManager::class.java)
                     .notify(idOf(work), build(context, work, state))
@@ -115,6 +117,7 @@ class ExportService : Service() {
                 } catch (e: Exception) {
                     starting = false
                     shown.remove(work)
+                    if (work == "mp3") Hush.stop()
                     throw e
                 }
             }
@@ -124,6 +127,7 @@ class ExportService : Service() {
         @Synchronized
         fun hide(context: Context, work: String) {
             pauseAsked.remove(work)
+            if (work == "mp3") Hush.stop()
             if (shown.remove(work) == null) return
             val service = instance
             val next = synchronized(shown) { shown.entries.firstOrNull()?.toPair() }

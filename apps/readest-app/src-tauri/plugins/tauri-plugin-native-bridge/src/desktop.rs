@@ -200,6 +200,10 @@ impl<R: Runtime> NativeBridge<R> {
         Err(crate::Error::UnsupportedPlatformError)
     }
 
+    pub fn set_export_sound(&self, _payload: SetExportSoundRequest) -> crate::Result<()> {
+        Err(crate::Error::UnsupportedPlatformError)
+    }
+
     pub fn get_screen_brightness(&self) -> crate::Result<GetScreenBrightnessResponse> {
         Err(crate::Error::UnsupportedPlatformError)
     }

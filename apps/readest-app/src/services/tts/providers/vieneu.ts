@@ -10,10 +10,12 @@ import {
   type VieneuModel,
 } from '../vieneu';
 import {
+  type PrefetchOptions,
   type SpeechProvider,
   SpeechSynthesisPermanentError,
   type SpeechSynthesisRequest,
   type SpeechSynthesisResult,
+  type TTSLane,
 } from './types';
 
 const NORTH = _('Northern');
@@ -128,13 +130,19 @@ export const DEFAULT_ZERO_READER = 'maichi';
 export const defaultReaderOf = (model: VieneuModel) =>
   model === 'zero' ? DEFAULT_ZERO_READER : DEFAULT_VIENEU_READER;
 
-// Sentences kept for replay and for the preload that runs ahead of playback.
-const KEPT_SENTENCES = 40;
+// Sentences kept: about the last forty read, for replay, and those made ahead
+// of playback.
+const KEPT_SENTENCES = 80;
 
 interface Job {
   // Everyone waiting for the sentence; nobody left means it is not worth making.
   signals: AbortSignal[];
+  // Wanted for a paragraph further on, not the one being read.
+  background: boolean;
+  done: boolean;
   audio: Promise<Uint8Array<ArrayBuffer>>;
+  make: () => Promise<void>;
+  drop: () => void;
 }
 
 const aborted = () => new DOMException('Aborted', 'AbortError');
@@ -147,8 +155,10 @@ export class VieneuSpeechProvider implements SpeechProvider {
   readonly cacheable = false;
 
   #jobs = new Map<string, Job>();
-  // The model speaks one sentence at a time.
-  #queue: Promise<unknown> = Promise.resolve();
+  // The model speaks one sentence at a time: these wait their turn, those for
+  // the paragraph being read before those for paragraphs further on.
+  #waiting: Job[] = [];
+  #busy = false;
 
   constructor(private readonly model: VieneuModel) {
     this.id = vieneuEngineId(model);
@@ -178,42 +188,111 @@ export class VieneuSpeechProvider implements SpeechProvider {
   async synthesize(
     { text, voice }: SpeechSynthesisRequest,
     signal: AbortSignal,
+    options?: PrefetchOptions,
   ): Promise<SpeechSynthesisResult> {
     if (signal.aborted) throw aborted();
-    const audio = await this.#audioOf(text, voice || this.fallbackVoiceId, signal);
+    const audio = await this.#audioOf(
+      text,
+      voice || this.fallbackVoiceId,
+      signal,
+      !!options?.background,
+    );
     if (!audio.length) throw new SpeechSynthesisPermanentError('Nothing to say');
     return { audio: audio.slice().buffer, boundaries: [] };
   }
 
-  #audioOf(text: string, voice: string, signal: AbortSignal) {
+  // The sentences coming up, made one after another in this order while the
+  // ones before them play, so the reading does not wait between sentences or
+  // paragraphs. Kept in memory only.
+  prefetch(
+    reqs: SpeechSynthesisRequest[],
+    _lane: TTSLane,
+    signal: AbortSignal,
+    options?: PrefetchOptions,
+  ): void {
+    for (const req of reqs) {
+      if (signal.aborted) return;
+      const voice = req.voice || this.fallbackVoiceId;
+      this.#audioOf(req.text, voice, signal, !!options?.background)
+        .then((audio) => {
+          if (!audio.length || signal.aborted) return;
+          options?.onDelivered?.(req, { audio: audio.slice().buffer, boundaries: [] });
+        })
+        .catch(() => {});
+    }
+  }
+
+  #audioOf(text: string, voice: string, signal: AbortSignal, background: boolean) {
     const key = `${voice}\n${text}`;
     const known = this.#jobs.get(key);
     if (known) {
-      known.signals.push(signal);
+      if (!known.signals.includes(signal)) known.signals.push(signal);
+      if (!background) known.background = false;
       // Most recently used last.
       this.#jobs.delete(key);
       this.#jobs.set(key, known);
+      this.#next();
       return known.audio;
     }
+    let settle!: {
+      resolve: (audio: Uint8Array<ArrayBuffer>) => void;
+      reject: (e: unknown) => void;
+    };
     const job: Job = {
       signals: [signal],
-      audio: this.#queue.then(() => {
-        if (job.signals.every((s) => s.aborted)) throw aborted();
-        return synthesizeVieneu(this.model, text, parseVieneuVoiceId(voice).readerId, 'wav');
-      }),
+      background,
+      done: false,
+      audio: new Promise((resolve, reject) => (settle = { resolve, reject })),
+      make: () =>
+        synthesizeVieneu(this.model, text, parseVieneuVoiceId(voice).readerId, 'wav').then(
+          settle.resolve,
+          settle.reject,
+        ),
+      drop: () => settle.reject(aborted()),
     };
-    this.#queue = job.audio.catch(() => {
-      if (this.#jobs.get(key) === job) this.#jobs.delete(key);
-    });
+    job.audio
+      .catch(() => {
+        // Asked again, it is made again.
+        if (this.#jobs.get(key) === job) this.#jobs.delete(key);
+      })
+      .finally(() => {
+        job.done = true;
+      });
     this.#jobs.set(key, job);
-    if (this.#jobs.size > KEPT_SENTENCES) {
-      this.#jobs.delete(this.#jobs.keys().next().value!);
-    }
+    this.#waiting.push(job);
+    this.#forgetOld();
+    this.#next();
     return job.audio;
+  }
+
+  #next() {
+    while (!this.#busy && this.#waiting.length) {
+      const at = this.#waiting.findIndex((job) => !job.background);
+      const [job] = this.#waiting.splice(at < 0 ? 0 : at, 1);
+      if (job!.signals.every((s) => s.aborted)) {
+        job!.drop();
+        continue;
+      }
+      this.#busy = true;
+      job!.make().finally(() => {
+        this.#busy = false;
+        this.#next();
+      });
+    }
+  }
+
+  // Sentences already made, oldest first, past what is kept; those still to
+  // come stay.
+  #forgetOld() {
+    for (const [key, job] of this.#jobs) {
+      if (this.#jobs.size <= KEPT_SENTENCES) return;
+      if (job.done) this.#jobs.delete(key);
+    }
   }
 
   async shutdown(): Promise<void> {
     this.#jobs.clear();
+    for (const job of this.#waiting.splice(0)) job.drop();
     // Not awaited: it waits for the sentence being made.
     unloadVieneu(this.model).catch(() => {});
   }

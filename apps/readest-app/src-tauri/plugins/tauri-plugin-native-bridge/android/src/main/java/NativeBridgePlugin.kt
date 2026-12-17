@@ -183,6 +183,11 @@ class SetScreenWakeLockRequestArgs {
 }
 
 @InvokeArg
+class SetExportSoundRequestArgs {
+    var sound: String = Hush.RAIN
+}
+
+@InvokeArg
 class OpenExternalUrlArgs {
     var url: String? = null
 }
@@ -1440,6 +1445,14 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
 
     // readestPM: the screen stays on while MP3 files are exported, when the
     // reader asks for it.
+    // readestPM: rain, sea waves or nothing while MP3 files are exported.
+    @Command
+    fun set_export_sound(invoke: Invoke) {
+        val args = invoke.parseArgs(SetExportSoundRequestArgs::class.java)
+        Hush.choose(activity.applicationContext, args.sound)
+        invoke.resolve()
+    }
+
     @Command
     fun set_screen_wake_lock(invoke: Invoke) {
         val args = invoke.parseArgs(SetScreenWakeLockRequestArgs::class.java)

@@ -66,12 +66,16 @@ export const planFiles = (
 };
 
 const FORM_KEY = 'pmExportForm';
+// How fast the MP3 files are read, at the same pitch.
+export const EXPORT_SPEEDS = [0.8, 1, 1.25, 1.5, 1.75, 2];
+
 interface Form {
   split: Split;
   tags: boolean;
+  speed: number;
 }
 const loadForm = (): Form => {
-  const form: Form = { split: 'chapter', tags: true };
+  const form: Form = { split: 'chapter', tags: true, speed: 1 };
   try {
     const { single, ...stored } = JSON.parse(localStorage.getItem(FORM_KEY) ?? '{}');
     // Before 1.1 there was only a switch for one file.
@@ -266,6 +270,7 @@ const ExportPanel: React.FC<{
           model: voice.model,
           voice: voice.readerId,
           tags: form.tags,
+          speed: EXPORT_SPEEDS.includes(form.speed) ? form.speed : 1,
           chapters: ready,
         },
         hasCover ? await appService.resolveFilePath(cover, 'Books') : null,
@@ -519,6 +524,14 @@ const ExportPanel: React.FC<{
               { value: 'one', label: _('One file') },
             ]}
             onChange={(split) => changeForm({ split })}
+          />
+        </div>
+        <div className='pt-2.5'>
+          <Choices<string>
+            label={_('Reading Speed')}
+            value={String(form.speed)}
+            options={EXPORT_SPEEDS.map((speed) => ({ value: String(speed), label: `${speed}x` }))}
+            onChange={(speed) => changeForm({ speed: Number(speed) })}
           />
         </div>
         <SwitchRow

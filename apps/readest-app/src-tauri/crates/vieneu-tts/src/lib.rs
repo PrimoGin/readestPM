@@ -8,6 +8,7 @@ pub mod nano;
 pub mod pack;
 pub mod queue;
 pub mod service;
+pub mod stretch;
 mod text;
 pub mod voices;
 pub mod zero;

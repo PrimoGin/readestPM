@@ -31,6 +31,13 @@ Trong 1.4.4:
 - **Công tắc Giữ màn hình sáng** trong Hàng chờ (`look.exportScreenOn`, mặc định tắt). Khi bật và đang xuất, `src/pm/keepScreenOn.ts` gọi `set_screen_wake_lock`, nay có bản Android trong `NativeBridgePlugin.kt` (`FLAG_KEEP_SCREEN_ON`). Chỉ giữ khi đang ở các tab của readestPM (PmShell); mở sách đọc thì theo cài đặt của màn đọc.
 - Test: `src/__tests__/pm/export-resume.test.ts`, `time-left.test.ts`; Rust `queue::tests::knows_when_the_app_was_closed_under_it`, `a_failure_is_not_retried_by_itself`.
 
+1.4.5 (trên `wip-1.4`, CHƯA build; chỉ build khi anh Sơn nói "build"; PM_VERSION và ghi chú phát hành đã để sẵn 1.4.5):
+
+- **Âm thanh khi xuất.** 1.4.4 cho thấy qua 卓易通 tắt màn hình là việc xuất đứng (app bị đóng băng, mở màn hình lại thì chạy tiếp), còn đọc sách thì vẫn chạy. Nên trong lúc xuất, `Hush.kt` (native-bridge) phát tiếng mưa hoặc sóng biển do app tự tạo (lặp 20 giây, theo âm lượng nhạc). Chọn trong Hàng chờ: Mưa (mặc định), Sóng biển, Tắt (`look.exportSound`, lệnh `set_export_sound`, lưu ở SharedPreferences `readestpm_export`). `ExportService` bật khi việc `mp3` chạy, tắt khi xong. Chưa chắc HarmonyOS coi đó là đang phát nhạc: cần anh Sơn thử.
+- **Đọc liền mạch hơn với giọng offline.** `VieneuSpeechProvider` nay có `prefetch`, nên `BufferedTTSClient` và `TTSController` coi là giọng "windowed": tạo trước khoảng 3 phút, kể cả các đoạn sau. Câu của đoạn đang đọc đi trước câu của đoạn sau (`background`). Chỉ trong bộ nhớ, giữ tối đa 80 câu (khoảng 40 câu vừa đọc), đóng sách là xoá.
+- **Tốc độ khi xuất MP3** (0.8x đến 2x, mặc định 1x) trong màn xuất (`EXPORT_SPEEDS` trong `ExportPanel.tsx`). `Job.speed` trong `queue.rs` (việc cũ là 1), `Service::synthesize_at` co giãn bằng `crates/vieneu-tts/src/stretch.rs` (Sonic, cùng thuật toán với `timeStretch.ts`) rồi mới mã hoá MP3. Thời gian xuất dự kiến không đổi theo tốc độ vì nó đo thời gian tạo giọng.
+- Test: `tts-vieneu-provider.test.ts` (2 test mới), Rust `stretch::tests`.
+
 Kho giọng: release `voices-v1` (pre-release) có ZeroTTS, Turbo, 25 giọng, `sea_g2p.bin`, `LICENSES.txt` và các file `nano-*`. Release `nano-v1` và tag của nó đã được anh Sơn xoá (16/12/2026). Thay đổi release chỉ làm qua workflow (ví dụ `.github/workflows/voices-nano.yml` trên nhánh `voices-nano`).
 
 ## 1. Bối cảnh

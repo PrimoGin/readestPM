@@ -8,6 +8,9 @@ export type VoicesLook = 'rows' | 'grid' | 'card';
 export type ExportLook = 'list' | 'ring';
 export type Night = 'off' | 'on' | 'system' | 'hours';
 export type TextSize = 'small' | 'medium' | 'large';
+// Played while MP3 files are exported, so the phone does not freeze the app
+// with the screen off.
+export type ExportSound = 'rain' | 'waves' | 'off';
 // `reading` is the font books are read in; `other` is the one in `fontName`.
 export type InterfaceFont = 'reading' | 'inter' | 'system' | 'other';
 
@@ -34,6 +37,7 @@ export interface Look {
   welcomed: boolean;
   // The screen stays on while MP3 files are exported.
   exportScreenOn: boolean;
+  exportSound: ExportSound;
 }
 
 export const DEFAULT_LOOK: Look = {
@@ -53,6 +57,7 @@ export const DEFAULT_LOOK: Look = {
   iconFollows: true,
   welcomed: false,
   exportScreenOn: false,
+  exportSound: 'rain',
 };
 
 const KEY = 'pmLook';

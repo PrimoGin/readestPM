@@ -29,6 +29,7 @@ permissions = [
   "allow-get-screen-brightness",
   "allow-set-screen-brightness",
   "allow-set-screen-wake-lock",
+  "allow-set-export-sound",
   "allow-has-ambient-light-sensor",
   "allow-start-ambient-light-updates",
   "allow-stop-ambient-light-updates",

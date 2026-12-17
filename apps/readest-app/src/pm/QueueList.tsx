@@ -6,10 +6,10 @@ import { VIENEU_READERS } from '@/services/tts/providers/vieneu';
 import { useLibraryStore } from '@/store/libraryStore';
 import { eventDispatcher } from '@/utils/event';
 import { type ExportEntry, useExportQueue } from './exportQueue';
-import { useLookStore } from './lookStore';
+import { type ExportSound, useLookStore } from './lookStore';
 import { modelLabel } from './modelNames';
 import { sayDuration, timeLabels } from './timeLeft';
-import { StrokeIcon, SwitchRow } from './ui';
+import { Choices, StrokeIcon, SwitchRow } from './ui';
 
 // The books being read into MP3 files, and the ones waiting.
 const QueueList: React.FC = () => {
@@ -81,6 +81,21 @@ const QueueList: React.FC = () => {
             checked={look.exportScreenOn}
             onChange={(exportScreenOn) => change({ exportScreenOn })}
           />
+          <div className='pb-2.5 pt-1'>
+            <Choices<ExportSound>
+              label={_('Sound while exporting')}
+              value={look.exportSound}
+              options={[
+                { value: 'rain', label: _('Rain') },
+                { value: 'waves', label: _('Sea Waves') },
+                { value: 'off', label: _('Off') },
+              ]}
+              onChange={(exportSound) => change({ exportSound })}
+            />
+            <small className='mt-1.5 block'>
+              {_('The phone keeps exporting with the screen off while a sound plays')}
+            </small>
+          </div>
         </div>
       )}
       {entries.map((entry) => {
