@@ -61,10 +61,14 @@ Anh Sơn để các mục 1, 2, 4 tính sau (17/12).
 - Sentry (báo lỗi) đã tắt sẵn vì không có DSN; các workflow của Readest gốc (nightly, codeql, e2e...) không chạy trên repo này.
 - File Nano bản fp32 trong release `voices-v1` (khoảng 140 MB) máy không tải (chỉ tải bản int8), nhưng release lưu miễn phí nên để đó.
 
-### Thời gian xuất MP3 dự kiến (17/12/2026, đang bàn, chưa làm)
+### Thời gian xuất MP3 dự kiến (17/12/2026, anh Sơn chọn làm cả A và B, đã code vào 1.4.8, chưa build)
 
 Anh Sơn thấy thời gian dự kiến không chuẩn, nhảy theo %, và muốn xem file xuất xong mất bao nhiêu phút để so. Cách tính hiện nay (`queue.rs`): số chữ còn lại ÷ tốc độ đọc đo trên máy (chữ mỗi giây của giọng đó, theo khoảng 30 phút đọc gần nhất, lưu ở `paces.json`, giữ qua các lần xuất; đoạn đầu mỗi lần xuất không tính vì còn nạp giọng). Chưa đo thì dùng số đoán `GUESSED_SPEEDS`. Vì sao nhảy: tốc độ đo cũ của các bản chậm trước 1.4.6 vẫn còn trong 30 phút đọc đó nên lúc đầu dự kiến dài rồi tụt nhanh; % đếm theo số đoạn còn thời gian tính theo số chữ, nên hai số không đi cùng nhau; tắt màn hình máy chạy chậm hơn; làm tròn lên phút, trên 2 giờ làm tròn 10 phút. App chưa lưu thời gian thực tế: xong chỉ hiện "Xong, đã lưu ở Music/...".
 Đề xuất: (A) lưu thời gian thực sự chạy của từng file (không tính lúc tạm dừng hay lúc máy dừng) và dự kiến lúc bắt đầu, khi xong hiện "Xong sau 47 phút (dự kiến 50 phút)"; (B) % tính theo số chữ cho đi cùng thời gian, và khi bắt đầu xuất chỉ dùng tốc độ đo của lần xuất này sau vài đoạn đầu, bỏ dần số cũ.
+Đã làm (1.4.8, chưa build):
+- (A) `queue.rs`: `Progress.seconds` cộng thời gian đọc thực của từng đoạn (không tính lúc tạm dừng hay lúc app bị tắt); `Job.expected_seconds` lưu dự kiến lúc bấm Xuất (tính trong `ExportPanel.tsx` theo tốc độ đã lưu, có tính Xuất nhanh); `Entry` trả về `seconds_spent` và `expected_seconds`. `QueueList.tsx` dùng `doneText` trong `timeLeft.ts`: "Xong sau 12 phút (dự kiến 14 phút), đã lưu vào Music/..."; việc cũ trước 1.4.8 vẫn hiện "Xong, đã lưu vào ...".
+- (B) `queue.rs`: % = số chữ đã đọc ÷ tổng số chữ (trước là theo số đoạn); thời gian còn lại dùng tốc độ của chính lần xuất đang chạy (`run_pace`, đoạn đầu nạp giọng không tính) khi đã có, chưa có thì dùng tốc độ đã lưu ở `paces.json`.
+- Test: 3 test mới trong crate (`a_finished_job_tells_its_time_and_what_was_expected`, `progress_counts_words_as_the_time_left_does`, `the_job_being_read_goes_by_its_own_pace`), 2 test mới trong `src/__tests__/pm/time-left.test.ts`. Chữ tiếng Việt mới ở `public/locales/vi/translation.json`.
 
 ### Phát hành một bản mới (sau khi anh nói "build")
 
@@ -90,7 +94,7 @@ Workflow "Build readestPM" chạy khoảng 15 đến 20 phút, đăng release `r
 | 1.4.4 | `readestpm-v1.4.4-11` | Thời gian xuất MP3 dự kiến, tự xuất tiếp, giữ màn hình sáng; xem dưới |
 | 1.4.5 | `readestpm-v1.4.5-12` | Tiếng mưa hoặc sóng biển khi xuất, giọng offline tạo trước, tốc độ khi xuất; xem dưới |
 | 1.4.6 | `readestpm-v1.4.6-13` | Giọng Nhẹ nhanh hơn (2 lần chạy gộp 1), đo tốc độ thêm 8 và 10 luồng; xem dưới |
-| 1.4.8 | chưa build | Không gửi thống kê sử dụng về Readest gốc |
+| 1.4.8 | chưa build | Không gửi thống kê sử dụng về Readest gốc; xuất xong hiện thời gian thực so với dự kiến, % và thời gian còn lại tính theo số chữ |
 | 1.4.7 | `readestpm-v1.4.7-14` | Tự xoá APK cập nhật, Xuất nhanh, nhãn Thiếu N chương, số trang theo phông đọc, chữ Tắt rõ hơn; xem dưới |
 
 Sửa trong 1.4.2:

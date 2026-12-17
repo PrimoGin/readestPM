@@ -47,6 +47,10 @@ pub struct Job {
     /// The light voice with fewer steps; false in jobs from before 1.4.7.
     #[serde(default)]
     pub fast: bool,
+    /// What the export screen expected the job to take, in seconds; none
+    /// before the phone had a pace, and in jobs from before 1.4.8.
+    #[serde(default)]
+    pub expected_seconds: Option<f64>,
     /// All chapters in one file of this name; only in jobs from before 1.1.
     #[serde(default)]
     pub single_file: Option<String>,
@@ -84,6 +88,8 @@ struct Progress {
     /// Length of the unfinished file.
     bytes: u64,
     error: Option<String>,
+    /// Time spent reading this job, pauses left out.
+    seconds: f64,
 }
 
 /// What a list of jobs shows.
@@ -101,12 +107,17 @@ pub struct Entry {
     pub last_number: u32,
     /// Chapters finished, and 0..=1 of all the text.
     pub done_chapters: usize,
+    /// Share of the words read, so it moves with `seconds_left`.
     pub progress: f64,
     /// Words not read yet.
     pub words_left: usize,
     /// How long the rest takes at the pace this phone showed; none before
     /// the model has read for a while.
     pub seconds_left: Option<f64>,
+    /// Time spent reading so far, or all of it once done.
+    pub seconds_spent: f64,
+    /// What the export screen expected, to compare with once done.
+    pub expected_seconds: Option<f64>,
     pub done: bool,
     /// Being read right now.
     pub active: bool,
@@ -137,6 +148,9 @@ pub struct Queue {
     stop: AtomicBool,
     active: Mutex<Option<String>>,
     paces: Mutex<HashMap<Model, Pace>>,
+    /// The pace of the job being read, since it was last started: steadier
+    /// for its own time left than what earlier exports left behind.
+    run_pace: Mutex<Option<(String, Pace)>>,
 }
 
 /// Words read and the seconds they took, of the latest stretch of reading.
@@ -195,6 +209,7 @@ impl Queue {
             stop: AtomicBool::new(false),
             active: Mutex::new(None),
             paces: Mutex::new(paces),
+            run_pace: Mutex::new(None),
         }
     }
 
@@ -252,15 +267,19 @@ impl Queue {
     pub fn list(&self) -> Vec<Entry> {
         let active = self.active().clone();
         let speeds = self.speeds();
+        let run_pace = self.run_pace_slot().clone();
         self.ids()
             .into_iter()
             .filter_map(|id| {
                 let dir = self.dir.join(&id);
                 let job: Job = read_json(&dir.join(JOB))?;
                 let progress: Progress = read_json(&dir.join(PROGRESS)).unwrap_or_default();
-                let total: usize = job.chapters.iter().map(|c| c.texts.len()).sum();
-                let finished = job.chapters.iter().take(progress.chapter);
-                let read: usize = finished.map(|c| c.texts.len()).sum::<usize>() + progress.text;
+                let total_words: usize = job
+                    .chapters
+                    .iter()
+                    .flat_map(|c| &c.texts)
+                    .map(|t| count_words(t))
+                    .sum();
                 let done = progress.chapter >= job.chapters.len();
                 let words_left: usize = job
                     .chapters
@@ -277,9 +296,14 @@ impl Queue {
                     })
                     .map(|t| count_words(t))
                     .sum();
-                let seconds_left = speeds
-                    .get(&job.model)
+                let own = run_pace
+                    .as_ref()
+                    .filter(|(run, _)| *run == id)
+                    .and_then(|(_, pace)| pace.words_per_second());
+                let seconds_left = own
+                    .or_else(|| speeds.get(&job.model).copied())
                     .map(|speed| words_left as f64 / speed * time_share(&job));
+                let words_read = total_words.saturating_sub(words_left);
                 Some(Entry {
                     active: active.as_ref() == Some(&id) && !done,
                     id,
@@ -292,9 +316,15 @@ impl Queue {
                     first_number: job.chapters.first().map_or(0, |c| c.number),
                     last_number: job.chapters.last().map_or(0, |c| c.number),
                     done_chapters: progress.chapter,
-                    progress: read as f64 / total.max(1) as f64,
+                    progress: if done {
+                        1.0
+                    } else {
+                        words_read as f64 / total_words.max(1) as f64
+                    },
                     words_left,
                     seconds_left,
+                    seconds_spent: progress.seconds,
+                    expected_seconds: job.expected_seconds,
                     done,
                     error: progress.error,
                 })
@@ -382,6 +412,8 @@ impl Queue {
         let audio = dir.join(AUDIO);
         // The first piece also pays for loading the model.
         let mut warm = false;
+        let id = dir.file_name().map(|n| n.to_string_lossy().into_owned());
+        *self.run_pace_slot() = id.map(|id| (id, Pace::default()));
         while let Some(chapter) = job.chapters.get(progress.chapter) {
             while let Some(piece) = chapter.texts.get(progress.text) {
                 if self.stop.load(Ordering::SeqCst) {
@@ -389,9 +421,14 @@ impl Queue {
                 }
                 let start = Instant::now();
                 let frames = studio.speak(job.model, &job.voice, piece, job.speed, job.fast)?;
+                let took = start.elapsed().as_secs_f64();
+                progress.seconds += took;
                 if warm {
-                    let seconds = start.elapsed().as_secs_f64() / time_share(&job);
+                    let seconds = took / time_share(&job);
                     self.note_pace(job.model, count_words(piece), seconds);
+                    if let Some((_, pace)) = self.run_pace_slot().as_mut() {
+                        pace.add(count_words(piece), seconds);
+                    }
                 }
                 warm = true;
                 if !dir.is_dir() {
@@ -446,6 +483,10 @@ impl Queue {
 
     fn paces(&self) -> MutexGuard<'_, HashMap<Model, Pace>> {
         self.paces.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn run_pace_slot(&self) -> MutexGuard<'_, Option<(String, Pace)>> {
+        self.run_pace.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -584,6 +625,7 @@ mod tests {
             tags: false,
             speed: 1.0,
             fast: false,
+            expected_seconds: None,
             single_file: None,
             chapters: chapters
                 .iter()
@@ -769,6 +811,53 @@ mod tests {
         // Marks written apart from their letter stay in the word.
         assert_eq!(count_words("Vie\u{302}\u{323}t Nam"), 2);
         assert_eq!(count_words(" … "), 0);
+    }
+
+    #[test]
+    fn a_finished_job_tells_its_time_and_what_was_expected() {
+        let queue = queue("spent");
+        let mut expected = job("Sách", &[&["một hai", "ba"]]);
+        expected.expected_seconds = Some(600.0);
+        queue.add(&expected, None).unwrap();
+        assert!(queue.begin());
+        queue.run(&Fake::default());
+        let entry = &queue.list()[0];
+        assert!(entry.done);
+        assert!(entry.seconds_spent > 0.0);
+        assert_eq!(entry.expected_seconds, Some(600.0));
+        assert_eq!(entry.progress, 1.0);
+    }
+
+    #[test]
+    fn progress_counts_words_as_the_time_left_does() {
+        let queue = queue("words");
+        let fake = Fake {
+            pauses_after: Some(("một hai ba", &queue as *const Queue)),
+            ..Fake::default()
+        };
+        queue
+            .add(&job("Sách", &[&["một hai ba", "bốn"]]), None)
+            .unwrap();
+        assert!(queue.begin());
+        queue.run(&fake);
+        let entry = &queue.list()[0];
+        assert!((entry.progress - 0.75).abs() < 1e-9, "{}", entry.progress);
+        assert_eq!(entry.words_left, 1);
+    }
+
+    #[test]
+    fn the_job_being_read_goes_by_its_own_pace() {
+        let queue = queue("own-pace");
+        queue
+            .add(&job("Sách", &[&["một hai ba bốn"]]), None)
+            .unwrap();
+        queue.note_pace(Model::Nano, 30, 30.0);
+        let id = queue.list()[0].id.clone();
+        assert!((queue.list()[0].seconds_left.unwrap() - 4.0).abs() < 1e-9);
+        let mut pace = Pace::default();
+        pace.add(40, 20.0);
+        *queue.run_pace_slot() = Some((id, pace));
+        assert!((queue.list()[0].seconds_left.unwrap() - 2.0).abs() < 1e-9);
     }
 
     #[test]

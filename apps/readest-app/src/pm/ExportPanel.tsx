@@ -263,6 +263,12 @@ const ExportPanel: React.FC<{
         });
         setPrepared({ done: ready.length, of: chosen.length });
       }
+      // What this screen shows as the expected time, kept to compare with.
+      const startPace = paceOf(voice.model, speeds);
+      const expectedSeconds = startPace
+        ? (wordsOf(ready.flatMap(({ texts }) => texts)) / startPace.wordsPerSecond) *
+          (voice.model === 'nano' && form.fast ? FAST_EXPORT_SHARE : 1)
+        : null;
       const cover = getCoverFilename(book);
       const hasCover = form.tags && (await appService.exists(cover, 'Books'));
       await add(
@@ -276,6 +282,7 @@ const ExportPanel: React.FC<{
           tags: form.tags,
           speed: EXPORT_SPEEDS.includes(form.speed) ? form.speed : 1,
           fast: voice.model === 'nano' && form.fast,
+          expectedSeconds,
           chapters: ready,
         },
         hasCover ? await appService.resolveFilePath(cover, 'Books') : null,

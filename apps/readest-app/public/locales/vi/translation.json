@@ -3443,5 +3443,9 @@
   "{{count}} chapters missing": "Thiếu {{count}} chương",
   "{{count}} chapters missing_other": "Thiếu {{count}} chương",
   "Fast export": "Xuất nhanh",
-  "About a quarter quicker; the voice sounds a little rougher": "Nhanh hơn khoảng 1/4, giọng kém đi một chút"
+  "About a quarter quicker; the voice sounds a little rougher": "Nhanh hơn khoảng 1/4, giọng kém đi một chút",
+  "{{minutes}} min": "{{minutes}} phút",
+  "{{hours}} h {{minutes}} min": "{{hours}} giờ {{minutes}} phút",
+  "Done in {{time}}, saved in {{folder}}": "Xong sau {{time}}, đã lưu vào {{folder}}",
+  "Done in {{time}} (expected {{expected}}), saved in {{folder}}": "Xong sau {{time}} (dự kiến {{expected}}), đã lưu vào {{folder}}"
 }

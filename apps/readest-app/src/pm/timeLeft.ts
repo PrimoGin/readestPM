@@ -56,3 +56,33 @@ export const sayDuration = (_: Translate, seconds: number) => {
     minutes: minutes % 60,
   });
 };
+
+// A time already spent, so not "about".
+export const sayTimeSpent = (_: Translate, seconds: number) => {
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 1) return _('under a minute');
+  if (minutes < 60) return _('{{minutes}} min', { minutes });
+  return _('{{hours}} h {{minutes}} min', {
+    hours: Math.floor(minutes / 60),
+    minutes: minutes % 60,
+  });
+};
+
+// What a finished export says, with how long it took next to what the export
+// screen expected. Jobs from before 1.4.8 kept no time.
+export const doneText = (
+  _: Translate,
+  { secondsSpent, expectedSeconds }: { secondsSpent: number; expectedSeconds: number | null },
+  folder: string,
+) => {
+  if (!(secondsSpent > 0)) return _('Done, saved in {{folder}}', { folder });
+  const time = sayTimeSpent(_, secondsSpent);
+  if (expectedSeconds === null || !(expectedSeconds > 0)) {
+    return _('Done in {{time}}, saved in {{folder}}', { time, folder });
+  }
+  return _('Done in {{time}} (expected {{expected}}), saved in {{folder}}', {
+    time,
+    expected: sayTimeSpent(_, expectedSeconds),
+    folder,
+  });
+};

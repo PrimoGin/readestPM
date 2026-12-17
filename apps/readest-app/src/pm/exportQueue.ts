@@ -31,6 +31,8 @@ export interface ExportJob {
   speed: number;
   // The light voice with fewer steps: quicker, a little rougher.
   fast: boolean;
+  // What the export screen expected it to take; null before a pace was known.
+  expectedSeconds: number | null;
   chapters: ExportChapter[];
 }
 
@@ -45,11 +47,14 @@ export interface ExportEntry {
   firstNumber: number;
   lastNumber: number;
   doneChapters: number;
-  // 0..1
+  // 0..1 of the words, so it moves with secondsLeft.
   progress: number;
   wordsLeft: number;
   // At the pace this phone showed; null before it read long enough.
   secondsLeft: number | null;
+  // Time spent reading, pauses left out: all of it once done.
+  secondsSpent: number;
+  expectedSeconds: number | null;
   done: boolean;
   active: boolean;
   error: string | null;
