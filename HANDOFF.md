@@ -1,6 +1,6 @@
-# HANDOFF: readestPM 1.4.9 (đang làm)
+# HANDOFF: readestPM 1.4.9
 
-Cập nhật: 17/12/2026 tối. Bản **1.4.9** đã code trên `wip-1.4`, test qua, **chưa build** (chờ anh Sơn nói "build"); nội dung ở mục "Trong 1.4.9" dưới. Bản đã phát hành mới nhất là **1.4.8**, release `readestpm-v1.4.8-15` (17/12/2026 tối, cùng gói, cùng khoá), chưa thử trên máy anh Sơn. 1.4.7 (`readestpm-v1.4.7-14`) cũng chưa thử. 1.4.6 (`readestpm-v1.4.6-13`) đã cài và đo trên máy anh. Phiên sau làm tiếp trên nhánh `wip-1.4` của repo `PrimoGin/readestPM`. File này viết để một phiên Claude mới, không có ngữ cảnh gì, làm tiếp được.
+Cập nhật: 17/12/2026 tối. Bản đã phát hành mới nhất là **1.4.9**, release `readestpm-v1.4.9-16` (17/12/2026 21:53, cùng gói, cùng khoá), chưa thử trên máy anh Sơn; nội dung ở mục "Trong 1.4.9" dưới. 1.4.8 (`readestpm-v1.4.8-15`) cũng chưa thử đủ. 1.4.7 (`readestpm-v1.4.7-14`) cũng chưa thử. 1.4.6 (`readestpm-v1.4.6-13`) đã cài và đo trên máy anh. Phiên sau làm tiếp trên nhánh `wip-1.4` của repo `PrimoGin/readestPM`. File này viết để một phiên Claude mới, không có ngữ cảnh gì, làm tiếp được.
 
 ## Đọc trước tiên
 
@@ -70,7 +70,7 @@ Anh Sơn thấy thời gian dự kiến không chuẩn, nhảy theo %, và muố
 - (B) `queue.rs`: % = số chữ đã đọc ÷ tổng số chữ (trước là theo số đoạn); thời gian còn lại dùng tốc độ của chính lần xuất đang chạy (`run_pace`, đoạn đầu nạp giọng không tính) khi đã có, chưa có thì dùng tốc độ đã lưu ở `paces.json`.
 - Test: 3 test mới trong crate (`a_finished_job_tells_its_time_and_what_was_expected`, `progress_counts_words_as_the_time_left_does`, `the_job_being_read_goes_by_its_own_pace`), 2 test mới trong `src/__tests__/pm/time-left.test.ts`. Chữ tiếng Việt mới ở `public/locales/vi/translation.json`.
 
-### Trong 1.4.9 (17/12/2026 tối, đã code, chưa build)
+### Trong 1.4.9 (17/12/2026 tối, đã phát hành `readestpm-v1.4.9-16`)
 
 Anh Sơn chọn (17/12 21:23): làm cách (5) "Cho chạy nền" trước, kèm chỉnh thanh icon và thanh trượt ở màn đọc. 21:29 anh chọn kiểu 1 (nút trừ cộng) cho cỡ chữ, lề, khoảng cách dòng (hai kiểu khác đã đưa: thanh trượt mảnh; trừ cộng cho cỡ chữ và chọn Hẹp/Vừa/Rộng cho lề, dòng).
 
@@ -78,6 +78,8 @@ Anh Sơn chọn (17/12 21:23): làm cách (5) "Cho chạy nền" trước, kèm 
 - **Thanh icon dưới màn đọc** (`NavigationBar.tsx`): bỏ `Button` 32px, dùng nút riêng có icon Tabler cùng kiểu (`TbList`, `TbSun`, `TbProgress`, `TbTypography`, `TbHeadphones`) và tên nhỏ bên dưới (Mục lục, Màu sắc, Tiến độ, Phông chữ, Nghe); mục đang mở tô nền nhạt màu `--pm-accent` thay cho `text-blue-500`, có `aria-pressed`. Chuỗi mới "Progress" (Tiến độ). Test: `src/__tests__/components/navigation-bar-labels.test.tsx`.
 - **Nút trừ cộng** (`StepperRow.tsx` mới, dùng trong `FontLayoutPanel.tsx`): cỡ chữ 8 đến 30 bước 1; lề trang giữ thang 0 đến 100 bước 10 của thanh trượt cũ, hiện số 0 đến 10; khoảng cách dòng 0.8 đến 2.4 bước 0.1. Prop `marginIconSize` không dùng nữa nhưng vẫn nhận. `Slider.tsx` vẫn dùng cho Màu sắc (độ sáng) và Tiến độ, chưa đổi. Test thêm trong `src/__tests__/components/font-layout-panel.test.tsx`.
 - `PM_VERSION` 1.4.9; ghi chú ở đầu `.github/readestpm-notes.md`.
+- Anh Sơn nói "build" 21:39 mà không trả lời câu hỏi có đổi thanh trượt độ sáng và tiến độ sang kiểu mảnh không: giữ như cũ, hỏi lại nếu anh nhắc.
+- Việc tiếp theo trên máy anh: cài 1.4.9, bật Cho chạy nền trong Cài đặt, xuất lại chương 901 lúc tắt màn hình, so với 32 phút lần trước.
 
 ### Đọc trực tiếp giọng Nhẹ khựng dần khi tắt màn hình (17/12/2026 tối, 1.4.9 làm cách (5); các cách khác chưa làm)
 
@@ -116,7 +118,7 @@ Workflow "Build readestPM" chạy khoảng 15 đến 20 phút, đăng release `r
 | 1.4.6 | `readestpm-v1.4.6-13` | Giọng Nhẹ nhanh hơn (2 lần chạy gộp 1), đo tốc độ thêm 8 và 10 luồng; xem dưới |
 | 1.4.8 | `readestpm-v1.4.8-15` | Không gửi thống kê sử dụng về Readest gốc; xuất xong hiện thời gian thực so với dự kiến, % và thời gian còn lại tính theo số chữ |
 | 1.4.7 | `readestpm-v1.4.7-14` | Tự xoá APK cập nhật, Xuất nhanh, nhãn Thiếu N chương, số trang theo phông đọc, chữ Tắt rõ hơn; xem dưới |
-| 1.4.9 | chưa build | Cho chạy nền, thanh icon có tên, nút trừ cộng cho cỡ chữ, lề, khoảng cách dòng; xem "Trong 1.4.9" |
+| 1.4.9 | `readestpm-v1.4.9-16` | Cho chạy nền, thanh icon có tên, nút trừ cộng cho cỡ chữ, lề, khoảng cách dòng; xem "Trong 1.4.9" |
 
 Sửa trong 1.4.2:
 
