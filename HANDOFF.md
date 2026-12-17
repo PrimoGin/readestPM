@@ -41,6 +41,17 @@ Cập nhật: 17/12/2026. Bản đã phát hành mới nhất là **1.4.6**; **1
 4. Ý tưởng chưa đề xuất làm, chỉ làm nếu anh hỏi: khi xuất MP3 giảm số bước của giọng Nhẹ từ 8 xuống 6 (nhanh hơn khoảng 1/4, chất lượng giảm một chút).
 5. **App .hap cho HarmonyOS 7 (đang gác lại).** Anh Sơn muốn có readestPM bản .hap chạy thẳng trên HarmonyOS. Đề xuất đã bàn: trước tiên làm một .hap thử nhỏ có ký và cài lên máy; nếu được thì vỏ ArkTS + ArkWeb chứa giao diện web của Readest, phần TTS và xuất MP3 viết lại bằng code gốc (chọn cách này thay vì Tauri trên HarmonyOS). Vướng: anh chưa có tài khoản Huawei Developer; trang Trung Quốc cần CMND và thẻ ngân hàng Trung Quốc, công cụ cài ngoài (小白调试助手) vẫn cần đăng nhập tài khoản nhà phát triển; trang quốc tế dùng hộ chiếu nhưng chưa chắc chứng chỉ của nó dùng được trên máy bản Trung Quốc. Anh dùng Windows. Ngày 17/12/2026 anh chọn giữ APK qua 卓易通; chỉ bàn lại khi anh nhắc.
 
+### Đề xuất sau khi rà soát (17/12/2026, chưa làm, chờ anh Sơn chọn)
+
+Anh Sơn nhờ rà soát cả app và màn đọc sách. Theo quy ước, màn đọc giữ nguyên như Readest trừ khi anh đồng ý. Xếp theo đáng làm nhất:
+
+1. **Đổi chữ lựa chọn "Tắt" ở Âm thanh khi xuất** (Hàng chờ, `QueueList.tsx`) thành rõ là máy sẽ dừng xuất khi tắt màn hình, vì anh đã thử thấy đúng vậy. Rủi ro rất thấp, chỉ sửa chữ.
+2. **Nhãn "Thiếu N chương" trong Chi tiết sách** (việc còn mở từ 1.4). Rủi ro thấp, chỉ thêm một dòng chữ.
+3. **Số trang ở chân trang theo phông chữ đọc**, giống dòng tên chương ở đầu trang (`ProgressBar.tsx`, `.pm-page-info`). Đây là thay đổi nhỏ trên màn đọc. Rủi ro thấp.
+4. **Tuỳ chọn "Xuất nhanh" cho giọng Nhẹ:** khi xuất MP3 chạy 6 bước thay vì 8, nhanh hơn khoảng 1/5, giọng kém đi một chút. Cần nghe thử trước khi quyết. Rủi ro vừa (chất lượng giọng).
+
+Không cần sửa, chỉ cần anh thử: đọc trực tiếp bằng giọng Nhẹ khi tắt màn hình có còn khựng không (1.4.5 đã tạo giọng trước 3 phút, 1.4.6 tạo nhanh gần gấp đôi). Màn đọc đã có sẵn hẹn giờ tắt và dừng ở cuối chương nên không đề xuất thêm.
+
 ### Phát hành một bản mới (sau khi anh nói "build")
 
 ```sh
