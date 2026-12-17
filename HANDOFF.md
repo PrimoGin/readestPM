@@ -13,6 +13,7 @@ Cập nhật: 17/12/2026. Bản mới nhất là **1.4.6**, release `readestpm-v
 - Không thêm thứ anh không yêu cầu. Ý tưởng của mình thì đề xuất, anh đồng ý mới làm.
 - Không tự xoá hay sửa release. Thay đổi release chỉ làm qua workflow.
 - Commit chỉ để cập nhật tài liệu thì thêm `[skip ci]` (không build).
+- **Sau mỗi phiên làm việc, cập nhật file HANDOFF.md này** (anh Sơn dặn 17/12/2026), commit `[skip ci]`.
 
 ### Máy của anh Sơn
 
@@ -36,8 +37,9 @@ Cập nhật: 17/12/2026. Bản mới nhất là **1.4.6**, release `readestpm-v
 
 1. Nhãn "Thiếu N chương" trong Chi tiết sách: chưa làm.
 2. Nhiều phần chỉ biên dịch trong GitHub Actions, chưa thử trên máy (xem mục 3).
-3. Ý tưởng chưa đề xuất làm, chỉ làm nếu anh hỏi: khi xuất MP3 giảm số bước của giọng Nhẹ từ 8 xuống 6 (nhanh hơn khoảng 1/4, chất lượng giảm một chút).
-4. **App .hap cho HarmonyOS 7 (đang gác lại).** Anh Sơn muốn có readestPM bản .hap chạy thẳng trên HarmonyOS. Đề xuất đã bàn: trước tiên làm một .hap thử nhỏ có ký và cài lên máy; nếu được thì vỏ ArkTS + ArkWeb chứa giao diện web của Readest, phần TTS và xuất MP3 viết lại bằng code gốc (chọn cách này thay vì Tauri trên HarmonyOS). Vướng: anh chưa có tài khoản Huawei Developer; trang Trung Quốc cần CMND và thẻ ngân hàng Trung Quốc, công cụ cài ngoài (小白调试助手) vẫn cần đăng nhập tài khoản nhà phát triển; trang quốc tế dùng hộ chiếu nhưng chưa chắc chứng chỉ của nó dùng được trên máy bản Trung Quốc. Anh dùng Windows. Ngày 17/12/2026 anh chọn giữ APK qua 卓易通; chỉ bàn lại khi anh nhắc.
+3. APK cũ: workflow giữ mọi release (17/12/2026 có 15 bản readestPM và 4 bản `mp3-v0.12.26-*` cũ, mỗi bản khoảng 100 MB); app tải bản cập nhật vào `Cache/readestPM-<build>.apk` và không tự xoá, chỉ màn Bộ nhớ xoá được. Đã báo anh Sơn và đưa phương án, chờ anh chọn.
+4. Ý tưởng chưa đề xuất làm, chỉ làm nếu anh hỏi: khi xuất MP3 giảm số bước của giọng Nhẹ từ 8 xuống 6 (nhanh hơn khoảng 1/4, chất lượng giảm một chút).
+5. **App .hap cho HarmonyOS 7 (đang gác lại).** Anh Sơn muốn có readestPM bản .hap chạy thẳng trên HarmonyOS. Đề xuất đã bàn: trước tiên làm một .hap thử nhỏ có ký và cài lên máy; nếu được thì vỏ ArkTS + ArkWeb chứa giao diện web của Readest, phần TTS và xuất MP3 viết lại bằng code gốc (chọn cách này thay vì Tauri trên HarmonyOS). Vướng: anh chưa có tài khoản Huawei Developer; trang Trung Quốc cần CMND và thẻ ngân hàng Trung Quốc, công cụ cài ngoài (小白调试助手) vẫn cần đăng nhập tài khoản nhà phát triển; trang quốc tế dùng hộ chiếu nhưng chưa chắc chứng chỉ của nó dùng được trên máy bản Trung Quốc. Anh dùng Windows. Ngày 17/12/2026 anh chọn giữ APK qua 卓易通; chỉ bàn lại khi anh nhắc.
 
 ### Phát hành một bản mới (sau khi anh nói "build")
 
