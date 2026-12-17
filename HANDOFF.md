@@ -53,6 +53,13 @@ Anh Sơn nhờ rà xem cần tinh gọn gì. Xếp theo đáng làm nhất:
 4. **Xoá 5 nhánh thử cũ** (không ảnh hưởng app): `bench/voices`, `trial/zerotts`, `trial/zerotts-audio`, `voices-notes`, `feat/export-mp3` (app MP3 cũ, các release `mp3-v0.12.26-*` vẫn giữ). Giữ `main`, `wip-1.4`, `feat/vieneu-turbo`, `voices`, `voices-nano`. Anh Sơn hỏi từng nhánh là gì (17/12), chưa cho xoá. `bench/voices`: kết quả so giọng ngày 15–16/12 (bản ghi, so tốc độ, so int8 với fp16), khoảng 16 MB. `trial/zerotts`: bản thử ZeroTTS trước khi đưa vào app. `trial/zerotts-audio`: 13 file MP3 nghe thử của lần thử đó, khoảng 11 MB. `voices-notes`: ghi chú do workflow `voices-release.yml` tự tạo lại mỗi lần chạy. `feat/export-mp3`: app "Readest MP3" đầu tiên (các release `mp3-v0.12.26-*`).
 5. **Rút gọn HANDOFF.md** (anh Sơn bảo giữ nguyên, 17/12; không làm): mục 0 và mục 2 kể chi tiết từng bản cũ; gom lại còn tính năng hiện có, để phiên sau đọc nhanh hơn.
 
+Anh Sơn để các mục 1, 2, 4 tính sau (17/12).
+
+### Thời gian xuất MP3 dự kiến (17/12/2026, đang bàn, chưa làm)
+
+Anh Sơn thấy thời gian dự kiến không chuẩn, nhảy theo %, và muốn xem file xuất xong mất bao nhiêu phút để so. Cách tính hiện nay (`queue.rs`): số chữ còn lại ÷ tốc độ đọc đo trên máy (chữ mỗi giây của giọng đó, theo khoảng 30 phút đọc gần nhất, lưu ở `paces.json`, giữ qua các lần xuất; đoạn đầu mỗi lần xuất không tính vì còn nạp giọng). Chưa đo thì dùng số đoán `GUESSED_SPEEDS`. Vì sao nhảy: tốc độ đo cũ của các bản chậm trước 1.4.6 vẫn còn trong 30 phút đọc đó nên lúc đầu dự kiến dài rồi tụt nhanh; % đếm theo số đoạn còn thời gian tính theo số chữ, nên hai số không đi cùng nhau; tắt màn hình máy chạy chậm hơn; làm tròn lên phút, trên 2 giờ làm tròn 10 phút. App chưa lưu thời gian thực tế: xong chỉ hiện "Xong, đã lưu ở Music/...".
+Đề xuất: (A) lưu thời gian thực sự chạy của từng file (không tính lúc tạm dừng hay lúc máy dừng) và dự kiến lúc bắt đầu, khi xong hiện "Xong sau 47 phút (dự kiến 50 phút)"; (B) % tính theo số chữ cho đi cùng thời gian, và khi bắt đầu xuất chỉ dùng tốc độ đo của lần xuất này sau vài đoạn đầu, bỏ dần số cũ.
+
 Đã xem và không nên làm:
 - Nén thư viện trong APK: file tải về giảm từ 100 MB còn khoảng 52 MB, nhưng cài lên máy tốn thêm khoảng 50 MB (máy phải giải nén ra) và mở app có thể chậm hơn. Phần nặng nhất là `libreadestlib.so` 70 MB (app Readest gốc, đã strip), `libonnxruntime.so` 18 MB (Nhẹ và ZeroTTS cần), `libaudiocpp.so` 5 MB (Nặng).
 - Bỏ giọng Nặng hoặc ZeroTTS: APK chỉ nhẹ đi 1–5 MB; giọng chưa tải thì không tốn chỗ trên máy (xoá ở màn Bộ nhớ).
