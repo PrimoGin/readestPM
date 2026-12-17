@@ -105,6 +105,12 @@ impl<R: Runtime> NativeBridge<R> {
             .map_err(Into::into)
     }
 
+    pub fn background_work_allowed(&self) -> crate::Result<AllowBackgroundWorkResponse> {
+        self.0
+            .run_mobile_plugin("background_work_allowed", ())
+            .map_err(Into::into)
+    }
+
     pub fn set_app_icon(&self, payload: SetAppIconRequest) -> crate::Result<()> {
         self.0
             .run_mobile_plugin("set_app_icon", payload)

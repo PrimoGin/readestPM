@@ -10,6 +10,7 @@ permissions = [
   "allow-delete-music-files",
   "allow-clear-web-cache",
   "allow-allow-background-work",
+  "allow-background-work-allowed",
   "allow-set-app-icon",
   "allow-use-background-audio",
   "allow-set-multicast-lock",

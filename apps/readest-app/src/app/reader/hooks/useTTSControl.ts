@@ -10,6 +10,7 @@ import { useBookProgress } from '@/store/readerProgressStore';
 import { useProofreadStore } from '@/store/proofreadStore';
 import { TransformContext } from '@/services/transformers/types';
 import { applyBookVoice, rememberBookVoice } from '@/pm/bookVoices';
+import { askWhileReadingOnce } from '@/pm/runInBackground';
 import { proofreadTransformer } from '@/services/transformers/proofread';
 import { useTranslation } from '@/hooks/useTranslation';
 import {
@@ -1143,6 +1144,8 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
         // playback no longer has one.
         unblockAudio();
         void ensureSharedAudioContext();
+        // readestPM: the phone slows reading with the screen off unless allowed.
+        void askWhileReadingOnce();
         // No use_background_audio here: on iOS the native-tts media session
         // claims the audio session itself on activation (non-mixable
         // .playback/.spokenAudio). The old call set .mixWithOthers, which

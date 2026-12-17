@@ -62,6 +62,13 @@ pub(crate) async fn allow_background_work<R: Runtime>(
 }
 
 #[command]
+pub(crate) async fn background_work_allowed<R: Runtime>(
+    app: AppHandle<R>,
+) -> Result<AllowBackgroundWorkResponse> {
+    app.native_bridge().background_work_allowed()
+}
+
+#[command]
 pub(crate) async fn set_app_icon<R: Runtime>(
     app: AppHandle<R>,
     payload: SetAppIconRequest,

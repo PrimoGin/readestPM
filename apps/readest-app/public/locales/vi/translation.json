@@ -3447,5 +3447,9 @@
   "{{minutes}} min": "{{minutes}} phút",
   "{{hours}} h {{minutes}} min": "{{hours}} giờ {{minutes}} phút",
   "Done in {{time}}, saved in {{folder}}": "Xong sau {{time}}, đã lưu vào {{folder}}",
-  "Done in {{time}} (expected {{expected}}), saved in {{folder}}": "Xong sau {{time}} (dự kiến {{expected}}), đã lưu vào {{folder}}"
+  "Done in {{time}} (expected {{expected}}), saved in {{folder}}": "Xong sau {{time}} (dự kiến {{expected}}), đã lưu vào {{folder}}",
+  "Run in the Background": "Cho chạy nền",
+  "On, reading and exporting go on with the screen off": "Đang bật, đọc và xuất vẫn chạy khi tắt màn hình",
+  "Off, the phone slows reading and exporting with the screen off": "Chưa bật, máy làm chậm việc đọc và xuất khi tắt màn hình",
+  "Progress": "Tiến độ"
 }

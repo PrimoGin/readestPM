@@ -10,6 +10,7 @@ const COMMANDS: &[&str] = &[
     "clear_web_cache",
     "export_service",
     "allow_background_work",
+    "background_work_allowed",
     "set_app_icon",
     "use_background_audio",
     "install_package",

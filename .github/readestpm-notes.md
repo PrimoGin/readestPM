@@ -1,3 +1,7 @@
+- 1.4.9: mục Cho chạy nền trong Cài đặt: cho biết máy có đang làm chậm app khi tắt màn hình không, chạm để mở hộp thoại của máy
+- Lần đầu đọc sách bằng giọng nói, app hỏi cho chạy nền nếu máy chưa cho
+- Thanh icon dưới màn đọc: cùng một kiểu icon, có tên dưới mỗi icon, mục đang mở tô nền nhạt theo màu của app
+- Cỡ chữ, lề trang, khoảng cách dòng chỉnh bằng nút trừ cộng, hiện con số, thay cho thanh trượt
 - 1.4.8: app không gửi thống kê sử dụng về Readest gốc
 - Xuất MP3 xong hiện thời gian thực tế bên cạnh thời gian dự kiến lúc bắt đầu
 - % và thời gian còn lại khi xuất tính theo số chữ, dựa vào tốc độ của lần xuất đang chạy nên bớt nhảy

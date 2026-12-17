@@ -97,6 +97,10 @@ impl<R: Runtime> NativeBridge<R> {
         Err(crate::Error::UnsupportedPlatformError)
     }
 
+    pub fn background_work_allowed(&self) -> crate::Result<AllowBackgroundWorkResponse> {
+        Err(crate::Error::UnsupportedPlatformError)
+    }
+
     pub fn set_app_icon(&self, _payload: SetAppIconRequest) -> crate::Result<()> {
         Err(crate::Error::UnsupportedPlatformError)
     }

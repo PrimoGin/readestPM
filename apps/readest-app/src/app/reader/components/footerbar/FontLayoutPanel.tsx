@@ -1,14 +1,12 @@
 import clsx from 'clsx';
 import React, { useCallback } from 'react';
-import { TbBoxMargin } from 'react-icons/tb';
-import { RxLineHeight } from 'react-icons/rx';
 import { PiGear } from 'react-icons/pi';
 import { useEnv } from '@/context/EnvContext';
 import { useReaderStore } from '@/store/readerStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { saveViewSettings } from '@/helpers/settings';
-import Slider from '@/components/Slider';
+import StepperRow from './StepperRow';
 
 const FONT_SIZE_LIMITS = {
   MIN: 8,
@@ -33,6 +31,7 @@ interface FontLayoutPanelProps {
   bookKey: string;
   actionTab: string;
   bottomOffset: string;
+  // No longer used since the steppers replaced the sliders; callers still pass it.
   marginIconSize: number;
   forceMobileLayout: boolean;
   // Keeps the panel clear of iPhone Duo's side status strip (#6307).
@@ -43,7 +42,6 @@ export const FontLayoutPanel: React.FC<FontLayoutPanelProps> = ({
   bookKey,
   actionTab,
   bottomOffset,
-  marginIconSize,
   forceMobileLayout,
   insetStyle,
 }) => {
@@ -112,13 +110,13 @@ export const FontLayoutPanel: React.FC<FontLayoutPanelProps> = ({
   }, []);
 
   const classes = clsx(
-    'footerbar-font-mobile not-eink:bg-base-200 eink:bg-base-100 absolute flex w-full flex-col items-center gap-y-8 px-4 transition-all',
+    'footerbar-font-mobile not-eink:bg-base-200 eink:bg-base-100 absolute flex w-full flex-col items-center gap-y-6 px-5 transition-all',
     'eink:border-base-content eink:border-t',
     !forceMobileLayout && 'sm:hidden',
     // Paddings stay constant in both states (the slide is transform-only) so
     // offsetHeight always reports the panel's settled height; the TTS mini
     // player measures it to stack above the expanded panel.
-    'pb-4 pt-8',
+    'pb-4 pt-4',
     actionTab === 'font'
       ? 'pointer-events-auto translate-y-0 ease-out'
       : 'pointer-events-none invisible translate-y-full overflow-hidden ease-in',
@@ -134,45 +132,38 @@ export const FontLayoutPanel: React.FC<FontLayoutPanelProps> = ({
         ...insetStyle,
       }}
     >
-      <Slider
-        label={_('Font Size')}
-        initialValue={viewSettings?.defaultFontSize ?? FONT_SIZE_LIMITS.DEFAULT}
-        bubbleLabel={`${viewSettings?.defaultFontSize ?? FONT_SIZE_LIMITS.DEFAULT}`}
-        minLabel='A'
-        maxLabel='A'
-        minClassName='text-xs'
-        maxClassName='text-base'
-        onChange={handleFontSizeChange}
-        min={FONT_SIZE_LIMITS.MIN}
-        max={FONT_SIZE_LIMITS.MAX}
-      />
-      <div className='flex w-full items-center justify-between gap-x-6'>
-        <Slider
+      <div className='divide-base-content/10 flex w-full flex-col divide-y'>
+        <StepperRow
+          label={_('Font Size')}
+          value={viewSettings?.defaultFontSize ?? FONT_SIZE_LIMITS.DEFAULT}
+          min={FONT_SIZE_LIMITS.MIN}
+          max={FONT_SIZE_LIMITS.MAX}
+          onChange={handleFontSizeChange}
+        />
+        <StepperRow
           label={_('Page Margin')}
-          initialValue={getMarginProgressValue(
+          value={getMarginProgressValue(
             viewSettings?.marginTopPx ?? 44,
             viewSettings?.gapPercent ?? 5,
           )}
-          bubbleElement={<TbBoxMargin size={marginIconSize} />}
-          minLabel={_('Small')}
-          maxLabel={_('Large')}
+          min={0}
+          max={100}
           step={10}
+          format={(value) => `${Math.round(value / 10)}`}
           onChange={handleMarginChange}
         />
-        <Slider
+        <StepperRow
           label={_('Line Spacing')}
-          initialValue={(viewSettings?.lineHeight ?? 1.6) * LINE_HEIGHT_LIMITS.MULTIPLIER}
-          bubbleElement={<RxLineHeight size={marginIconSize} />}
-          minLabel={_('Small')}
-          maxLabel={_('Large')}
+          value={(viewSettings?.lineHeight ?? 1.6) * LINE_HEIGHT_LIMITS.MULTIPLIER}
           min={LINE_HEIGHT_LIMITS.MIN}
           max={LINE_HEIGHT_LIMITS.MAX}
+          format={(value) => (value / LINE_HEIGHT_LIMITS.MULTIPLIER).toFixed(1)}
           onChange={handleLineHeightChange}
         />
       </div>
-      {/* -mt-4 halves the container's gap-y-8 above this row: the sliders are
-          peers of each other, this is a trailing escape hatch and reads better
-          tucked closer. `self-end` follows `dir`, so it mirrors in RTL. */}
+      {/* -mt-4 tucks this row closer to the settings above it: they are
+          peers of each other, this is a trailing escape hatch.
+          `self-end` follows `dir`, so it mirrors in RTL. */}
       <button
         type='button'
         className='btn btn-ghost btn-sm text-base-content/70 -mt-4 h-8 min-h-8 gap-1.5 self-end px-2 font-normal'

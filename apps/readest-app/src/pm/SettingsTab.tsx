@@ -9,6 +9,7 @@ import { CURRENT_BUILD, CURRENT_VERSION, useAppUpdate } from './appUpdate';
 import LookPage, { IconPreview } from './LookPage';
 import { useLookStore } from './lookStore';
 import NamesPage from './NamesPage';
+import { useBackgroundAllowed } from './runInBackground';
 import StoragePage from './StoragePage';
 import { BigButton, StrokeIcon, SubPage, SwitchRow } from './ui';
 import { iconBirdOf } from './useLook';
@@ -113,6 +114,7 @@ const SettingsTab: React.FC = () => {
   const { auto, setAuto } = useAppUpdate();
   const { setSettingsDialogOpen } = useSettingsStore();
   const { getGlobalRules } = useProofreadStore();
+  const background = useBackgroundAllowed();
   const [page, setPage] = useState<'main' | 'look' | 'names' | 'storage'>('main');
 
   useKeyDownActions({ enabled: page !== 'main', onCancel: () => setPage('main') });
@@ -165,6 +167,17 @@ const SettingsTab: React.FC = () => {
             title={_('Storage Space')}
             detail={_('See what takes room and delete what you don’t need')}
             onClick={() => setPage('storage')}
+          />
+        )}
+        {appService?.isAndroidApp && background.allowed !== null && (
+          <LinkRow
+            title={_('Run in the Background')}
+            detail={
+              background.allowed
+                ? _('On, reading and exporting go on with the screen off')
+                : _('Off, the phone slows reading and exporting with the screen off')
+            }
+            onClick={() => void background.ask()}
           />
         )}
         <LinkRow

@@ -164,6 +164,11 @@ export async function allowBackgroundWork(): Promise<{ allowed: boolean }> {
   return await invoke('plugin:native-bridge|allow_background_work');
 }
 
+// Whether the phone leaves the app running with the screen off; asks nothing. Android only.
+export async function backgroundWorkAllowed(): Promise<{ allowed: boolean }> {
+  return await invoke('plugin:native-bridge|background_work_allowed');
+}
+
 export async function saveAudioToMusic(request: {
   srcPath: string;
   fileName: string;

@@ -884,6 +884,15 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
         invoke.resolve(JSObject().put("allowed", allowed))
     }
 
+    /** Whether the phone leaves the app running with the screen off; asks nothing. */
+    @Command
+    fun background_work_allowed(invoke: Invoke) {
+        val power = activity.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        invoke.resolve(
+            JSObject().put("allowed", power.isIgnoringBatteryOptimizations(activity.packageName))
+        )
+    }
+
     @Command
     fun set_app_icon(invoke: Invoke) {
         val args = invoke.parseArgs(SetAppIconRequestArgs::class.java)

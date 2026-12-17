@@ -1,16 +1,17 @@
 import clsx from 'clsx';
 import React from 'react';
-import { IoIosList as TOCIcon } from 'react-icons/io';
-import { RxSlider as SliderIcon } from 'react-icons/rx';
-import { RiFontFamily as FontIcon } from 'react-icons/ri';
-import { PiSun as ColorIcon } from 'react-icons/pi';
-import { MdOutlineHeadphones as TTSIcon } from 'react-icons/md';
+import {
+  TbHeadphones as TTSIcon,
+  TbList as TOCIcon,
+  TbProgress as ProgressIcon,
+  TbSun as ColorIcon,
+  TbTypography as FontIcon,
+} from 'react-icons/tb';
 import { useEnv } from '@/context/EnvContext';
 import { useReaderStore } from '@/store/readerStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useSidebarStore } from '@/store/sidebarStore';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
-import Button from '@/components/Button';
 import { Insets } from '@/types/misc';
 
 interface NavigationBarProps {
@@ -22,6 +23,40 @@ interface NavigationBarProps {
   insetStyle?: React.CSSProperties;
   onSetActionTab: (tab: string) => void;
 }
+
+// readestPM: one set of outline icons, each with its name under it; the open
+// one sits on a soft patch of the look's own color instead of turning blue.
+const ACCENT = 'var(--pm-accent, var(--color-primary))';
+
+const NavItem: React.FC<{
+  label: string;
+  name: string;
+  icon: React.ReactNode;
+  active?: boolean;
+  onClick: () => void;
+}> = ({ label, name, icon, active = false, onClick }) => (
+  <button
+    type='button'
+    className={clsx(
+      // The halo keeps a miss from falling through to the book (#5401).
+      'touch-target flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5',
+      'text-[11px] leading-tight',
+      !active && 'text-base-content/70',
+    )}
+    style={
+      active
+        ? { color: ACCENT, backgroundColor: `color-mix(in srgb, ${ACCENT} 14%, transparent)` }
+        : undefined
+    }
+    title={label}
+    aria-label={label}
+    aria-pressed={active}
+    onClick={onClick}
+  >
+    {icon}
+    <span className='max-w-full truncate'>{name}</span>
+  </button>
+);
 
 export const NavigationBar: React.FC<NavigationBarProps> = ({
   bookKey,
@@ -38,51 +73,57 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
   const { isSideBarVisible, isSideBarPinned } = useSidebarStore();
 
   const viewState = getViewState(bookKey);
-  const tocIconSize = useResponsiveSize(23);
-  const fontIconSize = useResponsiveSize(18);
-  const navPadding = isMobile ? `${gridInsets.bottom * 0.33 + 16}px` : '0px';
+  const iconSize = useResponsiveSize(21);
+  const navPadding = isMobile ? `${gridInsets.bottom * 0.33 + 10}px` : '0px';
 
   return (
     <div
       className={clsx(
-        'not-eink:bg-base-200 eink:bg-base-100 z-30 mt-auto flex w-full justify-between px-8 py-4',
+        'not-eink:bg-base-200 eink:bg-base-100 z-30 mt-auto flex w-full justify-between gap-1 px-3 pt-2',
         'eink:border-base-content eink:border-t',
         !forceMobileLayout && 'sm:hidden',
       )}
       style={{
         paddingBottom: appService?.isAndroidApp
-          ? `calc(env(safe-area-inset-bottom) + 16px)`
+          ? `calc(env(safe-area-inset-bottom) + 10px)`
           : navPadding,
         ...insetStyle,
       }}
     >
       {isSideBarVisible && isSideBarPinned ? null : (
-        <Button
+        <NavItem
           label={_('Table of Contents')}
-          icon={<TOCIcon size={tocIconSize} />}
+          name={_('Table of Contents')}
+          icon={<TOCIcon size={iconSize} />}
           onClick={() => onSetActionTab('toc')}
         />
       )}
-      <Button
+      <NavItem
         label={_('Color')}
-        icon={<ColorIcon className={clsx(actionTab === 'color' && 'text-blue-500')} />}
+        name={_('Color')}
+        icon={<ColorIcon size={iconSize} />}
+        active={actionTab === 'color'}
         onClick={() => onSetActionTab('color')}
       />
-      <Button
+      <NavItem
         label={_('Reading Progress')}
-        icon={<SliderIcon className={clsx(actionTab === 'progress' && 'text-blue-500')} />}
+        name={_('Progress')}
+        icon={<ProgressIcon size={iconSize} />}
+        active={actionTab === 'progress'}
         onClick={() => onSetActionTab('progress')}
       />
-      <Button
+      <NavItem
         label={_('Font & Layout')}
-        icon={
-          <FontIcon size={fontIconSize} className={clsx(actionTab === 'font' && 'text-blue-500')} />
-        }
+        name={_('Font')}
+        icon={<FontIcon size={iconSize} />}
+        active={actionTab === 'font'}
         onClick={() => onSetActionTab('font')}
       />
-      <Button
+      <NavItem
         label={_('Speak')}
-        icon={<TTSIcon className={viewState?.ttsEnabled ? 'text-blue-500' : ''} />}
+        name={_('Listen')}
+        icon={<TTSIcon size={iconSize} />}
+        active={!!viewState?.ttsEnabled}
         onClick={() => onSetActionTab('tts')}
       />
     </div>
