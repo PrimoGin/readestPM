@@ -70,6 +70,12 @@ Anh Sơn thấy thời gian dự kiến không chuẩn, nhảy theo %, và muố
 - (B) `queue.rs`: % = số chữ đã đọc ÷ tổng số chữ (trước là theo số đoạn); thời gian còn lại dùng tốc độ của chính lần xuất đang chạy (`run_pace`, đoạn đầu nạp giọng không tính) khi đã có, chưa có thì dùng tốc độ đã lưu ở `paces.json`.
 - Test: 3 test mới trong crate (`a_finished_job_tells_its_time_and_what_was_expected`, `progress_counts_words_as_the_time_left_does`, `the_job_being_read_goes_by_its_own_pace`), 2 test mới trong `src/__tests__/pm/time-left.test.ts`. Chữ tiếng Việt mới ở `public/locales/vi/translation.json`.
 
+### Đọc trực tiếp giọng Nhẹ khựng dần khi tắt màn hình (17/12/2026 tối, đang bàn, chưa làm)
+
+Anh Sơn thử 1.4.7/1.4.8: tắt màn hình vẫn đọc, đoạn đầu trơn, sau đó khựng dần. Cách chạy hiện nay: âm thanh phát bằng WebAudio trong WebView nên trang không bị đóng băng; giọng tạo từng câu trong Rust (`synthesizeVieneu`, `src/services/tts/providers/vieneu.ts`), tạo trước khoảng 3 phút (`PREFETCH_AHEAD_SEC`/`PRELOAD_AHEAD_SEC` 180, tối đa 40 đoạn, giữ 80 câu). Đọc trực tiếp dùng cùng số luồng đã đo khi xuất (thường 8, lưu ở file `threads`) và 8 bước (Xuất nhanh 6 bước chỉ áp dụng khi xuất).
+Giải thích nhiều khả năng nhất: 3 phút tạo trước là phần trơn lúc đầu; khi tắt màn hình máy cho app chạy chậm hơn nhiều (tốc độ 4.8x đo lúc sáng màn hình), nếu xuống dưới 1x thì phần tạo trước cạn dần và khựng ngày càng nhiều. 8 luồng đo lúc sáng màn hình có thể còn chậm hơn khi máy chỉ cho dùng ít nhân lúc tắt màn hình. Chưa đo được trên máy anh.
+Đề xuất (chờ anh chọn): (0) đo trước bằng 1.4.8: xuất cùng 1 chương lúc sáng và lúc tắt màn hình, so "Xong sau ..."; xem cài đặt pin/khởi chạy ứng dụng cho 卓易通 có cho chạy nền không; (A) khi tắt màn hình tự đọc trực tiếp bằng 6 bước như Xuất nhanh; (B) khi tắt màn hình tự giảm số luồng (vd 4); (C) tạo trước nhiều hơn, vd 15 phút thay vì 3 (bộ nhớ khoảng 40 MB), chỉ kéo dài thời gian trơn chứ không sửa gốc.
+
 ### Phát hành một bản mới (sau khi anh nói "build")
 
 ```sh
