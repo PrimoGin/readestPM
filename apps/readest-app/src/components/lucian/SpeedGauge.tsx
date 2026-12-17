@@ -24,7 +24,7 @@ const fractionOf = (value: number) => {
 };
 
 const ARC = `M${point(0, R).join(' ')} A${R} ${R} 0 1 1 ${point(1, R).join(' ')}`;
-const TILE_COLORS = ['#FACC15', '#22D3EE', '#EC4899'];
+const TILE_COLORS = ['#FACC15', '#22D3EE', '#EC4899', '#A78BFA', '#34D399'];
 
 export interface SpeedGaugeTile {
   label: string;
@@ -84,7 +84,7 @@ const SpeedGauge: React.FC<SpeedGaugeProps> = ({
   }, [value]);
 
   return (
-    <div className={`ux u277 is-${state}`}>
+    <div className={`ux u277 is-${state}${tiles.length > 3 ? ' has-rows' : ''}`}>
       <svg className='u277-sv' viewBox='0 0 260 210' aria-hidden='true'>
         <defs>
           <linearGradient id={gradient} x1='0' y1='0' x2='1' y2='0'>

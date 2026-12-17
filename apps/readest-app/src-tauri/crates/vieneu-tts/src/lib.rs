@@ -1,6 +1,7 @@
 //! On-device VieNeu-TTS v3. Text becomes phonemes with sea-g2p; audio.cpp turns
 //! them into 48 kHz speech (Turbo), or ONNX Runtime into 24 kHz speech (Nano).
 
+mod batch;
 pub mod encode;
 mod ffi;
 pub mod install;

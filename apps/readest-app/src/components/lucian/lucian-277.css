@@ -189,6 +189,10 @@
 .u277-t {
   height: 52px;
 }
+/* More than three tiles take a second row below the gauge. */
+.u277.has-rows {
+  height: 400px;
+}
 .u277-go:disabled {
   cursor: default;
 }

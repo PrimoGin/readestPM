@@ -25,7 +25,7 @@ import { useVieneuStore } from '@/store/vieneuStore';
 import { eventDispatcher } from '@/utils/event';
 import { getLocale } from '@/utils/misc';
 
-const THREADS = [2, 4, 6];
+const THREADS = [2, 4, 6, 8, 10];
 // How long the finished button shows its check before the voices take over.
 const FOLD_MS = 650;
 const DONE_MS = 2200;
@@ -141,7 +141,11 @@ const SpeedTest: React.FC<{ model: VieneuModel }> = ({ model }) => {
     `${speed.toLocaleString(getLocale(), { maximumFractionDigits: 1 })}×`;
   const best = results.reduce((top, { speed }) => Math.max(top, speed), 0);
   const last = results[results.length - 1];
-  const measuring = state === 'run' ? THREADS[results.length] : undefined;
+  // As the speed test tries them: no more than the phone has cores.
+  const cores = navigator.hardwareConcurrency || THREADS.length * 2;
+  const shown = THREADS.filter((threads) => threads <= Math.max(2, cores));
+  const tried = (threads: number) => results.find((result) => result.threads === threads);
+  const measuring = state === 'run' ? shown.find((threads) => !tried(threads)) : undefined;
   return (
     <div>
       <SectionTitle className='mb-2'>{_('Speed on This Phone')}</SectionTitle>
@@ -158,11 +162,14 @@ const SpeedTest: React.FC<{ model: VieneuModel }> = ({ model }) => {
         }
         button={state === 'done' ? _('Run Again') : _('Test')}
         buttonLabel={_('Start Speed Test')}
-        tiles={THREADS.map((threads, i) => ({
-          label: _('{{count}} threads', { count: threads }),
-          value: results[i] ? times(results[i].speed) : null,
-          active: measuring === threads,
-        }))}
+        tiles={shown.map((threads) => {
+          const result = tried(threads);
+          return {
+            label: _('{{count}} threads', { count: threads }),
+            value: result ? times(result.speed) : null,
+            active: measuring === threads,
+          };
+        })}
         onStart={() => void start()}
       />
       <p className='text-base-content/65 mt-2 px-4 text-center text-[0.8em] leading-relaxed'>

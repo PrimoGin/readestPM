@@ -17,6 +17,8 @@ const TURBO_LIBRARY: &str = "libaudiocpp.so";
 const NANO_LIBRARY: &str = "libonnxruntime.so";
 const ZERO_LIBRARY: &str = "libzerotts.so";
 const DEFAULT_THREADS: usize = 4;
+/// What the speed test tries, up to the phone's number of cores.
+const MEASURED_THREADS: [usize; 5] = [2, 4, 6, 8, 10];
 /// Reads the same sentence the same way every time.
 const SEED: u32 = 42;
 const DOWNLOAD_ATTEMPTS: u32 = 5;
@@ -230,7 +232,7 @@ impl Service {
         let mut engine = self.engine();
         let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
         let mut results = Vec::new();
-        for threads in [2, 4, 6].into_iter().filter(|n| *n <= cores.max(2)) {
+        for threads in MEASURED_THREADS.into_iter().filter(|n| *n <= cores.max(2)) {
             // One model in memory at a time.
             *engine = None;
             let mut candidate = self.open(threads)?;

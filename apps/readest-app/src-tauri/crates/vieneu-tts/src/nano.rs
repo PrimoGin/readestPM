@@ -6,7 +6,10 @@ use std::f64::consts::{FRAC_PI_2, TAU};
 use std::path::Path;
 use std::sync::OnceLock;
 
-use ort::session::{builder::GraphOptimizationLevel, Session};
+use ort::session::{
+    builder::{GraphOptimizationLevel, SessionBuilder},
+    Session,
+};
 use ort::value::Tensor;
 use serde::Deserialize;
 
@@ -70,6 +73,8 @@ pub struct Nano {
     duration_predictor: Session,
     vector_estimator: Session,
     codec_decoder: Session,
+    /// The estimator steers by the text and by nothing in one run.
+    paired: bool,
     config: Config,
     voices: Vec<f32>,
     /// Steering by nothing; guidance pushes away from it.
@@ -95,14 +100,19 @@ impl Nano {
         }
         let session = |file: &str| session(&dir.join(file), threads).map_err(|e| e.to_string());
         let mut text_encoder = session(FILES[3])?;
+        let (vector_estimator, paired) = match paired_session(&dir.join(FILES[5]), threads) {
+            Ok(estimator) => (estimator, true),
+            Err(_) => (session(FILES[5])?, false),
+        };
         let (speaker, style) = voice_at(&voices, 0);
         let context = encode(&mut text_encoder, &[config.bos_id, config.eos_id], &style)?;
         Ok(Self {
             phonemizer,
             text_encoder,
             duration_predictor: session(FILES[2])?,
-            vector_estimator: session(FILES[5])?,
+            vector_estimator,
             codec_decoder: session(FILES[4])?,
+            paired,
             config,
             voices,
             nothing: Condition {
@@ -164,8 +174,7 @@ impl Nano {
         };
         let times = times(STEPS, SWAY);
         for step in times.windows(2) {
-            let towards = flow(&mut self.vector_estimator, &sound, step[0], &wanted)?;
-            let away = flow(&mut self.vector_estimator, &sound, step[0], &self.nothing)?;
+            let (towards, away) = self.flows(&sound, step[0], &wanted)?;
             let length = step[1] - step[0];
             for ((x, v), u) in sound.data.iter_mut().zip(towards).zip(away) {
                 *x += length * (u + GUIDANCE * (v - u));
@@ -180,6 +189,31 @@ impl Nano {
             .map_err(|e| e.to_string())?;
         let wave: Vec<f32> = wave.iter().map(|s| s.clamp(-1.0, 1.0)).collect();
         Ok(text::trim_and_fade(&wave, SAMPLE_RATE))
+    }
+
+    /// Where the sound should move, steered by `wanted` and by nothing.
+    fn flows(
+        &mut self,
+        sound: &Array,
+        time: f32,
+        wanted: &Condition,
+    ) -> Result<(Vec<f32>, Vec<f32>), String> {
+        if self.paired {
+            match flow_pair(
+                &mut self.vector_estimator,
+                sound,
+                time,
+                wanted,
+                &self.nothing,
+            ) {
+                Ok(both) => return Ok(both),
+                // One at a time still works on the same graph.
+                Err(_) => self.paired = false,
+            }
+        }
+        let towards = flow(&mut self.vector_estimator, sound, time, wanted)?;
+        let away = flow(&mut self.vector_estimator, sound, time, &self.nothing)?;
+        Ok((towards, away))
     }
 
     fn seconds(&mut self, condition: &Condition) -> Result<f64, String> {
@@ -220,13 +254,25 @@ pub(crate) fn start_runtime(library: &str) -> Result<(), String> {
 }
 
 pub(crate) fn session(path: &Path, threads: usize) -> ort::Result<Session> {
+    builder(threads)?.commit_from_file(path)
+}
+
+/// The estimator, opened to take the text and nothing side by side.
+fn paired_session(path: &Path, threads: usize) -> Result<Session, String> {
+    let model = std::fs::read(path).map_err(|e| e.to_string())?;
+    let model = crate::batch::allow_batches(&model)?;
+    builder(threads)
+        .and_then(|builder| builder.commit_from_memory(&model))
+        .map_err(|e| e.to_string())
+}
+
+fn builder(threads: usize) -> ort::Result<SessionBuilder> {
     Session::builder()?
         .with_optimization_level(GraphOptimizationLevel::Level3)?
         .with_inter_threads(1)?
         .with_intra_threads(threads.max(1))?
         // Idle threads would keep the phone warm.
-        .with_intra_op_spinning(false)?
-        .commit_from_file(path)
+        .with_intra_op_spinning(false)
 }
 
 fn tensor(array: &Array) -> Result<Tensor<f32>, String> {
@@ -280,6 +326,61 @@ fn flow(
         return Err("the model answered in another shape".into());
     }
     Ok(data.to_vec())
+}
+
+/// `flow` for two conditions in one run of the estimator. The shorter text is
+/// padded and its padding masked, so each answer matches its own run.
+fn flow_pair(
+    estimator: &mut Session,
+    sound: &Array,
+    time: f32,
+    first: &Condition,
+    second: &Condition,
+) -> Result<(Vec<f32>, Vec<f32>), String> {
+    let pair = [first, second];
+    let width = first.context.shape[2];
+    let length = pair.iter().map(|c| c.context.shape[1]).max().unwrap_or(1);
+    let mut context = Vec::with_capacity(2 * length * width);
+    let mut mask = Vec::with_capacity(2 * length);
+    for condition in pair {
+        let own = condition.context.shape[1];
+        context.extend_from_slice(&condition.context.data);
+        context.resize(context.len() + (length - own) * width, 0.0);
+        mask.extend((0..length).map(|i| i < own));
+    }
+    let both = |array: fn(&Condition) -> &Array| -> Result<Tensor<f32>, String> {
+        let mut shape = array(first).shape.clone();
+        shape[0] = 2;
+        let data = [array(first).data.as_slice(), array(second).data.as_slice()].concat();
+        Tensor::from_array((shape, data)).map_err(|e| e.to_string())
+    };
+    let mut shape = sound.shape.clone();
+    shape[0] = 2;
+    let sounds = [sound.data.as_slice(), sound.data.as_slice()].concat();
+    let tensors = (
+        Tensor::from_array((shape, sounds)).map_err(|e| e.to_string())?,
+        Tensor::from_array((vec![2], vec![time, time])).map_err(|e| e.to_string())?,
+        Tensor::from_array((vec![2, length, width], context)).map_err(|e| e.to_string())?,
+        Tensor::from_array((vec![2, length], mask)).map_err(|e| e.to_string())?,
+    );
+    let outputs = estimator
+        .run(ort::inputs![
+            "x" => tensors.0,
+            "t" => tensors.1,
+            "ctx" => tensors.2,
+            "ctx_mask" => tensors.3,
+            "spk" => both(|c| &c.speaker)?,
+            "style" => both(|c| &c.style)?,
+        ])
+        .map_err(|e| e.to_string())?;
+    let (_, data) = outputs[0]
+        .try_extract_tensor::<f32>()
+        .map_err(|e| e.to_string())?;
+    if data.len() != 2 * sound.data.len() {
+        return Err("the model answered in another shape".into());
+    }
+    let (towards, away) = data.split_at(sound.data.len());
+    Ok((towards.to_vec(), away.to_vec()))
 }
 
 fn voice_at(voices: &[f32], index: usize) -> (Array, Array) {

@@ -109,6 +109,29 @@ describe('OfflineVoices', () => {
     expect(screen.getByText(/^Fast enough/)).toBeTruthy();
   });
 
+  test('tries more threads on a phone with more cores', async () => {
+    const cores = vi.spyOn(navigator, 'hardwareConcurrency', 'get').mockReturnValue(9);
+    native.status = { ...native.status, installed: true, bytes: 251e6 };
+    native.measure.mockImplementation(
+      async (_m: string, _v: string, onResult: (r: object) => void) => {
+        for (const [threads, speed] of [
+          [2, 1.9],
+          [4, 2.2],
+          [6, 2.7],
+          [8, 3.1],
+        ]) {
+          onResult({ threads, speed });
+        }
+      },
+    );
+    await open();
+    expect(screen.getAllByText('8 threads').length).toBeGreaterThan(0);
+    expect(screen.queryByText('10 threads')).toBeNull();
+    await act(async () => fireEvent.click(screen.getAllByLabelText('Start Speed Test')[1]!));
+    expect(screen.getAllByText('3.1×')).toHaveLength(2);
+    cores.mockRestore();
+  });
+
   test('an unsupported phone is told so', async () => {
     native.status.supported = false;
     await open();
