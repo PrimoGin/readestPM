@@ -1,6 +1,6 @@
-# HANDOFF: readestPM 1.4.5
+# HANDOFF: readestPM 1.4.6
 
-Cập nhật: 17/12/2026. Bản mới nhất là 1.4.5, build từ nhánh `wip-1.4` gộp vào `feat/vieneu-turbo` (anh Sơn đã nói "build"). Phiên sau làm tiếp trên `wip-1.4`.
+Cập nhật: 17/12/2026. Bản mới nhất là 1.4.6, build từ nhánh `wip-1.4` gộp vào `feat/vieneu-turbo` (anh Sơn đã nói "build"). Phiên sau làm tiếp trên `wip-1.4`.
 
 ## 0. Các bản trong ngày 16 và 17/12/2026
 
@@ -11,6 +11,7 @@ Cập nhật: 17/12/2026. Bản mới nhất là 1.4.5, build từ nhánh `wip-1
 | 1.4.2 | `readestpm-v1.4.2-9` | Sửa 3 lỗi anh Sơn báo sau khi thử 1.4.1, xem dưới |
 | 1.4.3 | `readestpm-v1.4.3-10` | Ô chọn chương khi xuất MP3, màn Bộ nhớ; xem dưới |
 | 1.4.4 | `readestpm-v1.4.4-11` | Thời gian xuất MP3 dự kiến, tự xuất tiếp, giữ màn hình sáng; xem dưới |
+| 1.4.6 | `readestpm-v1.4.6-13` | Giọng Nhẹ nhanh hơn (2 lần chạy gộp 1), đo tốc độ thêm 8 và 10 luồng; xem dưới |
 | 1.4.5 | `readestpm-v1.4.5-12` | Tiếng mưa hoặc sóng biển khi xuất, giọng offline tạo trước, tốc độ khi xuất; xem dưới |
 
 Sửa trong 1.4.2:
@@ -39,7 +40,7 @@ Trong 1.4.5 (anh Sơn đã nói "build", release `readestpm-v1.4.5-12`, chưa th
 - **Tốc độ khi xuất MP3** (0.8x đến 2x, mặc định 1x) trong màn xuất (`EXPORT_SPEEDS` trong `ExportPanel.tsx`). `Job.speed` trong `queue.rs` (việc cũ là 1), `Service::synthesize_at` co giãn bằng `crates/vieneu-tts/src/stretch.rs` (Sonic, cùng thuật toán với `timeStretch.ts`) rồi mới mã hoá MP3. Thời gian xuất dự kiến không đổi theo tốc độ vì nó đo thời gian tạo giọng.
 - Test: `tts-vieneu-provider.test.ts` (2 test mới), Rust `stretch::tests`.
 
-Trên `wip-1.4`, chưa build (1.4.6, chờ anh Sơn nói "build"):
+Trong 1.4.6 (anh Sơn đã nói "build", release `readestpm-v1.4.6-13`, chưa thử trên máy; cài xong nên bấm Đo lại với giọng Nhẹ):
 
 - **Giọng Nhẹ chạy 2 lần mỗi bước trong 1 lượt.** Mỗi bước của `nano.rs` cần hướng theo chữ và hướng theo "không gì" (guidance). File `vector_estimator_int8.onnx` cố định cỡ đầu là 1, nên `crates/vieneu-tts/src/batch.rs` sửa cỡ đó thành tên `batch` (và bỏ `value_info`) ngay trong bộ nhớ khi mở, không đụng file đã tải. `flow_pair` ghép 2 điều kiện, chữ ngắn hơn được đệm và che bằng `ctx_mask`. Lỗi thì quay về chạy từng lượt (`paired = false`). Đo trên máy chủ 4 nhân bằng `bench`: RTF 0,11 xuống 0,093 (nhanh hơn khoảng 1/5); âm thanh khác cỡ như đổi nhiễu đầu vào 1% (do lượng tử int8 động tính trên cả lô). Chưa đo trên điện thoại.
 - **Đo tốc độ thêm 8 và 10 luồng** (`MEASURED_THREADS` trong `service.rs`, `THREADS` trong `OfflineVoices.tsx`, lọc theo số nhân). Máy anh Sơn trước đó: Nhẹ 1,9x/2,2x/2,7x ở 2/4/6 luồng. Có hơn 3 ô thì khung đồng hồ cao 400px, ô xuống hàng thứ hai (`has-rows` trong `lucian-277.css`).
@@ -96,7 +97,7 @@ Trước khi đẩy, hook `pre-push` chạy kiểm tra định dạng, lint và 
 - GitHub không cho đọc lại secret, nên cần giữ một bản sao khoá ở nơi riêng. Mất khoá là không cài đè lên bản cũ được nữa.
 - Thiếu secret thì workflow ký bằng khoá tạm: APK đó không cài đè được lên bản đang dùng.
 - Không bao giờ commit file `.jks`, `keystore.properties` hay mật khẩu.
-- Kiểm tra chữ ký: `apksigner verify --print-certs readestPM-arm64.apk`, so với APK bản 1.3. SHA-256 chứng chỉ của 1.3 đến 1.4.5: `6071fadd972559b7c83c28191d02f63192df99f22d9f894dc365311ab1041984`.
+- Kiểm tra chữ ký: `apksigner verify --print-certs readestPM-arm64.apk`, so với APK bản 1.3. SHA-256 chứng chỉ của 1.3 đến 1.4.6: `6071fadd972559b7c83c28191d02f63192df99f22d9f894dc365311ab1041984`.
 
 ### Chạy thử khi phát triển
 
