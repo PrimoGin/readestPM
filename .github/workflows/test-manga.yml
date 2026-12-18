@@ -52,6 +52,8 @@ jobs:
       - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
         with:
           key: apk-manga
+          # Keep the compiled Rust even when the Android part fails, to retry faster.
+          cache-on-failure: true
 
       - name: fetch and adapt the manga part
         run: bash apps/readest-app/src-tauri/manga/prepare.sh
