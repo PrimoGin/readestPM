@@ -17,6 +17,7 @@ import { timeLabels } from './timeLeft';
 import { useLook } from './useLook';
 import VoicesTab from './VoicesTab';
 import Welcome from './Welcome';
+import AppChooser from './AppChooser';
 
 // What the tabs over the bookshelf offer books from.
 const usableBooks = (books: Book[]) =>
@@ -28,6 +29,9 @@ const SCREENS: PmTab[] = ['voices', 'export', 'settings'];
 
 // The tab kept while a book is open, until the app closes.
 let lastTab: PmTab = 'library';
+
+// The books-or-manga choice is asked once each time the app starts.
+let appChosen = false;
 
 // An export the phone cut off is looked for once each time the app starts.
 let resumeLookedFor = false;
@@ -47,6 +51,7 @@ const PmShell: React.FC<{
   const systemUIVisible = useThemeStore((state) => state.systemUIVisible);
   const statusBarHeight = useThemeStore((state) => state.statusBarHeight);
   const [tab, setTab] = useState<PmTab>(lastTab);
+  const [chosen, setChosen] = useState(appChosen);
   const release = useAppUpdate((state) => state.release);
   const check = useAppUpdate((state) => state.check);
   const { entries, running, watch, resume } = useExportQueue();
@@ -111,6 +116,17 @@ const PmShell: React.FC<{
 
   if (!look.welcomed && booksLoaded) {
     return <Welcome hasBooks={usable.length > 0} onImport={onImport} />;
+  }
+  // readestPMG is only in the Android app.
+  if (isAndroid && !chosen) {
+    return (
+      <AppChooser
+        onDone={() => {
+          appChosen = true;
+          setChosen(true);
+        }}
+      />
+    );
   }
   if (isSelectMode) return null;
 

@@ -3452,5 +3452,14 @@
   "On, reading and exporting go on with the screen off": "Đang bật, đọc và xuất vẫn chạy khi tắt màn hình",
   "Off, the phone slows reading and exporting with the screen off": "Chưa bật, máy làm chậm việc đọc và xuất khi tắt màn hình",
   "Progress": "Tiến độ",
-  "readestPMG could not be opened": "Không mở được readestPMG"
+  "readestPMG could not be opened": "Không mở được readestPMG",
+  "Choose what to read": "Chọn thứ để đọc",
+  "Welcome to": "Chào bạn đến với",
+  "PrimoGin's reading corner": "góc đọc của PrimoGin",
+  "What would you like to read today?": "Hôm nay bạn muốn đọc gì?",
+  "Books and novels, read aloud and MP3 export": "Sách, truyện chữ, nghe đọc và xuất MP3",
+  "Read books": "Vào đọc sách",
+  "Comics and manga, from your files or online sources": "Truyện tranh, manga từ máy hoặc nguồn online",
+  "Read manga": "Vào đọc truyện",
+  "The open-book button in the Library also opens readestPMG": "Nút hình sách mở ở Thư viện cũng mở được readestPMG"
 }
