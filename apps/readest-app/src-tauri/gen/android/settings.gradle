@@ -72,3 +72,20 @@ rootProject.children.each { p ->
         println "readestPM: removed the separate Kotlin plugin from ${p.path}"
     }
 }
+
+// Gradle 9 dropped Project.exec, which Tauri's generated BuildTask still uses
+// to call the Tauri CLI. Give the task Gradle's ExecOperations instead.
+new File(settingsDir, 'buildSrc/src').eachFileRecurse { f ->
+    if (f.name != 'BuildTask.kt') return
+    def text = f.getText('UTF-8')
+    if (!text.contains('project.exec {')) return
+    def patched = text
+        .replace('open class BuildTask : DefaultTask()',
+                 'open class BuildTask @javax.inject.Inject constructor(\n    private val execOperations: org.gradle.process.ExecOperations,\n) : DefaultTask()')
+        .replace('project.exec {', 'execOperations.exec {')
+    if (!patched.contains('execOperations.exec {') || patched.contains('open class BuildTask : DefaultTask()')) {
+        throw new GradleException("readestPM: could not adapt ${f} to Gradle 9")
+    }
+    f.setText(patched, 'UTF-8')
+    println "readestPM: BuildTask now runs the Tauri CLI through ExecOperations"
+}
