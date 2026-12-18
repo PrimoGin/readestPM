@@ -12,6 +12,10 @@ Mihon's LICENSE and notices are kept as they are in `mihon/`.
 - `overlay/app/build.gradle.kts`: Mihon's app turned into a library (`:manga`).
 - `patch_mihon.py`: manifest changes (no second launcher icon, own
   FileProvider), name readestPMG instead of Mihon, root Gradle files set aside.
+- `overlay/.../download/RenameOrCopy.kt` and `patch_downloader`: chapter
+  downloads copy a file when renaming it fails (renames always fail for
+  Android apps in 卓易通 on HarmonyOS), and an incomplete chapter shows an
+  error notification.
 - `gen/android/settings.gradle` includes Mihon's modules and its build-logic.
 
 The Manga button in the library top bar calls the native-bridge command

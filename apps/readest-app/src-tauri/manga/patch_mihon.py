@@ -218,6 +218,77 @@ def patch_library_toolbar(root: Path) -> None:
     path.write_text(text)
 
 
+def patch_downloader(root: Path) -> None:
+    path = root / "app/src/main/java/eu/kanade/tachiyomi/data/download/Downloader.kt"
+    text = path.read_text()
+    # In 卓易通 (HarmonyOS) every rename fails, so each saved page stayed
+    # ".tmp" and every chapter ended with a red "!". renameOrCopy (overlay,
+    # RenameOrCopy.kt) copies when the rename is refused.
+    text = sub_once(
+        text,
+        r'(\n([ \t]*))file\.renameTo\("\$filename\.\$extension"\)',
+        '\\1file.renameOrCopy(tmpDir, "$filename.$extension")\n'
+        '\\2    ?: throw java.io.IOException("Không lưu được trang $filename")',
+        "the page rename in downloadImage",
+    )
+    text = sub_once(
+        text,
+        r'(\n([ \t]*))tmpFile\.renameTo\("\$filename\.\$\{extension\.extension\}"\)\n\s*return tmpFile\n',
+        '\\1return tmpFile.renameOrCopy(tmpDir, "$filename.${extension.extension}")\n'
+        '\\2    ?: throw java.io.IOException("Không lưu được trang $filename")\n',
+        "the page rename in copyImageFromCache",
+    )
+    text = sub_once(
+        text,
+        r'(\n([ \t]*))zip\.renameTo\("\$dirname\.cbz"\)',
+        '\\1zip.renameOrCopy(mangaDir, "$dirname.cbz")\n'
+        '\\2    ?: throw java.io.IOException("Không lưu được file $dirname.cbz")',
+        "the CBZ rename in archiveChapter",
+    )
+    text = sub_once(
+        text,
+        r'(\n([ \t]*))// Only rename the directory if it\'s downloaded\n'
+        r'\s*if \(downloadPreferences\.saveChaptersAsCBZ\.get\(\)\) \{\n'
+        r'\s*archiveChapter\(mangaDir, chapterDirname, tmpDir\)\n'
+        r'\s*\} else \{\n'
+        r'\s*tmpDir\.renameTo\(chapterDirname\)\n'
+        r'\s*\}\n'
+        r'(\s*cache\.addChapter\(chapterDirname, mangaDir, download\.manga\)\n\s*\n)'
+        r'\s*DiskUtil\.createNoMediaFile\(tmpDir, context\)\n',
+        "\\1// Only rename the directory if it's downloaded\n"
+        "\\2val savedDir = if (downloadPreferences.saveChaptersAsCBZ.get()) {\n"
+        "\\2    archiveChapter(mangaDir, chapterDirname, tmpDir)\n"
+        "\\2    tmpDir\n"
+        "\\2} else {\n"
+        "\\2    tmpDir.renameOrCopy(mangaDir, chapterDirname)\n"
+        "\\2        ?: throw java.io.IOException(\"Không lưu được thư mục chương $chapterDirname\")\n"
+        "\\2}\n"
+        "\\3"
+        "\\2DiskUtil.createNoMediaFile(savedDir, context)\n",
+        "the chapter folder rename in downloadChapter",
+    )
+    # Mihon marks an incomplete chapter as failed without a word; say so.
+    text = sub_once(
+        text,
+        r'(\n([ \t]*))if \(!isDownloadSuccessful\(download, tmpDir\)\) \{\n'
+        r'\s*download\.status = Download\.State\.ERROR\n'
+        r'\s*return\n',
+        "\\1if (!isDownloadSuccessful(download, tmpDir)) {\n"
+        "\\2    download.status = Download.State.ERROR\n"
+        "\\2    val pageCount = download.pages?.size ?: 0\n"
+        "\\2    logcat(LogPriority.ERROR) { \"Chapter incomplete: ${download.downloadedImages} of $pageCount pages\" }\n"
+        "\\2    notifier.onError(\n"
+        "\\2        \"Chương chưa đủ ảnh (${download.downloadedImages}/$pageCount trang), chưa lưu được\",\n"
+        "\\2        download.chapter.name,\n"
+        "\\2        download.manga.title,\n"
+        "\\2        download.manga.id,\n"
+        "\\2    )\n"
+        "\\2    return\n",
+        "the incomplete-chapter check in downloadChapter",
+    )
+    path.write_text(text)
+
+
 def main() -> None:
     if len(sys.argv) != 3:
         fail("usage: patch_mihon.py <mihon dir> <version>")
@@ -230,6 +301,7 @@ def main() -> None:
     patch_proguard(root)
     patch_main_activity(root)
     patch_library_toolbar(root)
+    patch_downloader(root)
     (root / "app/mihon-version.txt").write_text(sys.argv[2] + "\n")
 
 
