@@ -19,6 +19,7 @@ import useShortcuts from '@/hooks/useShortcuts';
 import WindowButtons from '@/components/WindowButtons';
 import { getDirFromUILanguage } from '@/utils/rtl';
 import { openManga } from '@/utils/bridge';
+import { eventDispatcher } from '@/utils/event';
 import Dropdown from '@/components/Dropdown';
 import BoxedList from '@/components/settings/primitives/BoxedList';
 import SettingLabel from '@/components/settings/primitives/SettingLabel';
@@ -422,7 +423,16 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
             {/* readestPMG, the manga part built into the Android app. */}
             {appService?.isAndroidApp && (
               <button
-                onClick={() => openManga().catch((e) => console.warn('readestPMG not opened', e))}
+                onClick={() =>
+                  openManga().catch((e) => {
+                    console.warn('readestPMG not opened', e);
+                    eventDispatcher.dispatch('toast', {
+                      type: 'error',
+                      message: _('readestPMG could not be opened'),
+                      timeout: 4000,
+                    });
+                  })
+                }
                 className='exclude-title-bar-mousedown btn btn-ghost h-8 min-h-8 w-8 p-0'
                 aria-label='readestPMG'
                 title='readestPMG'

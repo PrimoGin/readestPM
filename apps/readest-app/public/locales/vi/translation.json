@@ -3451,5 +3451,6 @@
   "Run in the Background": "Cho chạy nền",
   "On, reading and exporting go on with the screen off": "Đang bật, đọc và xuất vẫn chạy khi tắt màn hình",
   "Off, the phone slows reading and exporting with the screen off": "Chưa bật, máy làm chậm việc đọc và xuất khi tắt màn hình",
-  "Progress": "Tiến độ"
+  "Progress": "Tiến độ",
+  "readestPMG could not be opened": "Không mở được readestPMG"
 }

@@ -160,6 +160,23 @@ def patch_proguard(root: Path) -> None:
     print(f"proguard: moved out global options {sorted(set(removed))}")
 
 
+def patch_main_activity(root: Path) -> None:
+    path = root / "app/src/main/java/eu/kanade/tachiyomi/ui/main/MainActivity.kt"
+    text = path.read_text()
+    # Mihon closes its main screen at once when it is not the first screen of
+    # the task (a guard for being started again from the launcher). In
+    # readestPM it always opens on top of readestPM's own screen, from the
+    # Manga button, so the guard would close it every time. Back then returns
+    # to readestPM's library.
+    text = sub_once(
+        text,
+        r"\s*// Do not let the launcher create a new activity[^\n]*\n\s*if \(!isTaskRoot\) \{\s*finish\(\)\s*return\s*\}",
+        "",
+        "MainActivity's task-root check",
+    )
+    path.write_text(text)
+
+
 def main() -> None:
     if len(sys.argv) != 3:
         fail("usage: patch_mihon.py <mihon dir> <version>")
@@ -170,6 +187,7 @@ def main() -> None:
     patch_name(root)
     patch_settings(root)
     patch_proguard(root)
+    patch_main_activity(root)
     (root / "app/mihon-version.txt").write_text(sys.argv[2] + "\n")
 
 
