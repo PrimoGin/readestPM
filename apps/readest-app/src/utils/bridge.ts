@@ -169,6 +169,11 @@ export async function backgroundWorkAllowed(): Promise<{ allowed: boolean }> {
   return await invoke('plugin:native-bridge|background_work_allowed');
 }
 
+// Opens readestPMG, the manga part built into readestPM. Android only.
+export async function openManga(): Promise<void> {
+  await invoke('plugin:native-bridge|open_manga');
+}
+
 export async function saveAudioToMusic(request: {
   srcPath: string;
   fileName: string;

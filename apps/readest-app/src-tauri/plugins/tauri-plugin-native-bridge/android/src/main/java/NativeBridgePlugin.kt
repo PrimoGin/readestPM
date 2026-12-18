@@ -893,6 +893,20 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
         )
     }
 
+    /** Opens readestPMG, the manga part (Mihon's main screen) built into this app. */
+    @Command
+    fun open_manga(invoke: Invoke) {
+        try {
+            activity.startActivity(
+                Intent().setClassName(activity, "eu.kanade.tachiyomi.ui.main.MainActivity")
+            )
+            invoke.resolve()
+        } catch (e: Exception) {
+            Log.w("NativeBridge", "readestPMG is not in this build", e)
+            invoke.reject("readestPMG is not in this build")
+        }
+    }
+
     @Command
     fun set_app_icon(invoke: Invoke) {
         val args = invoke.parseArgs(SetAppIconRequestArgs::class.java)

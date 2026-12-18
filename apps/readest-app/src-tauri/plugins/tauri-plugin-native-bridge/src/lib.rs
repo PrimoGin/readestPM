@@ -63,6 +63,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::save_audio_to_music,
             commands::allow_background_work,
             commands::background_work_allowed,
+            commands::open_manga,
             commands::set_app_icon,
             commands::use_background_audio,
             commands::install_package,

@@ -111,6 +111,12 @@ impl<R: Runtime> NativeBridge<R> {
             .map_err(Into::into)
     }
 
+    pub fn open_manga(&self) -> crate::Result<()> {
+        self.0
+            .run_mobile_plugin("open_manga", ())
+            .map_err(Into::into)
+    }
+
     pub fn set_app_icon(&self, payload: SetAppIconRequest) -> crate::Result<()> {
         self.0
             .run_mobile_plugin("set_app_icon", payload)

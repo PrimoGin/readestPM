@@ -11,6 +11,7 @@ permissions = [
   "allow-clear-web-cache",
   "allow-allow-background-work",
   "allow-background-work-allowed",
+  "allow-open-manga",
   "allow-set-app-icon",
   "allow-use-background-audio",
   "allow-set-multicast-lock",

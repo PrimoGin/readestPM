@@ -101,6 +101,10 @@ impl<R: Runtime> NativeBridge<R> {
         Err(crate::Error::UnsupportedPlatformError)
     }
 
+    pub fn open_manga(&self) -> crate::Result<()> {
+        Err(crate::Error::UnsupportedPlatformError)
+    }
+
     pub fn set_app_icon(&self, _payload: SetAppIconRequest) -> crate::Result<()> {
         Err(crate::Error::UnsupportedPlatformError)
     }

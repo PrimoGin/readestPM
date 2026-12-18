@@ -5,6 +5,7 @@ import { MdClose, MdHistory, MdManageSearch } from 'react-icons/md';
 import { PiPlus } from 'react-icons/pi';
 import { PiList } from 'react-icons/pi';
 import { PiDotsThreeCircle } from 'react-icons/pi';
+import { PiBookOpenText } from 'react-icons/pi';
 import { IoMdCloseCircle } from 'react-icons/io';
 
 import { useEnv } from '@/context/EnvContext';
@@ -17,6 +18,7 @@ import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import useShortcuts from '@/hooks/useShortcuts';
 import WindowButtons from '@/components/WindowButtons';
 import { getDirFromUILanguage } from '@/utils/rtl';
+import { openManga } from '@/utils/bridge';
 import Dropdown from '@/components/Dropdown';
 import BoxedList from '@/components/settings/primitives/BoxedList';
 import SettingLabel from '@/components/settings/primitives/SettingLabel';
@@ -417,6 +419,17 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
           </div>
         ) : (
           <div className='flex h-full items-center gap-x-2 sm:gap-x-4'>
+            {/* readestPMG, the manga part built into the Android app. */}
+            {appService?.isAndroidApp && (
+              <button
+                onClick={() => openManga().catch((e) => console.warn('readestPMG not opened', e))}
+                className='exclude-title-bar-mousedown btn btn-ghost h-8 min-h-8 w-8 p-0'
+                aria-label='readestPMG'
+                title='readestPMG'
+              >
+                <PiBookOpenText role='none' size={iconSize18} />
+              </button>
+            )}
             <Dropdown
               label={_('View Menu')}
               className='exclude-title-bar-mousedown dropdown-bottom dropdown-end'

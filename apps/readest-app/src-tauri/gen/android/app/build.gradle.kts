@@ -4,7 +4,6 @@ import org.apache.tools.ant.taskdefs.condition.Os
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("rust")
 }
 
@@ -16,7 +15,11 @@ val tauriProperties = Properties().apply {
 }
 
 android {
-    compileSdk = 36
+    // readestPMG (the manga part, from Mihon) needs Android 37.2 to compile
+    // against; the app still targets 36 below.
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
     namespace = "com.bilingify.readest"
     if (project.findProperty("penFlavor") == "booxPen") {
         // The BOOX Pen SDK and its mmkv dependency both bundle libc++_shared.
@@ -109,11 +112,32 @@ android {
             )
         }
     }
-    kotlinOptions {
-        jvmTarget = "1.8"
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        // The manga part uses newer Java APIs on older Androids.
+        isCoreLibraryDesugaringEnabled = true
     }
     buildFeatures {
         buildConfig = true
+    }
+    packaging {
+        resources {
+            // Licence and version files that several of the manga part's
+            // libraries ship under the same name.
+            excludes += setOf(
+                "kotlin-tooling-metadata.json",
+                "LICENSE.txt",
+                "META-INF/**/*.properties",
+                "META-INF/**/LICENSE.txt",
+                "META-INF/*.properties",
+                "META-INF/*.version",
+                "META-INF/DEPENDENCIES",
+                "META-INF/LICENSE",
+                "META-INF/NOTICE",
+                "META-INF/README.md",
+            )
+        }
     }
 }
 
@@ -176,6 +200,9 @@ if (project.findProperty("penFlavor") == "booxPen") {
 }
 
 dependencies {
+    // readestPMG, the manga part (src-tauri/manga).
+    implementation(project(":manga"))
+    coreLibraryDesugaring(libs.android.desugar)
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.activity:activity-ktx:1.10.1")

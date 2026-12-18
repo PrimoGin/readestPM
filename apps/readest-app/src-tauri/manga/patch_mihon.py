@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Turns a clean Mihon checkout into readestPMG, the manga part of readestPM.
+
+Usage: patch_mihon.py <mihon dir> <mihon version name>
+
+Run by prepare.sh after it has copied overlay/ over the checkout. Every edit
+checks that the text it changes is there, so a newer Mihon that moved things
+fails here, loudly, and not later in the build.
+"""
+import re
+import sys
+from pathlib import Path
+
+NAME = "readestPMG"
+
+
+def fail(msg: str) -> None:
+    sys.exit(f"patch_mihon: {msg}")
+
+
+def sub_once(text: str, pattern: str, repl: str, what: str, flags: int = re.S) -> str:
+    new, n = re.subn(pattern, repl, text, count=1, flags=flags)
+    if n != 1:
+        fail(f"could not find {what}")
+    return new
+
+
+def patch_manifest(root: Path) -> None:
+    path = root / "app/src/main/AndroidManifest.xml"
+    text = path.read_text()
+
+    # readestPM's own <application> sets the icon, name, theme and the rest; the
+    # manga part keeps only its Application class (Mihon starts its database,
+    # sources and downloads there).
+    text = sub_once(text, r"<application\b[^>]*>", '<application android:name=".App">', "<application>")
+
+    # One launcher icon: readestPM's. The manga part opens from its Manga button.
+    text = sub_once(
+        text,
+        r'(<activity\s+android:name="\.ui\.main\.MainActivity")(.*?)>\s*<intent-filter>\s*'
+        r'<action android:name="android\.intent\.action\.MAIN" />\s*'
+        r'<category android:name="android\.intent\.category\.LAUNCHER" />\s*</intent-filter>',
+        rf'\1\n            android:label="{NAME}"\2>',
+        "MainActivity's launcher entry",
+    )
+    # Launcher shortcuts only work on a launcher activity.
+    text = sub_once(
+        text,
+        r'\s*<!--suppress AndroidDomInspection -->\s*<meta-data\s+android:name="android\.app\.shortcuts"\s+'
+        r'android:resource="@xml/shortcuts" />',
+        "",
+        "the shortcuts entry",
+    )
+
+    # Leave sharing text and the system's "app settings" link to readestPM.
+    text = sub_once(
+        text,
+        r'\s*<intent-filter>\s*<action android:name="android\.intent\.action\.SEND" />\s*'
+        r'<category android:name="android\.intent\.category\.DEFAULT" />\s*'
+        r'<data android:mimeType="text/plain" />\s*</intent-filter>',
+        "",
+        "DeepLinkActivity's share entry",
+    )
+    text = sub_once(
+        text,
+        r'\s*<intent-filter android:label="@string/app_settings">\s*'
+        r'<action android:name="android\.intent\.action\.APPLICATION_PREFERENCES" />\s*'
+        r'<category android:name="android\.intent\.category\.DEFAULT" />\s*</intent-filter>',
+        "",
+        "DeepLinkActivity's settings entry",
+    )
+
+    # readestPM declares androidx's FileProvider already.
+    text = sub_once(
+        text,
+        r'(<provider\s+android:name=)"androidx\.core\.content\.FileProvider"(\s+android:authorities="\$\{applicationId\}\.provider")',
+        r'\1".util.storage.MangaFileProvider"\2',
+        "Mihon's file provider",
+    )
+
+    # The theme and back gesture that Mihon set for its whole app now go on
+    # each of its screens, since the app-wide ones are readestPM's.
+    def fix_activity(match: re.Match) -> str:
+        tag = match.group(0)
+        if "android:theme=" not in tag:
+            tag = tag.replace("<activity", '<activity\n            android:theme="@style/Theme.Tachiyomi"', 1)
+        if "android:enableOnBackInvokedCallback=" not in tag:
+            tag = tag.replace("<activity", '<activity\n            android:enableOnBackInvokedCallback="true"', 1)
+        return tag
+
+    text, n = re.subn(r"<activity\b[^>]*>", fix_activity, text)
+    if n < 5:
+        fail(f"expected Mihon's activities, found {n}")
+
+    path.write_text(text)
+
+
+def patch_name(root: Path) -> None:
+    # The app's own app_name (readestPM) would win over Mihon's in the merged
+    # app, so the manga part gets a string of its own.
+    strings_dir = root / "i18n/src/commonMain/moko-resources"
+    base = strings_dir / "base/strings.xml"
+    text = base.read_text()
+    text = sub_once(
+        text,
+        r'<string name="app_name" translatable="false">Mihon</string>',
+        f'<string name="manga_app_name" translatable="false">{NAME}</string>',
+        "Mihon's app_name",
+    )
+    base.write_text(text)
+    for f in strings_dir.glob("*/strings.xml"):
+        if f == base:
+            continue
+        t = f.read_text()
+        t2 = re.sub(r'\s*<string name="app_name"[^>]*>.*?</string>', "", t)
+        if t2 != t:
+            f.write_text(t2)
+
+    count = 0
+    for f in root.rglob("*.kt"):
+        if "/build/" in str(f):
+            continue
+        t = f.read_text()
+        if "MR.strings.app_name" in t:
+            f.write_text(t.replace("MR.strings.app_name", "MR.strings.manga_app_name"))
+            count += 1
+    if count == 0:
+        fail("found no use of MR.strings.app_name")
+
+
+def patch_settings(root: Path) -> None:
+    # readestPM's gradle files include Mihon's modules; Mihon's own build entry
+    # points must not be picked up as a second build.
+    for name in ("settings.gradle.kts", "build.gradle.kts", "gradle.properties"):
+        p = root / name
+        if p.exists():
+            p.rename(root / (name + ".mihon"))
+
+
+def main() -> None:
+    if len(sys.argv) != 3:
+        fail("usage: patch_mihon.py <mihon dir> <version>")
+    root = Path(sys.argv[1])
+    if not (root / "app/src/main/AndroidManifest.xml").exists():
+        fail(f"{root} is not a Mihon checkout")
+    patch_manifest(root)
+    patch_name(root)
+    patch_settings(root)
+    (root / "app/mihon-version.txt").write_text(sys.argv[2] + "\n")
+
+
+if __name__ == "__main__":
+    main()

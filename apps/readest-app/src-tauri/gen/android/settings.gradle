@@ -1,0 +1,74 @@
+// readestPM: Tauri's settings plus readestPMG, the manga part built from
+// Mihon (src-tauri/manga; manga/prepare.sh fetches it before a build).
+// Committed so that it replaces the file `tauri android init` writes.
+pluginManagement {
+    includeBuild('../../manga/mihon/gradle/build-logic')
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+        maven { url = 'https://www.jitpack.io' }
+    }
+}
+
+dependencyResolutionManagement {
+    versionCatalogs {
+        libs {
+            from(files('../../manga/mihon/gradle/libs.versions.toml'))
+        }
+        mihonx {
+            from(files('../../manga/mihon/gradle/mihon.versions.toml'))
+        }
+    }
+    repositories {
+        google()
+        mavenCentral()
+        maven { url = 'https://www.jitpack.io' }
+    }
+}
+
+enableFeaturePreview('TYPESAFE_PROJECT_ACCESSORS')
+
+include ':app'
+
+apply from: 'tauri.settings.gradle'
+
+def mihonDir = new File(settingsDir, '../../manga/mihon').canonicalFile
+if (!new File(mihonDir, 'app/build.gradle.kts').exists()) {
+    throw new GradleException("readestPMG is missing: run src-tauri/manga/prepare.sh first")
+}
+
+// Mihon's app module is :manga here; its other modules keep their own paths.
+include ':manga'
+project(':manga').projectDir = new File(mihonDir, 'app')
+[
+    ':core-metadata', ':core:archive', ':core:common', ':core:metro', ':core:navigation',
+    ':data', ':domain', ':i18n',
+    ':icons:custom-material-symbols', ':icons:material-symbols', ':icons:simple-icons',
+    ':presentation-core', ':presentation-widget', ':source-api', ':source-local', ':telemetry'
+].each { path ->
+    include path
+    project(path).projectDir = new File(mihonDir, path.substring(1).replace(':', '/'))
+}
+project(':core').projectDir = new File(mihonDir, 'core')
+project(':icons').projectDir = new File(mihonDir, 'icons')
+
+// Mihon is built with Android's built-in Kotlin (AGP 9), which refuses modules
+// that still apply the separate Kotlin plugin, as Tauri's own and its plugins'
+// Android modules do. Before those modules are read, take that plugin and its
+// kotlinOptions block out of their build files (they then compile with the
+// built-in Kotlin, at the Java version they already set). Safe to run again.
+def kotlinPluginLine = ~/(?m)^[ \t]*(id\("org\.jetbrains\.kotlin\.android"\)|id\("kotlin-android"\)|kotlin\("android"\))[^\n]*\n/
+def kotlinOptionsBlock = ~/(?s)\n[ \t]*kotlinOptions[ \t]*\{[^{}]*\}/
+rootProject.children.each { p ->
+    def dir = p.projectDir.canonicalFile
+    if (dir.path.startsWith(mihonDir.path)) return
+    def f = new File(dir, 'build.gradle.kts')
+    if (!f.exists()) return
+    def text = f.getText('UTF-8')
+    def patched = text.replaceAll(kotlinPluginLine, '').replaceAll(kotlinOptionsBlock, '')
+    if (patched != text) {
+        f.setText(patched, 'UTF-8')
+        println "readestPM: removed the separate Kotlin plugin from ${p.path}"
+    }
+}
