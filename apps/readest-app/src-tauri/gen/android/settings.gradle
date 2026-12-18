@@ -67,9 +67,14 @@ rootProject.children.each { p ->
     if (!f.exists()) return
     def text = f.getText('UTF-8')
     def patched = text.replaceAll(kotlinPluginLine, '').replaceAll(kotlinOptionsBlock, '')
+    // AGP 9 also checks each library against :tauri-android, which needs
+    // compileSdk 36 or later (tauri-plugin-sharekit says 35, sign-in-with-apple 34).
+    patched = patched.replaceAll(/(?m)^([ \t]*compileSdk[ \t]*=[ \t]*)(\d+)/) { all, lead, n ->
+        n.toInteger() < 36 ? "${lead}36" : all
+    }
     if (patched != text) {
         f.setText(patched, 'UTF-8')
-        println "readestPM: removed the separate Kotlin plugin from ${p.path}"
+        println "readestPM: adapted ${p.path} to Android Gradle 9 (built-in Kotlin, compileSdk 36)"
     }
     // AGP 9 fails on a consumer rules file that is named but missing (as in
     // tauri-plugin-device-info); an empty one means the same as none.
