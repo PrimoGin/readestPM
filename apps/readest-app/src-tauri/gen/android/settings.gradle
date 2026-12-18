@@ -87,6 +87,26 @@ rootProject.children.each { p ->
     }
 }
 
+// tauri-plugin-webview-upgrade generates a source folder that more tasks read
+// under AGP 9 than it declares (extractReleaseAnnotations and others): make
+// every task in that module wait for the generator.
+rootProject.children.each { p ->
+    if (p.name != 'tauri-plugin-webview-upgrade') return
+    def f = new File(p.projectDir, 'build.gradle.kts')
+    def text = f.getText('UTF-8')
+    if (!text.contains('generateWebViewUpgradeConfig') || text.contains('readestPM: AGP 9')) return
+    f.append('''
+
+// readestPM: AGP 9 needs every reader of the generated folder to wait for it.
+tasks.configureEach {
+    if (name != "generateWebViewUpgradeConfig" && name != "clean") {
+        dependsOn(generateWebViewUpgradeConfig)
+    }
+}
+''', 'UTF-8')
+    println "readestPM: tasks of ${p.path} now wait for its generated config"
+}
+
 // Gradle 9 dropped Project.exec, which Tauri's generated BuildTask still uses
 // to call the Tauri CLI. Give the task Gradle's ExecOperations instead.
 new File(settingsDir, 'buildSrc/src').eachFileRecurse { f ->

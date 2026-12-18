@@ -202,6 +202,8 @@ if (project.findProperty("penFlavor") == "booxPen") {
 dependencies {
     // readestPMG, the manga part (src-tauri/manga).
     implementation(project(":manga"))
+    // The manga part's Compose libraries take their versions from this list.
+    implementation(platform(libs.androidx.compose.bom))
     coreLibraryDesugaring(libs.android.desugar)
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.appcompat:appcompat:1.7.1")

@@ -137,6 +137,29 @@ def patch_settings(root: Path) -> None:
             p.rename(root / (name + ".mihon"))
 
 
+# Options that apply to the whole app. A library's consumer rules may not set
+# them, so they are taken out here; readestPM's own app rules set the one that
+# matters (-dontobfuscate, see gen/android/app/manga.pro).
+GLOBAL_RULES = re.compile(
+    r"^\s*-(dontobfuscate|dontoptimize|dontshrink|dontpreverify|optimizationpasses|"
+    r"optimizations|allowaccessmodification|repackageclasses|flattenpackagehierarchy|"
+    r"printmapping|printseeds|printusage|printconfiguration|applymapping|obfuscationdictionary|"
+    r"classobfuscationdictionary|packageobfuscationdictionary|useuniqueclassmembernames|"
+    r"overloadaggressively|keepattributes\s+\S*SourceFile)\b.*$",
+    re.M,
+)
+
+
+def patch_proguard(root: Path) -> None:
+    path = root / "app/proguard-rules.pro"
+    text = path.read_text()
+    if "-dontobfuscate" not in text:
+        fail("Mihon's proguard-rules.pro no longer has -dontobfuscate; check gen/android/app/manga.pro")
+    removed = GLOBAL_RULES.findall(text)
+    path.write_text(GLOBAL_RULES.sub("", text))
+    print(f"proguard: moved out global options {sorted(set(removed))}")
+
+
 def main() -> None:
     if len(sys.argv) != 3:
         fail("usage: patch_mihon.py <mihon dir> <version>")
@@ -146,6 +169,7 @@ def main() -> None:
     patch_manifest(root)
     patch_name(root)
     patch_settings(root)
+    patch_proguard(root)
     (root / "app/mihon-version.txt").write_text(sys.argv[2] + "\n")
 
 
