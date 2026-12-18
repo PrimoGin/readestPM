@@ -177,6 +177,47 @@ def patch_main_activity(root: Path) -> None:
     path.write_text(text)
 
 
+def patch_library_toolbar(root: Path) -> None:
+    path = root / "app/src/main/java/eu/kanade/presentation/library/components/LibraryToolbar.kt"
+    text = path.read_text()
+    # A readestPM button on the manga library's top bar, the twin of the
+    # open-book button in readestPM's Library: readestPMG opens on top of
+    # readestPM, so closing its main screen goes back to the books.
+    text = sub_once(
+        text,
+        r"(import mihon\.icons\.materialsymbols\.rounded\.FilterList\n)",
+        r"\1import mihon.icons.materialsymbols.rounded.LocalLibrary\n",
+        "LibraryToolbar's icon imports",
+    )
+    text = sub_once(
+        text,
+        r"(\n(\s*)val filterTint = )",
+        "\n\\2val readestPM = LocalContext.current.let { start ->\n"
+        "\\2    generateSequence(start) { (it as? android.content.ContextWrapper)?.baseContext }\n"
+        "\\2        .filterIsInstance<android.app.Activity>()\n"
+        "\\2        .firstOrNull()\n"
+        "\\2}\\1",
+        "LibraryToolbar's actions",
+    )
+    text = sub_once(
+        text,
+        r"(\n(\s*)AppBar\.Action\(\n\s*title = stringResource\(MR\.strings\.action_filter\),)",
+        "\n\\2AppBar.Action(\n"
+        "\\2    title = \"readestPM\",\n"
+        "\\2    icon = MaterialSymbols.Rounded.LocalLibrary,\n"
+        "\\2    onClick = { readestPM?.finish() },\n"
+        "\\2),\\1",
+        "LibraryToolbar's filter action",
+    )
+    text = sub_once(
+        text,
+        r"(import androidx\.compose\.ui\.Modifier\n)",
+        r"\1import androidx.compose.ui.platform.LocalContext\n",
+        "LibraryToolbar's compose imports",
+    )
+    path.write_text(text)
+
+
 def main() -> None:
     if len(sys.argv) != 3:
         fail("usage: patch_mihon.py <mihon dir> <version>")
@@ -188,6 +229,7 @@ def main() -> None:
     patch_settings(root)
     patch_proguard(root)
     patch_main_activity(root)
+    patch_library_toolbar(root)
     (root / "app/mihon-version.txt").write_text(sys.argv[2] + "\n")
 
 
