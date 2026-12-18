@@ -2,7 +2,8 @@
 # A push to test/manga only checks that the APK builds: no release, no files kept.
 # When the pushed commit's message has [test-apk], it also builds the voice
 # engines, signs with the app's key (installs over readestPM) and publishes the
-# APK as a pre-release. The app's own update check skips pre-releases.
+# APK as the one pre-release "test", replaced each time. The app's own update
+# check skips it.
 name: Test build readestPM + manga
 
 on:
@@ -201,7 +202,14 @@ jobs:
           Cùng gói và khoá ký, cài đè lên readestPM đang có. Không phải bản chính thức.
           Nút readestPMG ở thanh trên của Thư viện.
           NOTES
-          gh release create "readestpm-manga-test-$GITHUB_RUN_NUMBER" "$RUNNER_TEMP/readestPM-manga-test-arm64.apk" \
+          echo "Lần build thử số $GITHUB_RUN_NUMBER, commit ${GITHUB_SHA:0:9}." >> "$RUNNER_TEMP/notes.md"
+          # One test release, replaced each time (Sơn's choice, 18/12/2026): the
+          # tag "test" and its pre-release are deleted, then made again on this
+          # commit. The app's update check skips it (pre-release, and the tag is
+          # not readestpm-v<version>-<build>).
+          gh release delete test --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/test" 2>/dev/null || true
+          gh release create test "$RUNNER_TEMP/readestPM-manga-test-arm64.apk" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "readestPM 1.4.9 + manga, bản thử ($GITHUB_RUN_NUMBER)" \
+            --title "readestPM 1.4.9 + manga, bản thử" \
             --notes-file "$RUNNER_TEMP/notes.md"
