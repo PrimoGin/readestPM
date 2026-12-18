@@ -244,6 +244,7 @@
   }
   .pmc-cd small {
     display: block;
+    color: inherit;
     margin-top: 4px;
     font-size: 13.5px;
     font-weight: 600;
