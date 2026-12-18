@@ -1,5 +1,8 @@
-# Test build of readestPM with the manga part (readestPMG) merged in.
-# Only checks that the APK builds: it publishes no release and keeps no files.
+# Test builds of readestPM with the manga part (readestPMG) merged in.
+# A push to test/manga only checks that the APK builds: no release, no files kept.
+# When the pushed commit's message has [test-apk], it also builds the voice
+# engines, signs with the app's key (installs over readestPM) and publishes the
+# APK as a pre-release. The app's own update check skips pre-releases.
 name: Test build readestPM + manga
 
 on:
@@ -8,7 +11,7 @@ on:
     branches: [test/manga]
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: test-manga
@@ -17,8 +20,12 @@ concurrency:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     env:
+      PUBLISH: ${{ contains(github.event.head_commit.message, '[test-apk]') }}
+      SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
+      PM_VERSION: '1.4.9'
+      ONNXRUNTIME: '1.22.0'
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -46,6 +53,11 @@ jobs:
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm --filter @readest/readest-app setup-vendors
 
+      - name: test the added features
+        if: env.PUBLISH == 'true'
+        working-directory: apps/readest-app
+        run: pnpm test --run src/__tests__/services/tts/audio-export.test.ts src/__tests__/components/tts src/__tests__/utils/style.test.ts src/__tests__/services/tts-vieneu-provider.test.ts src/__tests__/services/tts-controller-readest.test.ts src/__tests__/store/vieneu-store.test.ts src/__tests__/pm
+
       - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
         with:
           targets: aarch64-linux-android
@@ -55,6 +67,50 @@ jobs:
           # Keep the compiled Rust even when the Android part fails, to retry faster.
           cache-on-failure: true
 
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: env.PUBLISH == 'true'
+        id: engine
+        with:
+          path: ${{ runner.temp }}/engine/libaudiocpp.so
+          key: audiocpp-ndk28.2.13676358-armv8.2-dotprod-fp16-${{ hashFiles('apps/readest-app/src-tauri/crates/vieneu-tts/build-audiocpp.sh') }}
+
+      - name: build the offline voice engine
+        if: env.PUBLISH == 'true' && steps.engine.outputs.cache-hit != 'true'
+        working-directory: apps/readest-app/src-tauri/crates/vieneu-tts
+        run: |
+          sudo apt-get update -q && sudo apt-get install -qy ninja-build
+          export NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          ./build-audiocpp.sh "$RUNNER_TEMP/engine" armv8.2-a+dotprod+fp16
+          "$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded \
+            "$RUNNER_TEMP/engine/libaudiocpp.so"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: env.PUBLISH == 'true'
+        id: zerotts
+        with:
+          path: ${{ runner.temp }}/zerotts/libzerotts.so
+          key: zerotts-ndk28.2.13676358-armv8.2-dotprod-fp16-${{ hashFiles('apps/readest-app/src-tauri/crates/vieneu-tts/build-zerotts.sh', 'apps/readest-app/src-tauri/crates/vieneu-tts/zerotts/**') }}
+
+      - name: build the ZeroTTS engine
+        if: env.PUBLISH == 'true' && steps.zerotts.outputs.cache-hit != 'true'
+        working-directory: apps/readest-app/src-tauri/crates/vieneu-tts
+        run: |
+          command -v ninja || (sudo apt-get update -q && sudo apt-get install -qy ninja-build)
+          export NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          ./build-zerotts.sh "$RUNNER_TEMP/zerotts" armv8.2-a+dotprod+fp16
+          "$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded \
+            "$RUNNER_TEMP/zerotts/libzerotts.so"
+
+      - name: fetch the light voices' engine
+        if: env.PUBLISH == 'true'
+        run: |
+          aar="onnxruntime-android-$ONNXRUNTIME.aar"
+          base="https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/$ONNXRUNTIME"
+          cd "$RUNNER_TEMP"
+          curl -fsSLO --retry 3 "$base/$aar"
+          sha256sum "$aar"
+          unzip -jo "$aar" jni/arm64-v8a/libonnxruntime.so -d engine
+
       - name: fetch and adapt the manga part
         run: bash apps/readest-app/src-tauri/manga/prepare.sh
 
@@ -62,11 +118,17 @@ jobs:
         working-directory: apps/readest-app
         env:
           NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/28.2.13676358
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           exec > >(tee -a "$RUNNER_TEMP/build.log") 2>&1
+          # The build number of the newest release: the test build counts as it,
+          # so the app offers only real releases newer than that one.
+          build=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" --jq '.[] | select(.prerelease | not) | .tag_name' \
+            | sed -n 's/^readestpm-v[0-9.]*-\([0-9]*\)$/\1/p' | sort -n | tail -1)
+          echo "counts as build $build"
           printf 'NEXT_PUBLIC_APP_PLATFORM=tauri\nNEXT_PUBLIC_DISABLE_UPDATER=true\n' > .env.local
-          printf 'NEXT_PUBLIC_PM_VERSION=test\nNEXT_PUBLIC_PM_BUILD=%s\n' "$GITHUB_RUN_NUMBER" >> .env.local
+          printf 'NEXT_PUBLIC_PM_VERSION=%s\nNEXT_PUBLIC_PM_BUILD=%s\n' "$PM_VERSION-manga" "$build" >> .env.local
 
           rm -rf src-tauri/gen/android
           pnpm tauri android init
@@ -78,22 +140,48 @@ jobs:
 
           strings=src-tauri/gen/android/app/src/main/res/values/strings.xml
           sed -i -E 's#(name="(app_name|main_activity_title)"[^>]*>)[^<]*<#\1readestPM<#' "$strings"
+          grep -q 'readestPM' "$strings"
 
-          # A one-off key: this test APK is not kept.
-          keystore="$RUNNER_TEMP/test.jks"
-          KEY_PASSWORD=$(openssl rand -hex 16)
-          echo "::add-mask::$KEY_PASSWORD"
-          keytool -genkeypair -keystore "$keystore" -storepass "$KEY_PASSWORD" -keypass "$KEY_PASSWORD" \
-            -alias readest -keyalg RSA -keysize 2048 -validity 1 -dname "CN=test"
+          keystore="$RUNNER_TEMP/release.jks"
+          if [ "$PUBLISH" = true ]; then
+            [ -n "$SIGNING_KEY" ] || { echo "::error::No ANDROID_SIGNING_KEY: a test APK must install over readestPM"; exit 1; }
+            SIGNING_KEY=$(tr -d '[:space:]' <<< "$SIGNING_KEY")
+            KEY_PASSWORD=${SIGNING_KEY%%:*}
+            echo "::add-mask::$KEY_PASSWORD"
+            base64 -d <<< "${SIGNING_KEY#*:}" > "$keystore"
+            keytool -list -keystore "$keystore" -storepass "$KEY_PASSWORD" -alias readest > /dev/null
+          else
+            # A one-off key: this check build is not kept.
+            KEY_PASSWORD=$(openssl rand -hex 16)
+            echo "::add-mask::$KEY_PASSWORD"
+            keytool -genkeypair -keystore "$keystore" -storepass "$KEY_PASSWORD" -keypass "$KEY_PASSWORD" \
+              -alias readest -keyalg RSA -keysize 2048 -validity 1 -dname "CN=test"
+          fi
           printf 'keyAlias=readest\npassword=%s\nstoreFile=%s\n' "$KEY_PASSWORD" "$keystore" \
             > src-tauri/gen/android/keystore.properties
+
+          if [ "$PUBLISH" = true ]; then
+            libs=src-tauri/gen/android/app/src/main/jniLibs/arm64-v8a
+            mkdir -p "$libs"
+            cp "$RUNNER_TEMP"/engine/{libaudiocpp,libonnxruntime}.so "$libs/"
+            cp "$RUNNER_TEMP"/zerotts/libzerotts.so "$libs/"
+          fi
 
           pnpm tauri android build -t aarch64 --apk
           apk=src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk
           ls -l "$apk"
-          "$ANDROID_HOME"/build-tools/*/aapt2 dump badging "$apk" | grep -E "^package|launchable" || true
-          "$ANDROID_HOME"/build-tools/*/aapt2 dump xmltree --file AndroidManifest.xml "$apk" \
-            | grep -E "eu.kanade.tachiyomi.ui.main.MainActivity|MangaFileProvider" | head
+          aapt2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
+          "$aapt2" dump badging "$apk" | grep -E "^package|launchable-activity" || true
+          "$aapt2" dump xmltree --file AndroidManifest.xml "$apk" > "$RUNNER_TEMP/manifest.txt"
+          grep -q 'eu.kanade.tachiyomi.ui.main.MainActivity' "$RUNNER_TEMP/manifest.txt"
+          grep -q 'MangaFileProvider' "$RUNNER_TEMP/manifest.txt"
+          unzip -l "$apk" > "$RUNNER_TEMP/files.txt"
+          if [ "$PUBLISH" = true ]; then
+            grep lib/arm64-v8a/libaudiocpp.so "$RUNNER_TEMP/files.txt"
+            grep lib/arm64-v8a/libonnxruntime.so "$RUNNER_TEMP/files.txt"
+            grep lib/arm64-v8a/libzerotts.so "$RUNNER_TEMP/files.txt"
+            cp "$apk" "$RUNNER_TEMP/readestPM-manga-test-arm64.apk"
+          fi
           rm -f "$apk"
 
       - name: report a failure
@@ -102,3 +190,18 @@ jobs:
           [ -f "$RUNNER_TEMP/build.log" ] || exit 0
           grep -E 'error|Error|FAILED|failed|What went wrong' "$RUNNER_TEMP/build.log" | tail -n 30 | sed 's/^/::error title=build::/' || true
           tail -n 60 "$RUNNER_TEMP/build.log" | sed 's/^/::error title=tail::/'
+
+      - name: publish the test APK as a pre-release
+        if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          Bản thử: readestPM 1.4.9 có thêm phần đọc manga readestPMG (từ Mihon).
+          Cùng gói và khoá ký, cài đè lên readestPM đang có. Không phải bản chính thức.
+          Nút readestPMG ở thanh trên của Thư viện.
+          NOTES
+          gh release create "readestpm-manga-test-$GITHUB_RUN_NUMBER" "$RUNNER_TEMP/readestPM-manga-test-arm64.apk" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "readestPM 1.4.9 + manga, bản thử ($GITHUB_RUN_NUMBER)" \
+            --notes-file "$RUNNER_TEMP/notes.md"
