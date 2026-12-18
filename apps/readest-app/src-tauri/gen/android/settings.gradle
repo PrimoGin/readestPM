@@ -71,6 +71,15 @@ rootProject.children.each { p ->
         f.setText(patched, 'UTF-8')
         println "readestPM: removed the separate Kotlin plugin from ${p.path}"
     }
+    // AGP 9 fails on a consumer rules file that is named but missing (as in
+    // tauri-plugin-device-info); an empty one means the same as none.
+    (text =~ /consumerProguardFiles\(\s*"([^"]+)"\s*\)/).each { m ->
+        def rules = new File(dir, m[1])
+        if (!rules.exists()) {
+            rules.text = ''
+            println "readestPM: added empty ${m[1]} to ${p.path}"
+        }
+    }
 }
 
 // Gradle 9 dropped Project.exec, which Tauri's generated BuildTask still uses
