@@ -73,6 +73,9 @@ jobs:
           pnpm tauri icon ../../data/icons/readestpm.png
           git checkout .
 
+          # A test run should show every failing task, not only the first.
+          echo 'org.gradle.continue=true' >> src-tauri/gen/android/gradle.properties
+
           strings=src-tauri/gen/android/app/src/main/res/values/strings.xml
           sed -i -E 's#(name="(app_name|main_activity_title)"[^>]*>)[^<]*<#\1readestPM<#' "$strings"
 
