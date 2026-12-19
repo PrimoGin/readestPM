@@ -86,6 +86,7 @@ class MainActivity : TauriActivity(), KeyDownInterceptor {
         if (StartupTimes.webView == 0L) StartupTimes.webView = System.currentTimeMillis()
         webView.addJavascriptInterface(StartupTimes, "pmStartup")
         if (!isEinkDevice()) BootColor.paintWebView(webView)
+        NativeWelcome.webViewCreated(webView)
         // requestFocus() out of touch mode (after a hardware page-turn key)
         // otherwise focuses the page's first focusable node, the a11y skip link
         // at the section start, and scrolls the reader there on every wake (#6967).
@@ -342,6 +343,7 @@ class MainActivity : TauriActivity(), KeyDownInterceptor {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (!isEinkDevice()) BootColor.paintWindow(this)
+        NativeWelcome.show(this, savedInstanceState)
         HighRefresh.start(this)
 
         handleIncomingIntent(intent)

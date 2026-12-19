@@ -5,7 +5,6 @@ import { ViewTransitions } from '@/components/ViewTransitions';
 import { EnvProvider } from '@/context/EnvContext';
 import Providers from '@/components/Providers';
 
-import { BOOT_SCRIPT } from '@/pm/bootCover';
 import '../styles/globals.css';
 
 const url = 'https://web.readest.com/';
@@ -146,9 +145,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <meta name='theme-color' content='#ffffff' />
             <Script src='/runtime-config.js' strategy='beforeInteractive' />
           </>
-        ) : null}
-        {process.env['NEXT_PUBLIC_APP_PLATFORM'] === 'tauri' ? (
-          <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
         ) : null}
         {shouldInjectDevHmrPatch ? (
           <script dangerouslySetInnerHTML={{ __html: devHmrPatchScript }} />

@@ -18,6 +18,8 @@ import { useLook } from './useLook';
 import VoicesTab from './VoicesTab';
 import Welcome from './Welcome';
 import AppChooser from './AppChooser';
+import { nativeWelcomeReady, nativeWelcomeShown, saveNativeWelcome } from './nativeWelcome';
+import { useShelfGate } from './shelfGate';
 import { markStartup } from './startupLog';
 
 // What the tabs over the bookshelf offer books from.
@@ -27,6 +29,8 @@ const usableBooks = (books: Book[]) =>
     .sort((a, b) => b.updatedAt - a.updatedAt);
 
 const UPDATE_CHECK_DELAY = 60_000;
+// After the start's busiest seconds, and again when the look changes.
+const WELCOME_SAVE_DELAY = 3000;
 
 const SCREENS: PmTab[] = ['voices', 'export', 'settings'];
 
@@ -54,7 +58,12 @@ const PmShell: React.FC<{
   const systemUIVisible = useThemeStore((state) => state.systemUIVisible);
   const statusBarHeight = useThemeStore((state) => state.statusBarHeight);
   const [tab, setTab] = useState<PmTab>(lastTab);
-  const [chosen, setChosen] = useState(appChosen);
+  // Android drew the welcome screen itself (NativeWelcome.kt): no second one.
+  const [chosen, setChosen] = useState(() => {
+    if (!appChosen && nativeWelcomeShown()) appChosen = true;
+    return appChosen;
+  });
+  const isDarkMode = useThemeStore((state) => state.isDarkMode);
   const release = useAppUpdate((state) => state.release);
   const check = useAppUpdate((state) => state.check);
   const { entries, running, watch, resume } = useExportQueue();
@@ -82,6 +91,36 @@ const PmShell: React.FC<{
   useEffect(() => {
     if (booksLoaded) markStartup('books loaded');
   }, [booksLoaded]);
+
+  // Android's welcome screen plays on its own thread whatever the page does,
+  // so the bookshelf need not wait for it as it does for the page's own.
+  useEffect(() => {
+    if (isAndroid && nativeWelcomeShown()) useShelfGate.getState().release();
+  }, [isAndroid]);
+
+  useEffect(() => {
+    if (isAndroid && booksLoaded) nativeWelcomeReady();
+  }, [isAndroid, booksLoaded]);
+
+  // What Android's welcome screen looks like at the next start.
+  useEffect(() => {
+    if (!isAndroid || !booksLoaded) return;
+    const timer = setTimeout(() => {
+      saveNativeWelcome(look.bird, {
+        label: _('Choose what to read'),
+        welcome: _('Welcome to'),
+        corner: _("PrimoGin's reading corner"),
+        question: _('What would you like to read today?'),
+        booksSub: _('Books and novels, read aloud and MP3 export'),
+        booksGo: _('Read books'),
+        mangaSub: _('Comics and manga, from your files or online sources'),
+        mangaGo: _('Read manga'),
+        note: _('The open-book button in the Library also opens readestPMG'),
+        mangaFailed: _('readestPMG could not be opened'),
+      });
+    }, WELCOME_SAVE_DELAY);
+    return () => clearTimeout(timer);
+  }, [isAndroid, booksLoaded, look, isDarkMode, _]);
 
   // The update that was downloaded is installed by now; its file can go.
   useEffect(() => {

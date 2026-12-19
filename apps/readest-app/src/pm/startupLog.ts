@@ -11,6 +11,8 @@ type Startup = {
   process?: number;
   activity?: number;
   webView?: number;
+  welcome?: number;
+  welcomeEntrance?: number;
 };
 
 const KEY = 'pmStartupLog';
@@ -63,6 +65,9 @@ const report = () => {
   if (start.activity)
     steps.push(['Android window created (after readestPMG set-up)', start.activity]);
   if (start.webView) steps.push(['WebView created', start.webView]);
+  if (start.welcome) steps.push(['Android welcome screen shown', start.welcome]);
+  if (start.welcomeEntrance)
+    steps.push(['Android welcome entrance started', start.welcomeEntrance]);
   steps.push(['page started', page]);
   const navigation = performance.getEntriesByType('navigation')[0] as
     | PerformanceNavigationTiming
