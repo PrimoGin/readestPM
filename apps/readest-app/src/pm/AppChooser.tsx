@@ -1,6 +1,6 @@
 // Lucian UX/UI Prompt #216 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#216
 // Lucian UX/UI Prompt #425 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#425
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useEnv } from '@/context/EnvContext';
 import { useKeyDownActions } from '@/hooks/useKeyDownActions';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -11,9 +11,7 @@ import { useLookStore } from './lookStore';
 import './pm.css';
 import './appChooser.css';
 
-// How long to wait at most for the bird picture before the entrance starts,
-// and how long the entrance lasts: the note's delay and its slide.
-const ENTRANCE_WAIT = 400;
+// How long the entrance lasts: the note's delay and its slide.
 const ENTRANCE_LENGTH = 620 + 500;
 
 const Arrow = () => (
@@ -58,30 +56,20 @@ const AppChooser: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   const [entered, setEntered] = useState(false);
   const [settled, setSettled] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const bird = useRef<HTMLImageElement>(null);
 
-  // The app is still starting when this shows: wait for the bird picture (at
-  // most a moment) and two quiet frames, so the entrance does not drop frames.
-  // The cards' slow glow starts once everything is in place.
+  // The entrance starts on the first frames; the cards' glow and shine only
+  // once everything is in place, so each card slides in as one flat picture.
   useEffect(() => {
-    let gone = false;
-    let frame = 0;
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    const picture = bird.current?.decode?.().catch(() => undefined) ?? Promise.resolve();
-    const wait = new Promise((done) => timers.push(setTimeout(done, ENTRANCE_WAIT)));
-    Promise.race([picture, wait]).then(() => {
-      if (gone) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
-        frame = requestAnimationFrame(() => {
-          setEntered(true);
-          timers.push(setTimeout(() => setSettled(true), ENTRANCE_LENGTH));
-        });
+        setEntered(true);
+        timer = setTimeout(() => setSettled(true), ENTRANCE_LENGTH);
       });
     });
     return () => {
-      gone = true;
       cancelAnimationFrame(frame);
-      timers.forEach(clearTimeout);
+      clearTimeout(timer);
     };
   }, []);
 
@@ -124,7 +112,7 @@ const AppChooser: React.FC<{ onDone: () => void }> = ({ onDone }) => {
       <div className='pmc-in' style={{ paddingTop: 28 + top, paddingBottom: 24 + bottom }}>
         <div className='pmc-bd' data-s style={{ ['--d' as string]: 0 }}>
           <span>
-            <img ref={bird} src={`/pm/${look.bird}.png`} alt='' />
+            <img src={`/pm/${look.bird}.png`} alt='' />
             <i aria-hidden='true' />
             PrimoGin
           </span>
