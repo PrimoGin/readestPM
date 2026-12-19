@@ -1,6 +1,6 @@
 // Lucian UX/UI Prompt #216 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#216
 // Lucian UX/UI Prompt #425 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#425
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useEnv } from '@/context/EnvContext';
 import { useKeyDownActions } from '@/hooks/useKeyDownActions';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -8,6 +8,7 @@ import { useThemeStore } from '@/store/themeStore';
 import { openManga } from '@/utils/bridge';
 import { eventDispatcher } from '@/utils/event';
 import { useLookStore } from './lookStore';
+import { welcomeDrawn } from './bootCover';
 import { useShelfGate } from './shelfGate';
 import { markStartup, noteFrame } from './startupLog';
 import './pm.css';
@@ -60,6 +61,7 @@ const AppChooser: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   const { appService } = useEnv();
   const { look } = useLookStore();
   const insets = useThemeStore((state) => state.safeAreaInsets);
+  const rootRef = useRef<HTMLDivElement>(null);
   const [entered, setEntered] = useState(false);
   const [settled, setSettled] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -75,6 +77,7 @@ const AppChooser: React.FC<{ onDone: () => void }> = ({ onDone }) => {
     let even = 0;
     const began = performance.now();
     markStartup('welcome screen shown');
+    welcomeDrawn(rootRef.current);
     const start = (why: string) => {
       markStartup(`welcome entrance started (${why})`);
       setEntered(true);
@@ -140,6 +143,7 @@ const AppChooser: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   const bottom = appService?.hasSafeAreaInset ? (insets?.bottom ?? 0) : 0;
   return (
     <div
+      ref={rootRef}
       className={`pm ux pmc${entered ? ' is-in' : ''}${settled ? ' is-settled' : ''}${leaving ? ' is-out' : ''}`}
       role='dialog'
       aria-modal='true'

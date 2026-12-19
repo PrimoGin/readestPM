@@ -5,6 +5,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { VIENEU_VOICES } from '@/services/tts/providers/vieneu';
 import { VIENEU_MODELS, type VieneuModel } from '@/services/tts/vieneu';
 import { useVieneuStore } from '@/store/vieneuStore';
+import { dropBootCover } from './bootCover';
 import { BirdPicker } from './LookPage';
 import { useLookStore } from './lookStore';
 import { BigButton } from './ui';
@@ -21,6 +22,9 @@ const Welcome: React.FC<{ hasBooks: boolean; onImport: (anchor: HTMLElement) => 
   const { appService } = useEnv();
   const { look, change } = useLookStore();
   const { models, refresh, install, cancelInstall } = useVieneuStore();
+  useEffect(() => {
+    dropBootCover();
+  }, []);
   useEffect(() => {
     void refresh();
   }, [refresh]);

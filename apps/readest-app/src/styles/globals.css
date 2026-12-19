@@ -1885,3 +1885,17 @@
     block-size: auto;
   }
 }
+
+/* readestPM: covers the page in the welcome screen's background while the app
+   starts, so no other colour flashes first (src/pm/bootCover.ts). */
+html[data-pm-boot] {
+  background: var(--pm-boot-color);
+}
+html[data-pm-boot]::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  background: var(--pm-boot);
+  pointer-events: none;
+}
