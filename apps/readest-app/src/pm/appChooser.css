@@ -107,18 +107,24 @@
     color: var(--ux-ink-2);
   }
 
+  /* About a second in all (ENTRANCE_LENGTH in AppChooser.tsx). Only opacity
+     and transforms move, which the phone's graphics chip does on its own. */
   .pmc [data-s] {
     opacity: 0;
     transform: translateY(14px);
     transition:
-      opacity 0.55s var(--ux-ease),
-      transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+      opacity 0.45s var(--ux-ease),
+      transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
     transition-delay: calc(var(--d) * 1ms);
   }
   .pmc .pmc-w > span {
     transform: translateY(105%);
-    transition: transform 0.75s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition: transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
     transition-delay: calc(var(--d) * 1ms);
+  }
+  .pmc:not(.is-settled) [data-s],
+  .pmc:not(.is-settled) .pmc-w > span {
+    will-change: transform, opacity;
   }
   .pmc.is-in [data-s] {
     opacity: 1;
@@ -167,34 +173,41 @@
       0 0 0 1px rgba(255, 255, 255, 0.08) inset,
       0 24px 50px -24px rgba(170, 50, 40, 0.7);
   }
+  /* Soft glows drawn as gradients, the look of a 28px blur without working
+     one out each frame; they drift only after the entrance. */
   .pmc-cd i.b {
     position: absolute;
     z-index: -2;
     border-radius: 50%;
-    filter: blur(28px);
+    background: radial-gradient(closest-side, var(--c) 45%, transparent);
+    will-change: transform;
+  }
+  .pmc.is-settled .pmc-cd i.b {
     animation: pmc-drift 12s ease-in-out infinite alternate;
   }
   .pmc-cd i.b1 {
-    width: 180px;
-    height: 180px;
-    left: -50px;
-    top: -70px;
-    background: rgba(190, 170, 255, 0.65);
+    --c: rgba(190, 170, 255, 0.65);
+    width: 236px;
+    height: 236px;
+    left: -78px;
+    top: -98px;
   }
   .pmc-cd i.b2 {
-    width: 160px;
-    height: 160px;
-    right: -50px;
-    bottom: -80px;
-    background: rgba(80, 230, 200, 0.5);
+    --c: rgba(80, 230, 200, 0.5);
+    width: 216px;
+    height: 216px;
+    right: -78px;
+    bottom: -108px;
+  }
+  .pmc.is-settled .pmc-cd i.b2 {
     animation-duration: 15s;
     animation-delay: -6s;
   }
   .pmc-cd.is-manga i.b1 {
-    background: rgba(255, 170, 200, 0.6);
+    --c: rgba(255, 170, 200, 0.6);
   }
   .pmc-cd.is-manga i.b2 {
-    background: rgba(255, 220, 120, 0.55);
+    --c: rgba(255, 220, 120, 0.55);
   }
   @keyframes pmc-drift {
     0% {
@@ -277,19 +290,22 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    left: -60%;
+    left: 0;
     width: 50%;
     background: linear-gradient(100deg, transparent, rgba(160, 140, 255, 0.45), transparent);
-    transform: skewX(-20deg);
+    /* Moved, not placed: -120% and 260% of its width are -60% and 130% of
+       the button's. */
+    transform: translateX(-120%) skewX(-20deg);
     animation: pmc-shine 3.4s ease-in-out infinite;
+    will-change: transform;
   }
   @keyframes pmc-shine {
     0%,
     62% {
-      left: -60%;
+      transform: translateX(-120%) skewX(-20deg);
     }
     100% {
-      left: 130%;
+      transform: translateX(260%) skewX(-20deg);
     }
   }
   .pmc-cd:active .pmc-go {

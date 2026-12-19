@@ -1,6 +1,6 @@
 // Lucian UX/UI Prompt #216 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#216
 // Lucian UX/UI Prompt #425 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#425
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useEnv } from '@/context/EnvContext';
 import { useKeyDownActions } from '@/hooks/useKeyDownActions';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -10,6 +10,11 @@ import { eventDispatcher } from '@/utils/event';
 import { useLookStore } from './lookStore';
 import './pm.css';
 import './appChooser.css';
+
+// How long to wait at most for the bird picture before the entrance starts,
+// and how long the entrance lasts: the note's delay and its slide.
+const ENTRANCE_WAIT = 400;
+const ENTRANCE_LENGTH = 620 + 500;
 
 const Arrow = () => (
   <svg viewBox='0 0 12 12' aria-hidden='true'>
@@ -26,7 +31,7 @@ const Words: React.FC<{ lines: string[]; start: number }> = ({ lines, start }) =
         <span key={l} className='pmc-ln'>
           {line.split(' ').map((word, w, all) => {
             const d = delay;
-            delay += 70;
+            delay += 45;
             return (
               <React.Fragment key={w}>
                 <span className='pmc-w'>
@@ -51,11 +56,33 @@ const AppChooser: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   const { look } = useLookStore();
   const insets = useThemeStore((state) => state.safeAreaInsets);
   const [entered, setEntered] = useState(false);
+  const [settled, setSettled] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const bird = useRef<HTMLImageElement>(null);
 
+  // The app is still starting when this shows: wait for the bird picture (at
+  // most a moment) and two quiet frames, so the entrance does not drop frames.
+  // The cards' slow glow starts once everything is in place.
   useEffect(() => {
-    const frame = requestAnimationFrame(() => setEntered(true));
-    return () => cancelAnimationFrame(frame);
+    let gone = false;
+    let frame = 0;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const picture = bird.current?.decode?.().catch(() => undefined) ?? Promise.resolve();
+    const wait = new Promise((done) => timers.push(setTimeout(done, ENTRANCE_WAIT)));
+    Promise.race([picture, wait]).then(() => {
+      if (gone) return;
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          setEntered(true);
+          timers.push(setTimeout(() => setSettled(true), ENTRANCE_LENGTH));
+        });
+      });
+    });
+    return () => {
+      gone = true;
+      cancelAnimationFrame(frame);
+      timers.forEach(clearTimeout);
+    };
   }, []);
 
   const leave = () => {
@@ -89,7 +116,7 @@ const AppChooser: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   const bottom = appService?.hasSafeAreaInset ? (insets?.bottom ?? 0) : 0;
   return (
     <div
-      className={`pm ux pmc${entered ? ' is-in' : ''}${leaving ? ' is-out' : ''}`}
+      className={`pm ux pmc${entered ? ' is-in' : ''}${settled ? ' is-settled' : ''}${leaving ? ' is-out' : ''}`}
       role='dialog'
       aria-modal='true'
       aria-label={_('Choose what to read')}
@@ -97,15 +124,15 @@ const AppChooser: React.FC<{ onDone: () => void }> = ({ onDone }) => {
       <div className='pmc-in' style={{ paddingTop: 28 + top, paddingBottom: 24 + bottom }}>
         <div className='pmc-bd' data-s style={{ ['--d' as string]: 0 }}>
           <span>
-            <img src={`/pm/${look.bird}.png`} alt='' />
+            <img ref={bird} src={`/pm/${look.bird}.png`} alt='' />
             <i aria-hidden='true' />
             PrimoGin
           </span>
         </div>
         <h1 className='pmc-h' aria-label={`${_('Welcome to')} ${_("PrimoGin's reading corner")}`}>
-          <Words lines={[_('Welcome to'), _("PrimoGin's reading corner")]} start={180} />
+          <Words lines={[_('Welcome to'), _("PrimoGin's reading corner")]} start={120} />
         </h1>
-        <p className='pmc-p' data-s style={{ ['--d' as string]: 620 }}>
+        <p className='pmc-p' data-s style={{ ['--d' as string]: 380 }}>
           {_('What would you like to read today?')}
         </p>
         <div className='pmc-cards'>
@@ -113,7 +140,7 @@ const AppChooser: React.FC<{ onDone: () => void }> = ({ onDone }) => {
             type='button'
             className='pmc-cd is-book'
             data-s
-            style={{ ['--d' as string]: 760 }}
+            style={{ ['--d' as string]: 460 }}
             onPointerMove={follow}
             onClick={openBooks}
           >
@@ -133,7 +160,7 @@ const AppChooser: React.FC<{ onDone: () => void }> = ({ onDone }) => {
             type='button'
             className='pmc-cd is-manga'
             data-s
-            style={{ ['--d' as string]: 900 }}
+            style={{ ['--d' as string]: 540 }}
             onPointerMove={follow}
             onClick={openMangaPart}
           >
@@ -150,7 +177,7 @@ const AppChooser: React.FC<{ onDone: () => void }> = ({ onDone }) => {
             </span>
           </button>
         </div>
-        <p className='pmc-note' data-s style={{ ['--d' as string]: 1040 }}>
+        <p className='pmc-note' data-s style={{ ['--d' as string]: 620 }}>
           {_('The open-book button in the Library also opens readestPMG')}
         </p>
       </div>
