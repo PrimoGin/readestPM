@@ -73,7 +73,7 @@ const report = () => {
   lines.push(
     `page busy (tasks over ${LONG_TASK} ms): ${busy.length}, ${Math.round(total)} ms in all`,
   );
-  for (const [begin, length] of busy.slice(0, 12))
+  for (const [begin, length] of busy.slice(0, 40))
     lines.push(`${at(page + begin)}  busy for ${Math.round(length)} ms`);
   lines.push(
     `welcome frames: ${frames.count}, over ${LONG_FRAME} ms: ${frames.long}, longest ${Math.round(frames.longest)} ms`,

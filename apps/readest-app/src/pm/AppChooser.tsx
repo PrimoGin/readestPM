@@ -8,6 +8,7 @@ import { useThemeStore } from '@/store/themeStore';
 import { openManga } from '@/utils/bridge';
 import { eventDispatcher } from '@/utils/event';
 import { useLookStore } from './lookStore';
+import { useShelfGate } from './shelfGate';
 import { markStartup, noteFrame } from './startupLog';
 import './pm.css';
 import './appChooser.css';
@@ -80,6 +81,7 @@ const AppChooser: React.FC<{ onDone: () => void }> = ({ onDone }) => {
       timer = setTimeout(() => {
         markStartup('welcome entrance done');
         setSettled(true);
+        useShelfGate.getState().release();
       }, ENTRANCE_LENGTH);
     };
     // Frames are also counted through the entrance, for the startup log.
@@ -107,6 +109,7 @@ const AppChooser: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   }, []);
 
   const leave = () => {
+    useShelfGate.getState().release();
     setLeaving(true);
     setTimeout(onDone, 250);
   };

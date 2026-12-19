@@ -141,6 +141,7 @@ import ImportPastedTextDialog from './components/ImportPastedTextDialog';
 import { moveBookVoice } from '@/pm/bookVoices';
 import NovelBar from '@/pm/NovelBar';
 import PmShell from '@/pm/PmShell';
+import { useShelfGate } from '@/pm/shelfGate';
 import { looksLikeNovel } from '@/services/novel/chapterList';
 import { novelSourceOf } from '@/services/novel/novelRecord';
 import NowPlayingBar from './components/NowPlayingBar';
@@ -2084,7 +2085,9 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     return <div className={clsx('full-height bg-base-200', isWebPwa && 'fixed inset-0')} />;
   }
 
-  const showBookshelf = libraryLoaded || libraryBooks.length > 0;
+  // Built once the welcome screen has played, see pm/shelfGate.ts.
+  const shelfHeld = useShelfGate((state) => state.held);
+  const showBookshelf = !shelfHeld && (libraryLoaded || libraryBooks.length > 0);
 
   const isDetailsPinned = !!settings.libraryBookDetailsPinned && canPinDetails;
   const handleToggleDetailsPin = (keep?: Book) => {
