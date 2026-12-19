@@ -60,6 +60,8 @@ Phần manga không chép mã Mihon vào repo: `apps/readest-app/src-tauri/manga
 
 ### Việc còn mở (theo thứ tự nên làm)
 
+0. **Đã sửa, chưa build (19/12):** bỏ nguồn dự phòng `nano-v1` của giọng Nhẹ trong `crates/vieneu-tts/src/install.rs` (release `nano-v1` anh đã xoá 16/12, link chết). Giọng Nhẹ giờ chỉ tải từ `voices-v1` (các file `nano-*` là bản 8-bit do repo này tạo, nên không có nguồn nào khác trùng mã SHA-256). **Vì vậy không được xoá `voices-v1`.** Có trên `wip-1.4` và `feat/manga`; vào bản chính thức ở lần build sau. Cũng 19/12: anh xem repo vuisme/VieNeu-TTS-Rust (Turbo v3 chạy ONNX), quyết bỏ qua vì không giúp xuất MP3 nhanh hơn trên máy.
+
 1. **Chờ anh Sơn thử bản `test`:** tải lại một chương manga đang có dấu "!". Nếu được thì lỗi tải chương xong. Nếu vẫn lỗi thì app giờ hiện câu lỗi (ví dụ "Chương chưa đủ ảnh (x/y trang), chưa lưu được" hoặc "Không lưu được trang ..."): xin anh ảnh chụp câu đó và file "Chia sẻ ghi chép sự cố" (readestPMG > Thêm > Cài đặt > Nâng cao).
 2. **Chưa thử trên máy trong bản gộp:** đọc giọng trực tiếp và xuất MP3 (bộ công cụ build đã nâng lên Gradle 9/AGP 9/Kotlin 2.5 cho phần manga, mới chỉ qua biên dịch và test); màn chào và 2 nút chuyển readestPM/readestPMG; cài và chạy extension Mihon trong app gộp; chế độ sáng/tối (lớp App của Mihon làm Application cho cả app).
 3. **Truyện Hàn dạng cuộn dài hiện bé:** đã trả lời anh, chọn kiểu đọc "Cuộc dọc" (Mihon dịch sai, đúng là Cuộn dọc) ở readestPMG > Cài đặt > Trình đọc > Kiểu đọc mặc định, hoặc chỉnh riêng từng truyện. Chưa sửa code gì.
