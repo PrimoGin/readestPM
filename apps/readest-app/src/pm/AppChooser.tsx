@@ -102,10 +102,7 @@ const AppChooser: React.FC<{ onDone: () => void }> = ({ onDone }) => {
             PrimoGin
           </span>
         </div>
-        <h1
-          className='pmc-h'
-          aria-label={`${_('Welcome to')} ${_("PrimoGin's reading corner")}`}
-        >
+        <h1 className='pmc-h' aria-label={`${_('Welcome to')} ${_("PrimoGin's reading corner")}`}>
           <Words lines={[_('Welcome to'), _("PrimoGin's reading corner")]} start={180} />
         </h1>
         <p className='pmc-p' data-s style={{ ['--d' as string]: 620 }}>

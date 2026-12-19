@@ -23,8 +23,7 @@
     z-index: 60;
     overflow-y: auto;
     background:
-      radial-gradient(120% 55% at 50% 0%, var(--ux-accent-soft), transparent 60%),
-      var(--ux-page);
+      radial-gradient(120% 55% at 50% 0%, var(--ux-accent-soft), transparent 60%), var(--ux-page);
     color: var(--ux-ink);
     -webkit-tap-highlight-color: transparent;
     transition: opacity 0.25s var(--ux-ease);
