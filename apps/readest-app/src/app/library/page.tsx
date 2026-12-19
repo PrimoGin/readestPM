@@ -329,6 +329,8 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   // immediately. This prevents `showBookshelf` from briefly being false on
   // remount, which used to flash a placeholder before `initLibrary` finished.
   const [libraryLoaded, setLibraryLoaded] = useState(() => libraryBooks.length > 0);
+  // The bookshelf is built once the welcome screen has played, see pm/shelfGate.ts.
+  const shelfHeld = useShelfGate((state) => state.held);
   const [isSelectMode, setIsSelectMode] = useState(false);
   const [isSelectAll, setIsSelectAll] = useState(false);
   const [isSelectNone, setIsSelectNone] = useState(false);
@@ -2085,8 +2087,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     return <div className={clsx('full-height bg-base-200', isWebPwa && 'fixed inset-0')} />;
   }
 
-  // Built once the welcome screen has played, see pm/shelfGate.ts.
-  const shelfHeld = useShelfGate((state) => state.held);
   const showBookshelf = !shelfHeld && (libraryLoaded || libraryBooks.length > 0);
 
   const isDetailsPinned = !!settings.libraryBookDetailsPinned && canPinDetails;
