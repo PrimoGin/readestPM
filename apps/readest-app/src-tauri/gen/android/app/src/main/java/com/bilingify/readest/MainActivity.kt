@@ -83,6 +83,8 @@ class MainActivity : TauriActivity(), KeyDownInterceptor {
 
     override fun onWebViewCreate(webView: WebView) {
         wv = webView
+        if (StartupTimes.webView == 0L) StartupTimes.webView = System.currentTimeMillis()
+        webView.addJavascriptInterface(StartupTimes, "pmStartup")
         // requestFocus() out of touch mode (after a hardware page-turn key)
         // otherwise focuses the page's first focusable node, the a11y skip link
         // at the section start, and scrolls the reader there on every wake (#6967).
@@ -332,6 +334,7 @@ class MainActivity : TauriActivity(), KeyDownInterceptor {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (StartupTimes.activity == 0L) StartupTimes.activity = System.currentTimeMillis()
         // The manifest theme's dark window background shows until the WebView exists;
         // on e-ink that dark-to-white flip is a full-panel flash (#7346).
         if (isEinkDevice()) setTheme(R.style.Theme_readest_Eink)

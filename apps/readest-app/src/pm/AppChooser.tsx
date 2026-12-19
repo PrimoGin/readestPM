@@ -8,6 +8,7 @@ import { useThemeStore } from '@/store/themeStore';
 import { openManga } from '@/utils/bridge';
 import { eventDispatcher } from '@/utils/event';
 import { useLookStore } from './lookStore';
+import { markStartup, noteFrame } from './startupLog';
 import './pm.css';
 import './appChooser.css';
 
@@ -72,15 +73,31 @@ const AppChooser: React.FC<{ onDone: () => void }> = ({ onDone }) => {
     let previous = 0;
     let even = 0;
     const began = performance.now();
-    const start = () => {
+    markStartup('welcome screen shown');
+    const start = (why: string) => {
+      markStartup(`welcome entrance started (${why})`);
       setEntered(true);
-      timer = setTimeout(() => setSettled(true), ENTRANCE_LENGTH);
+      timer = setTimeout(() => {
+        markStartup('welcome entrance done');
+        setSettled(true);
+      }, ENTRANCE_LENGTH);
+    };
+    // Frames are also counted through the entrance, for the startup log.
+    const count = (now: number) => {
+      if (previous) noteFrame(now - previous);
+      previous = now;
+      if (now - began < QUIET_WAIT + ENTRANCE_LENGTH) frame = requestAnimationFrame(count);
     };
     const watch = (now: number) => {
-      if (previous) even = now - previous <= EVEN_FRAME ? even + 1 : 0;
+      if (previous) {
+        noteFrame(now - previous);
+        even = now - previous <= EVEN_FRAME ? even + 1 : 0;
+      }
       previous = now;
-      if (even >= EVEN_FRAMES || now - began >= QUIET_WAIT) start();
-      else frame = requestAnimationFrame(watch);
+      if (even >= EVEN_FRAMES || now - began >= QUIET_WAIT) {
+        start(even >= EVEN_FRAMES ? 'frames even' : 'waited the longest');
+        frame = requestAnimationFrame(count);
+      } else frame = requestAnimationFrame(watch);
     };
     frame = requestAnimationFrame(watch);
     return () => {

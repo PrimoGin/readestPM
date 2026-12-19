@@ -18,12 +18,15 @@ import { useLook } from './useLook';
 import VoicesTab from './VoicesTab';
 import Welcome from './Welcome';
 import AppChooser from './AppChooser';
+import { markStartup } from './startupLog';
 
 // What the tabs over the bookshelf offer books from.
 const usableBooks = (books: Book[]) =>
   books
     .filter((book) => !book.deletedAt && !isAudiobook(book) && (book.downloadedAt || book.filePath))
     .sort((a, b) => b.updatedAt - a.updatedAt);
+
+const UPDATE_CHECK_DELAY = 60_000;
 
 const SCREENS: PmTab[] = ['voices', 'export', 'settings'];
 
@@ -63,9 +66,22 @@ const PmShell: React.FC<{
 
   useEffect(() => {
     if (!isAndroid) return;
-    void check(true);
     return watch();
-  }, [isAndroid, check, watch]);
+  }, [isAndroid, watch]);
+
+  // Not while the app starts: a minute later, when it has nothing else to do.
+  useEffect(() => {
+    if (!isAndroid) return;
+    const timer = setTimeout(() => {
+      markStartup('update check');
+      void check(true);
+    }, UPDATE_CHECK_DELAY);
+    return () => clearTimeout(timer);
+  }, [isAndroid, check]);
+
+  useEffect(() => {
+    if (booksLoaded) markStartup('books loaded');
+  }, [booksLoaded]);
 
   // The update that was downloaded is installed by now; its file can go.
   useEffect(() => {

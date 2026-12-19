@@ -3461,5 +3461,9 @@
   "Read books": "Vào đọc sách",
   "Comics and manga, from your files or online sources": "Truyện tranh, manga từ máy hoặc nguồn online",
   "Read manga": "Vào đọc truyện",
-  "The open-book button in the Library also opens readestPMG": "Nút hình sách mở ở Thư viện cũng mở được readestPMG"
+  "The open-book button in the Library also opens readestPMG": "Nút hình sách mở ở Thư viện cũng mở được readestPMG",
+  "Startup Log": "Nhật ký khởi động",
+  "Copy how the last starts went, to send for checking": "Sao chép thông tin vài lần mở app gần nhất để gửi kiểm tra",
+  "Copied {{count}} starts_other": "Đã sao chép {{count}} lần mở app",
+  "Could not copy": "Không sao chép được"
 }
