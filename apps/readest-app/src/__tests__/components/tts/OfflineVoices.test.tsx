@@ -95,6 +95,8 @@ describe('OfflineVoices', () => {
   });
 
   test('measures the phone and judges the result', async () => {
+    // A phone with 6 cores, whatever the machine running the test has.
+    const cores = vi.spyOn(navigator, 'hardwareConcurrency', 'get').mockReturnValue(6);
     native.status = { ...native.status, installed: true, bytes: 251e6 };
     native.measure.mockImplementation(
       async (_m: string, _v: string, onResult: (r: object) => void) => {
@@ -107,6 +109,7 @@ describe('OfflineVoices', () => {
     await act(async () => fireEvent.click(screen.getAllByLabelText('Start Speed Test')[1]!));
     expect(screen.getAllByText('3.4×')).toHaveLength(2);
     expect(screen.getByText(/^Fast enough/)).toBeTruthy();
+    cores.mockRestore();
   });
 
   test('tries more threads on a phone with more cores', async () => {
