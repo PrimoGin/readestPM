@@ -22,6 +22,11 @@ const LONG_FRAME = 40;
 
 const marks: [string, number][] = [];
 const busy: [number, number][] = [];
+// Long animation frames with the scripts that ran in them, where the WebView
+// reports them (Chromium 123 and later).
+type Script = { what: string; length: number };
+const slowFrames: { start: number; length: number; scripts: Script[] }[] = [];
+let framesReported: boolean | undefined;
 const frames = { count: 0, long: 0, longest: 0 };
 let written = false;
 
@@ -75,6 +80,15 @@ const report = () => {
   );
   for (const [begin, length] of busy.slice(0, 40))
     lines.push(`${at(page + begin)}  busy for ${Math.round(length)} ms`);
+  if (!framesReported) lines.push('slow frames: this WebView does not say which code ran');
+  else {
+    lines.push(`slow frames with the code in them: ${slowFrames.length}`);
+    for (const frame of slowFrames.slice(0, 25)) {
+      lines.push(`${at(page + frame.start)}  frame ${Math.round(frame.length)} ms`);
+      for (const script of frame.scripts)
+        lines.push(`            ${Math.round(script.length)} ms  ${script.what}`);
+    }
+  }
   lines.push(
     `welcome frames: ${frames.count}, over ${LONG_FRAME} ms: ${frames.long}, longest ${Math.round(frames.longest)} ms`,
   );
@@ -110,6 +124,31 @@ if (typeof window !== 'undefined' && typeof performance !== 'undefined') {
     }).observe({ type: 'longtask', buffered: true });
   } catch {
     // Not every WebView reports long tasks.
+  }
+  try {
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        const scripts = ((entry as { scripts?: Record<string, unknown>[] }).scripts ?? [])
+          .map((s) => {
+            const file =
+              String(s['sourceURL'] ?? '')
+                .split('/')
+                .pop() ?? '';
+            const name = String(s['sourceFunctionName'] ?? '');
+            const where = file ? ` ${file}:${s['sourceCharPosition'] ?? '?'}` : '';
+            return {
+              what: `${s['invoker'] ?? s['name'] ?? '?'}${name ? ` → ${name}` : ''}${where}`,
+              length: Number(s['duration'] ?? 0),
+            };
+          })
+          .sort((a, b) => b.length - a.length)
+          .slice(0, 3);
+        slowFrames.push({ start: entry.startTime, length: entry.duration, scripts });
+      }
+    }).observe({ type: 'long-animation-frame', buffered: true });
+    framesReported = PerformanceObserver.supportedEntryTypes?.includes('long-animation-frame');
+  } catch {
+    framesReported = false;
   }
   if (useSettingsStore.getState().settings) markStartup('settings loaded');
   else {

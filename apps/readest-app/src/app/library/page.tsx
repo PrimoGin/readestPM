@@ -142,6 +142,7 @@ import { moveBookVoice } from '@/pm/bookVoices';
 import NovelBar from '@/pm/NovelBar';
 import PmShell from '@/pm/PmShell';
 import { useShelfGate } from '@/pm/shelfGate';
+import { markStartup } from '@/pm/startupLog';
 import { looksLikeNovel } from '@/services/novel/chapterList';
 import { novelSourceOf } from '@/services/novel/novelRecord';
 import NowPlayingBar from './components/NowPlayingBar';
@@ -814,6 +815,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     const initLibrary = async () => {
       const appService = await envConfig.getAppService();
       const settings = await appService.loadSettings();
+      markStartup('library: settings read');
       setSettings(settings);
 
       // Re-grant fs_scope / asset_protocol_scope for every external
@@ -833,6 +835,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
 
       // Reuse the library from the store when we return from the reader
       let library = hasCachedLibrary ? libraryBooks : await appService.loadLibraryBooks();
+      markStartup(`library: ${library.length} books read`);
       try {
         library = await recoverBookshelfGroupChanges(envConfig, library);
       } catch (error) {
@@ -866,6 +869,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
       // do we commit it.
       if (!hasCachedLibrary || library !== libraryBooks) {
         setLibrary(library);
+        markStartup('library: shelves grouped');
       }
       setLibraryLoaded(true);
       if (loadingTimeout) clearTimeout(loadingTimeout);
