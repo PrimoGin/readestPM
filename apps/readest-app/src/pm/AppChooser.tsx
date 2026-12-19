@@ -11,6 +11,11 @@ import { useLookStore } from './lookStore';
 import './pm.css';
 import './appChooser.css';
 
+// Frames that come within EVEN_FRAME ms of each other (60 a second or more),
+// so many in a row, mean the phone has time to draw the entrance.
+const EVEN_FRAME = 20;
+const EVEN_FRAMES = 12;
+const QUIET_WAIT = 1500;
 // How long the entrance lasts: the note's delay and its slide.
 const ENTRANCE_LENGTH = 620 + 500;
 
@@ -57,16 +62,27 @@ const AppChooser: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   const [settled, setSettled] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
-  // The entrance starts on the first frames; the cards' glow and shine only
+  // The app is still starting while this shows, and a busy phone draws only
+  // every other frame. So the entrance waits until frames come evenly for a
+  // moment (at most QUIET_WAIT), then plays; the cards' glow and shine start
   // once everything is in place, so each card slides in as one flat picture.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => {
-        setEntered(true);
-        timer = setTimeout(() => setSettled(true), ENTRANCE_LENGTH);
-      });
-    });
+    let frame = 0;
+    let previous = 0;
+    let even = 0;
+    const began = performance.now();
+    const start = () => {
+      setEntered(true);
+      timer = setTimeout(() => setSettled(true), ENTRANCE_LENGTH);
+    };
+    const watch = (now: number) => {
+      if (previous) even = now - previous <= EVEN_FRAME ? even + 1 : 0;
+      previous = now;
+      if (even >= EVEN_FRAMES || now - began >= QUIET_WAIT) start();
+      else frame = requestAnimationFrame(watch);
+    };
+    frame = requestAnimationFrame(watch);
     return () => {
       cancelAnimationFrame(frame);
       clearTimeout(timer);
