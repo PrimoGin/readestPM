@@ -1,8 +1,74 @@
-# HANDOFF: readestPM 1.4.9
+# HANDOFF: readestPM 1.4.9 + phần manga readestPMG (đang thử)
 
-Cập nhật: 17/12/2026 tối. Bản đã phát hành mới nhất là **1.4.9**, release `readestpm-v1.4.9-16` (17/12/2026 21:53, cùng gói, cùng khoá), chưa thử trên máy anh Sơn; nội dung ở mục "Trong 1.4.9" dưới. 1.4.8 (`readestpm-v1.4.8-15`) cũng chưa thử đủ. 1.4.7 (`readestpm-v1.4.7-14`) cũng chưa thử. 1.4.6 (`readestpm-v1.4.6-13`) đã cài và đo trên máy anh. Phiên sau làm tiếp trên nhánh `wip-1.4` của repo `PrimoGin/readestPM`. File này viết để một phiên Claude mới, không có ngữ cảnh gì, làm tiếp được.
+Cập nhật: 19/12/2026. Anh Sơn chuyển việc này sang Claude chat thường. File này viết để một phiên Claude mới, không có lịch sử trò chuyện, làm tiếp được. **Đọc hết mục "Bắt đầu ở đây" trước, rồi mới đọc các mục chi tiết bên dưới.** Các mục dưới là nhật ký theo ngày; anh Sơn dặn giữ nguyên, không rút gọn.
 
-## Đọc trước tiên
+## Bắt đầu ở đây (19/12/2026)
+
+### Repo và các nhánh
+
+Repo `PrimoGin/readestPM` (công khai). App Android riêng của anh Sơn, dựa trên `readest/readest` (Next.js + Tauri v2), thêm giọng đọc tiếng Việt offline và xuất sách thành MP3.
+
+| Nhánh | Là gì | Trạng thái |
+|---|---|---|
+| `wip-1.4` | Nhánh làm việc chính. Code ở đây trước. | Bằng bản chính thức 1.4.9 + các commit tài liệu. |
+| `feat/vieneu-turbo` | Nhánh phát hành. Đẩy lên là Actions build và đăng bản chính thức. | 1.4.9. Chỉ đẩy khi anh nói "build". |
+| `feat/manga` | `wip-1.4` + phần đọc manga readestPMG (ghép Mihon). | Đang thử, chưa gộp vào `wip-1.4`, `main` hay `feat/vieneu-turbo`. |
+| `test/manga` | Nhánh chỉ để kích hoạt bản thử manga. | Bằng `feat/manga` + 1 commit rỗng `[test-apk]`. Được đẩy đè. |
+| `main` | Không có phần làm riêng. | Không đụng. |
+
+Commit trên `wip-1.4` mà cũng cần có ở `feat/manga` (như HANDOFF.md) thì cherry-pick sang. Commit chỉ sửa tài liệu thêm `[skip ci]`.
+
+### Các bản trên GitHub Releases
+
+- **Bản chính thức mới nhất: `readestpm-v1.4.9-16`** (`readestPM-arm64.apk`, khoảng 100 MB). Trình cập nhật trong app (`src/pm/appUpdate.ts`) chỉ nhận tag dạng `readestpm-v<bản>-<số build>`, bỏ qua bản nháp và pre-release.
+- **Bản thử manga: pre-release tag `test`** (`readestPM-manga-test-arm64.apk`, khoảng 134 MB). Mỗi lần build thử ghi đè release và tag này. Bản hiện có (18/12 22:42, từ `feat/manga` 247f831b2) có: màn chào chọn readestPM/readestPMG, nút chuyển qua lại, sửa http, sửa lưu chương trong 卓易通. Cùng gói, cùng khoá nên cài đè lên 1.4.9 được; lấy số build 16 nên app không đòi cập nhật ngược.
+- `voices-v1` (pre-release): kho giọng app tải về (`install.rs`, MIRROR). **Không xoá.**
+- Các bản chính thức 1.0 đến 1.4.8: giữ (repo công khai, lưu miễn phí; anh Sơn quyết 17/12).
+- `mp3-v0.12.26-2` đến `-5`: app "Readest MP3" đầu tiên, không gì dùng. Chờ anh quyết có xoá không.
+- 3 tag sót `readestpm-manga-test-10`, `-12`, `-13`: anh đã xoá release, tag còn. Nên xoá (tab Tags > ba chấm > Delete tag).
+
+### Quy tắc làm việc với anh Sơn (bắt buộc)
+
+- Viết bằng tiếng Việt, gọn, xưng "em", gọi "anh".
+- Mọi câu hỏi, mọi ý định sửa: bàn với anh trước. Anh đồng ý mới code.
+- **Chỉ build khi anh nói "build".** Với bản chính thức: build = đẩy lên `feat/vieneu-turbo`. Với bản thử manga: build = đẩy `test/manga` có commit `[test-apk]` ở đầu.
+- Giữ nguyên gói `com.primogin.readest` và khoá ký (secret `ANDROID_SIGNING_KEY`) để bản mới cài đè bản cũ.
+- Không bao giờ commit file `.jks`, `keystore.properties` hay mật khẩu.
+- Không thêm thứ anh không yêu cầu. Ý tưởng riêng thì đề xuất, chờ anh chọn.
+- Không tự xoá hay sửa release, tag. Phiên Claude trên claude.ai không được tạo, sửa, xoá release và tag qua API GitHub (trả 403); workflow trong Actions thì làm được. Việc xoá release, tag cũ thì anh tự làm trên trang GitHub.
+- Sau mỗi phiên, cập nhật HANDOFF.md này (commit `[skip ci]`).
+
+### Máy của anh Sơn
+
+Huawei Mate 80 RS Ultimate, HarmonyOS 7. APK Android arm64 chạy qua **卓易通** (lớp chạy app Android của Huawei, tiếng Anh DroiTong). Mọi thứ phải chạy được trong 卓易通. Hai giới hạn đã biết của 卓易通:
+- Khi tắt màn hình, HarmonyOS bóp cả 卓易通 (chậm khoảng 15 lần). Xuất MP3 lúc tắt màn hình chỉ chạy khi có âm thanh nền (Mưa/Sóng biển); đọc trực tiếp giọng Nhẹ bị khựng. Không chỉnh được pin cho 卓易通, không app nào chỉnh hộ. Anh chọn giữ như cũ: xuất MP3 lúc sáng màn hình rồi nghe file.
+- App không đổi tên file được qua bộ chọn thư mục (SAF). Đã gặp ở phần tải chương manga, đã sửa bằng cách chép sang file mới (xem mục manga). Nếu sau này có chức năng nào khác đổi tên file trên bộ nhớ chung, nhớ lỗi này.
+
+### Cách build
+
+**Bản chính thức** (sau khi anh nói "build"): sửa `PM_VERSION` trong `.github/workflows/build-apk.yml`, thêm ghi chú ở đầu `.github/readestpm-notes.md`, commit trên `wip-1.4`, rồi `git push origin wip-1.4:feat/vieneu-turbo`. Workflow "Build readestPM" đăng release `readestpm-v<PM_VERSION>-<số lần chạy>`. Chi tiết ở mục "Phát hành một bản mới" và mục 4 "Build và ký APK". Lưu ý: `build-apk.yml` **chưa** có phần manga.
+
+**Bản thử manga** (sau khi anh nói "build"):
+```sh
+git checkout -B test/manga feat/manga
+git commit --allow-empty -m "Manga test build: <nội dung> [test-apk]"
+git push -f origin test/manga
+```
+Workflow `.github/workflows/test-manga.yml` chạy khi đẩy `test/manga`; chỉ ra release khi commit đầu có `[test-apk]` (commit đầu có `[skip ci]` thì không chạy). Khoảng 20 phút. Ký bằng khoá thật, xoá rồi tạo lại pre-release `test`. Tải APK để kiểm: `gh api -H "Accept: application/octet-stream" repos/PrimoGin/readestPM/releases/assets/<id>` (`gh release download` hỏng ở môi trường Claude vì GraphQL bị chặn).
+
+Phần manga không chép mã Mihon vào repo: `apps/readest-app/src-tauri/manga/mihon.lock` ghi commit Mihon cố định (e432937, bản 0.21.3); `manga/prepare.sh` tải về `manga/mihon/` (gitignore), chép `manga/overlay/` và chạy `manga/patch_mihon.py`. Mọi sửa phần manga làm trong `overlay/` hoặc `patch_mihon.py` (mỗi chỗ sửa kiểm tra đoạn gốc còn đó, đổi bản Mihon mà lệch thì báo lỗi ngay). Cần Java 21, NDK 29, Gradle 9.9.4, AGP 9.5.3, Kotlin 2.5.0.
+
+### Việc còn mở (theo thứ tự nên làm)
+
+1. **Chờ anh Sơn thử bản `test`:** tải lại một chương manga đang có dấu "!". Nếu được thì lỗi tải chương xong. Nếu vẫn lỗi thì app giờ hiện câu lỗi (ví dụ "Chương chưa đủ ảnh (x/y trang), chưa lưu được" hoặc "Không lưu được trang ..."): xin anh ảnh chụp câu đó và file "Chia sẻ ghi chép sự cố" (readestPMG > Thêm > Cài đặt > Nâng cao).
+2. **Chưa thử trên máy trong bản gộp:** đọc giọng trực tiếp và xuất MP3 (bộ công cụ build đã nâng lên Gradle 9/AGP 9/Kotlin 2.5 cho phần manga, mới chỉ qua biên dịch và test); màn chào và 2 nút chuyển readestPM/readestPMG; cài và chạy extension Mihon trong app gộp; chế độ sáng/tối (lớp App của Mihon làm Application cho cả app).
+3. **Truyện Hàn dạng cuộn dài hiện bé:** đã trả lời anh, chọn kiểu đọc "Cuộc dọc" (Mihon dịch sai, đúng là Cuộn dọc) ở readestPMG > Cài đặt > Trình đọc > Kiểu đọc mặc định, hoặc chỉnh riêng từng truyện. Chưa sửa code gì.
+4. **Gộp manga vào bản chính thức (ra khoảng 1.5.0): chỉ khi anh Sơn nói.** Khi làm: gộp `feat/manga` vào `wip-1.4`, thêm vào `build-apk.yml` các bước giống `test-manga.yml` (`manga/prepare.sh`, Java 21, NDK 29), nâng `PM_VERSION`, rồi chờ "build".
+5. **Đổi bộ icon cho đồng bộ** (anh dặn 18/12, để bản sau): hỏi anh phạm vi trước (icon app, nút sách mở, nút readestPM/readestPMG, hay cả thanh icon).
+6. Chờ anh quyết: xoá 3 tag test sót; xoá 4 release `mp3-v0.12.26-*`; xoá 5 nhánh cũ (`bench/voices`, `trial/zerotts`, `trial/zerotts-audio`, `voices-notes`, `feat/export-mp3`); gộp 2 cài đặt ở Hàng chờ thành "Khi tắt màn hình"; cho `vieneu-engine.yml` chỉ chạy khi bấm tay (mục "Đề xuất tinh gọn").
+7. **App .hap cho HarmonyOS: đang gác lại** đến khi anh nhắc (vướng tài khoản Huawei Developer; xem "Việc còn mở" mục 3).
+
+## Chi tiết (đọc sau mục "Bắt đầu ở đây")
 
 ### Quy ước với anh Sơn
 
@@ -39,7 +105,7 @@ Cập nhật: 17/12/2026 tối. Bản đã phát hành mới nhất là **1.4.9*
 2. APK cũ và bộ nhớ GitHub. Anh Sơn quyết (17/12/2026): **giữ mọi release** vì repo công khai nên lưu miễn phí. Chỉ khi bộ nhớ GitHub Actions đầy (như repo readerPM bị) mới xoá artifact. Build APK không tạo artifact; chỉ workflow `vieneu-engine.yml` lưu file "speech" khoảng 4 MB mỗi lần (giữ 90 ngày). Ngày 17/12/2026 đã xoá theo lời anh 12 artifact đọc thử ("speech" và "zerotts-trial"). Anh chọn cho app tự xoá APK cập nhật trên máy: làm trong 1.4.7 (xem dưới).
 3. **App .hap cho HarmonyOS 7 (đang gác lại).** Anh Sơn muốn có readestPM bản .hap chạy thẳng trên HarmonyOS. Đề xuất đã bàn: trước tiên làm một .hap thử nhỏ có ký và cài lên máy; nếu được thì vỏ ArkTS + ArkWeb chứa giao diện web của Readest, phần TTS và xuất MP3 viết lại bằng code gốc (chọn cách này thay vì Tauri trên HarmonyOS). Vướng: anh chưa có tài khoản Huawei Developer; trang Trung Quốc cần CMND và thẻ ngân hàng Trung Quốc, công cụ cài ngoài (小白调试助手) vẫn cần đăng nhập tài khoản nhà phát triển; trang quốc tế dùng hộ chiếu nhưng chưa chắc chứng chỉ của nó dùng được trên máy bản Trung Quốc. Anh dùng Windows. Ngày 17/12/2026 anh chọn giữ APK qua 卓易通; chỉ bàn lại khi anh nhắc.
 
-### Đọc manga, phần readestPMG (18/12/2026: đã có bản thử, chờ anh Sơn cài thử; chưa phát hành thật)
+### Đọc manga, phần readestPMG (nhật ký 18/12/2026; bản thử ở pre-release `test`, chưa phát hành thật)
 
 Anh Sơn muốn thêm đọc manga, tham khảo Mihon (github.com/mihonapp/mihon, Kotlin, Apache-2.0). Mihon có: nguồn trên máy (thư mục ảnh, ZIP/CBZ, RAR/CBR, 7Z/CB7, EPUB), nguồn online qua extension (mỗi extension là một APK Kotlin Mihon nạp vào app; repo extension là của bên thứ ba như keiyoushi, phần lớn lấy từ các trang đăng lại), các kiểu đọc (lật trang trái sang phải, phải sang trái, dọc, webtoon cuộn liền), thư viện có danh mục, theo dõi AniList/MAL..., tự kiểm tra chương mới, tải chương.
 readestPM (Readest gốc) đã có sẵn: mở CBZ và ZIP chỉ chứa ảnh (`src/libs/document.ts`), Chế độ webtoon, Trang từ phải sang trái, hai trang, phóng to, vừa chiều rộng (`ViewMenu.tsx`), gom theo bộ truyện, thư viện OPDS có phát từng trang OPDS-PSE (`src/services/opds/pseStream.ts`, dùng cho Komga/Kavita/Suwayomi). Chưa có: CBR/CB7, thư mục ảnh, nguồn online kiểu extension, danh sách chương theo bộ, theo dõi, tự cập nhật chương.
