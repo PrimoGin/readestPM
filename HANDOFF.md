@@ -1,6 +1,49 @@
 # HANDOFF: readestPM 1.4.9 + phần manga readestPMG (đang thử)
 
-Cập nhật: 19/12/2026. Anh Sơn chuyển việc này sang Claude chat thường. File này viết để một phiên Claude mới, không có lịch sử trò chuyện, làm tiếp được. **Đọc hết mục "Bắt đầu ở đây" trước, rồi mới đọc các mục chi tiết bên dưới.** Các mục dưới là nhật ký theo ngày; anh Sơn dặn giữ nguyên, không rút gọn.
+Cập nhật: 21/12/2026 06:50 (anh Sơn chuyển tiếp sang Claude Duet; đọc mục "Tiếp tục ở đây" ngay dưới trước). Trước đó 19/12/2026: anh Sơn chuyển việc này sang Claude chat thường. File này viết để một phiên Claude mới, không có lịch sử trò chuyện, làm tiếp được. **Đọc hết mục "Bắt đầu ở đây" trước, rồi mới đọc các mục chi tiết bên dưới.** Các mục dưới là nhật ký theo ngày; anh Sơn dặn giữ nguyên, không rút gọn.
+
+## Tiếp tục ở đây (21/12/2026 06:50, chuyển sang Claude Duet)
+
+Tóm tắt để phiên mới bắt tay ngay. Chi tiết từng bước nằm trong nhật ký dài ở mục "Việc còn mở", gạch đầu dòng 0 (đoạn **Sách nói online**).
+
+**Trạng thái nhánh lúc chuyển:**
+- `feat/manga` @ 5d1c200, `wip-1.4` @ d297c31; cả hai đã đẩy, bộ kiểm tra đầy đủ qua (19.467 bài).
+- `test/manga` @ d106a4e: đây là bản thử đang có trên pre-release `test` (run 50622889017, phát hành 20/12 19:24, asset 910560240).
+
+**Đã làm trên `feat/manga` nhưng CHƯA build:** 4 commit 05c9654, f4e72a2, f898917 (cộng các commit HANDOFF). Anh dặn gom tất cả vào **một** lần build.
+1. **Chọn chương trong trình phát:**
+   - `openOpdsAudiobook.ts` dựng mỗi tệp thành một chương (`opdsTrackChapters`), nên trình phát hiện nút "Chương".
+   - `PlayerView.tsx`: danh sách chương đánh số, hiện 2 dòng, tự cuộn tới chương đang nghe.
+2. **Bìa archive.org nét hơn:** lấy ảnh người đăng tải lên (lớn nhất ≤5 MB, `ArchiveBook.image` trong `archive.ts`), không dùng `services/img` nữa. Chỉ áp dụng cho sách thêm mới.
+3. **Tải chương nghe offline** (anh chọn: chỉ trong trình phát, có nút "Tải 5 chương tiếp theo", không tải ngầm, lưu ra thư mục công khai):
+   - `src/pm/audioOffline.ts`: tải về Cache `pm-audio/<hash>-<n>.part`, rồi `save_audio_to_music` lưu vào `Music/readestPM/Sách nói/<tên sách>/001 - <tên chương>.mp3`. Liệt kê và xoá bằng `list_music_files`/`delete_music_files`. Số ở đầu tên tệp cho biết là chương nào.
+   - `src/pm/OfflineChapters.tsx`: nút ⬇ / % / ⏱ / ✓ cạnh mỗi chương; xoá có hỏi trước.
+   - Phát: sách có chương đã tải **lúc mở trình phát** thì chạy bằng trình phát gốc Android (`NativeAudiobookClock`). Trình phát này đọc tệp theo đường dẫn `/storage/emulated/0/Music/...` và phát online các chương còn lại. Chương tải trong lúc đang nghe chỉ phát từ máy sau khi mở lại sách.
+   - Chỉ bật trên Android, chỉ với nguồn không cần đăng nhập.
+4. **Cài đặt › Bộ nhớ:**
+   - Nhóm mới "Chương sách nói đã tải" (`storage.ts` nhóm `chapters`), tách khỏi "MP3 đã xuất".
+   - Đo nhanh hơn: Cache/Temp trước đi qua readDir viết bằng JS, mỗi tệp một lần gọi (>10 s trong video của anh). Nay đọc theo đường dẫn đầy đủ, chạy WalkDir của Rust trong 1 lần gọi.
+5. Có sẵn từ trước, cũng chưa build: sách từng xoá khỏi Thư viện mà nghe lại thì được thêm lại; nút "Lưu vào Tủ sách" — hai mục này **đã** có trong bản d106a4e.
+
+**Khi anh nói "build":** làm đúng quy trình 1 lần đẩy (mục "Cách build" bên dưới, ghi chú 20/12 14:54).
+
+**Điểm rủi ro cần anh thử trước** (em chưa chạy được trên máy thật; app chạy trong 卓易通):
+- Lưu chương vào Music trong 卓易通.
+- Trình phát gốc có đọc được tệp ở `/storage/emulated/0/Music/...` không. Nếu không đọc được: xem lỗi `Narration file not found` trong `NativeTTSPlugin.kt` `playoutItem`. Hướng sửa: lấy đường dẫn thật (cột DATA) từ MediaStore, hoặc phát qua content URI.
+- Trình phát gốc phát online archive.org (chuyển hướng https sang `ia*.us.archive.org`).
+- Bộ nhớ có còn chậm không.
+
+Thứ tự anh thử: tải 1 chương → xem trong trình quản lý file → thoát rồi mở lại sách → tắt mạng → nghe chương đó.
+
+**Việc còn treo:**
+- Tab cá nhân kiểu Melo: chưa làm, chưa chốt.
+- Các mục 1–7 trong "Việc còn mở" bên dưới: thử tải chương manga, gộp manga vào bản chính thức 1.5.0 (chỉ khi anh nói), icon, truyện Hàn, dọn tag/nhánh, .hap.
+
+**Ghi nhớ khi làm tiếp:**
+- Nhánh đúng là `feat/manga`. Thư mục `packages/foliate-js` có bản vá cục bộ: **không commit**.
+- Đẩy code để hook husky pre-push chạy (khoảng 8 phút, `VITEST_MAX_WORKERS=2`, `CI=1`). Không bỏ qua hook.
+- Máy làm việc của Claude không có Android SDK, nên Kotlin chỉ biên dịch trên CI.
+- `gh` chỉ dùng REST (GraphQL bị chặn).
 
 ## Bắt đầu ở đây (19/12/2026)
 
