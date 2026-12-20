@@ -108,7 +108,7 @@ const Cover: React.FC<{ id: string; className?: string }> = ({ id, className }) 
       ) : cover === null ? (
         <MdHeadphones
           aria-hidden='true'
-          className='h-1/2 w-1/2'
+          className='absolute inset-0 m-auto h-[45%] w-[45%]'
           style={{ color: 'var(--accent)' }}
         />
       ) : (
@@ -344,22 +344,26 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
             )}
             <Notice />
             {pages > 1 && (
-              <select
-                className='pm-input'
-                aria-label={_('Chapters')}
-                value={chapterPage}
-                onChange={(e) => setChapterPage(Number(e.target.value))}
-              >
-                {Array.from({ length: pages }, (_unused, i) => (
-                  <option key={i} value={i}>
-                    {_('Chapters {{from}} – {{to}} / {{total}}', {
-                      from: i * CHAPTERS_PER_PAGE + 1,
-                      to: Math.min((i + 1) * CHAPTERS_PER_PAGE, chapters.length),
-                      total: chapters.length,
-                    })}
-                  </option>
-                ))}
-              </select>
+              // In a box of its own: ThemedPickers opens the one select a tap's box holds,
+              // and the back button and chapters share the page's box.
+              <div>
+                <select
+                  className='pm-input'
+                  aria-label={_('Chapters')}
+                  value={chapterPage}
+                  onChange={(e) => setChapterPage(Number(e.target.value))}
+                >
+                  {Array.from({ length: pages }, (_unused, i) => (
+                    <option key={i} value={i}>
+                      {_('Chapters {{from}} – {{to}} / {{total}}', {
+                        from: i * CHAPTERS_PER_PAGE + 1,
+                        to: Math.min((i + 1) * CHAPTERS_PER_PAGE, chapters.length),
+                        total: chapters.length,
+                      })}
+                    </option>
+                  ))}
+                </select>
+              </div>
             )}
             <ol className='flex flex-col gap-2'>
               {shown.map((track, i) => {
