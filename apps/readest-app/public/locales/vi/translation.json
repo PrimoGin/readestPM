@@ -3489,5 +3489,12 @@
   "Save to your bookshelf": "Lưu vào Tủ sách",
   "On your bookshelf": "Đã có trong Tủ sách",
   "Saved to your bookshelf": "Đã lưu vào Tủ sách",
-  "Could not save: {{error}}": "Không lưu được: {{error}}"
+  "Could not save: {{error}}": "Không lưu được: {{error}}",
+  "Could not download the chapter: {{error}}": "Không tải được chương: {{error}}",
+  "Downloaded: delete the file": "Đã tải: xoá tệp",
+  "Delete the downloaded file of this chapter?": "Xoá bản tải của chương này?",
+  "Downloading: cancel": "Đang tải: huỷ",
+  "Waiting to download: cancel": "Đang chờ tải: huỷ",
+  "Download this chapter": "Tải chương này",
+  "Download the next {{count}} chapters_other": "Tải {{count}} chương tiếp theo"
 }

@@ -33,6 +33,7 @@ import Dialog from '@/components/Dialog';
 import Spinner from '@/components/Spinner';
 import EpisodesView from './EpisodesView';
 import PlayerHeader from './PlayerHeader';
+import { DownloadNextButton, OfflineChapterButton, useCanDownload } from '@/pm/OfflineChapters';
 
 type PlayerSubView = 'main' | 'speed' | 'timer' | 'chapters' | 'episodes';
 
@@ -225,6 +226,7 @@ const PlayerView = ({
   };
 
   const chapters = controller.getChapters();
+  const canDownload = useCanDownload(book);
 
   // readestPM: a book of hundreds of chapters opens its list at the one playing.
   useEffect(() => {
@@ -425,9 +427,16 @@ const PlayerView = ({
         )}
         {view === 'chapters' && (
           <div className='flex w-full max-w-md flex-col'>
+            {canDownload && (
+              <DownloadNextButton
+                hash={book.hash}
+                from={currentChapter ? chapters.indexOf(currentChapter) : 0}
+                total={chapters.length}
+              />
+            )}
             {chapters.map((chapter, index) => {
               const isActive = chapter === currentChapter;
-              return (
+              const row = (
                 <button
                   key={chapter.id}
                   type='button'
@@ -459,6 +468,15 @@ const PlayerView = ({
                     {formatPlaybackTime(chapter.start)}
                   </span>
                 </button>
+              );
+              // readestPM: a download button beside each chapter of a streamed book.
+              return canDownload ? (
+                <div key={chapter.id} className='flex items-center gap-1'>
+                  <div className='min-w-0 flex-1'>{row}</div>
+                  <OfflineChapterButton hash={book.hash} index={index} />
+                </div>
+              ) : (
+                row
               );
             })}
           </div>

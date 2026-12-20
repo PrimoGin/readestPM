@@ -7,6 +7,10 @@
 // that are already source-agnostic: AudiobookController, AudiobookTimeline via
 // ABSTrack, and the TTS session manager.
 import { BlobAudioClock, HtmlAudioClock } from '@/services/audiobook/AudiobookClock';
+import { NativeAudiobookClock } from '@/services/audiobook/NativeAudiobookClock';
+import { isTauriAppPlatform } from '@/services/environment';
+import { loadOffline, offlinePath } from '@/pm/audioOffline';
+import { getOSPlatform, uniqueId } from '@/utils/misc';
 import { AudiobookController } from '@/services/audiobook/AudiobookController';
 import type { AudiobookSource } from '@/services/audiobook/AudiobookController';
 import { ttsSessionManager } from '@/services/tts/TTSSessionManager';
@@ -15,7 +19,6 @@ import { useLibraryStore } from '@/store/libraryStore';
 import type { ABSChapter, ABSTrack } from '@/types/audiobookshelf';
 import type { Book } from '@/types/book';
 import type { AppService } from '@/types/system';
-import { uniqueId } from '@/utils/misc';
 import { buildOpdsAudioTracks, parseOpdsAudioFilePath } from './audiobook';
 import {
   buildOpdsAudioUrl,
@@ -140,6 +143,19 @@ export const openOpdsAudiobookSession = async (input: {
   // Otherwise the bytes come through a headered fetch first (native only).
   const streamable = canStreamOpdsAudio(auth);
 
+  // readestPM: on Android a book with chapters downloaded for offline
+  // listening (src/pm/audioOffline.ts) plays through the native player, which
+  // reads those files and streams the rest by URL.
+  const offline =
+    streamable && isOfflineCapable()
+      ? await loadOffline(
+          appService,
+          book.hash,
+          data.tracks.map((track) => track.href),
+        )
+      : new Set<number>();
+  const nativeClock = offline.size > 0;
+
   // Durations come from each file's header (a few KB), so nothing has to be
   // downloaded to build the timeline. That is what lets the non-streamable
   // path stay lazy: BlobAudioClock fetches a track when it is actually played
@@ -180,7 +196,13 @@ export const openOpdsAudiobookSession = async (input: {
     chapters: tracks.length > 1 ? opdsTrackChapters(tracks) : [],
     // Both clocks take the catalog href as-is: the streaming clock loads it
     // directly, the blob clock hands it to the loader below.
-    resolveUrl: (contentPath: string) => contentPath,
+    // readestPM: a chapter downloaded for offline listening plays from its
+    // file, which only the native player can open on Android.
+    resolveUrl: (contentPath: string) => {
+      const index = data.tracks.findIndex((track) => track.href === contentPath);
+      const local = nativeClock && index >= 0 ? offlinePath(book.hash, index) : null;
+      return local ?? contentPath;
+    },
     startAt: readLocalPosition(book, totalDuration),
   };
 
@@ -190,11 +212,13 @@ export const openOpdsAudiobookSession = async (input: {
   // No CORS mode here: a catalog that plays on the web app today does so
   // through a Cross-Origin-Resource-Policy header, which a CORS request would
   // not satisfy.
-  const clock = streamable
-    ? new HtmlAudioClock({ cors: false })
-    : new BlobAudioClock((href) =>
-        fetchOpdsAudioBlob(href, auth, mimeByHref.get(href) ?? 'audio/mpeg'),
-      );
+  const clock = nativeClock
+    ? new NativeAudiobookClock()
+    : streamable
+      ? new HtmlAudioClock({ cors: false })
+      : new BlobAudioClock((href) =>
+          fetchOpdsAudioBlob(href, auth, mimeByHref.get(href) ?? 'audio/mpeg'),
+        );
 
   const controller = new AudiobookController(source, clock, {
     onTick: (position) => saveProgress(position, false),
@@ -212,7 +236,8 @@ export const openOpdsAudiobookSession = async (input: {
     metadataMode: 'chapter',
     // HtmlAudioClock plays through the WebView media element, which requests
     // Android audio focus itself; the media service must not also claim it.
-    ownsAudioFocus: false,
+    // The native player (downloaded chapters) is the media service's own.
+    ownsAudioFocus: nativeClock,
     getSectionLabel: () => controller.getCurrentChapter()?.title,
   };
   ttsSessionManager.claim(bookKey, controller, meta);
@@ -237,3 +262,7 @@ const fileStem = (href: string): string => {
     return name;
   }
 };
+
+/** readestPM: where chapters can be downloaded: the Android app. */
+export const isOfflineCapable = (): boolean =>
+  isTauriAppPlatform() && getOSPlatform() === 'android';
