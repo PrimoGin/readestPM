@@ -3465,5 +3465,18 @@
   "Startup Log": "Nhật ký khởi động",
   "Copy how the last starts went, to send for checking": "Sao chép thông tin vài lần mở app gần nhất để gửi kiểm tra",
   "Copied {{count}} starts_other": "Đã sao chép {{count}} lần mở app",
-  "Could not copy": "Không sao chép được"
+  "Could not copy": "Không sao chép được",
+  "Online Audiobooks": "Sách nói online",
+  "Source: Internet Archive (archive.org). These audiobooks are free and uploaded by its users, and may not be licensed. readestPM only finds and plays them from archive.org; it keeps no copies and takes no responsibility for them.": "Nguồn: Internet Archive (archive.org). Sách nói ở đây miễn phí, do người dùng archive.org tự tải lên và có thể không có bản quyền. readestPM chỉ tìm và phát từ archive.org, không lưu bản nào và không chịu trách nhiệm về nội dung.",
+  "Could not reach archive.org: {{error}}": "Không kết nối được archive.org: {{error}}",
+  "This item has no MP3 files to play": "Mục này không có tệp MP3 để nghe",
+  "Most downloaded": "Nhiều lượt tải",
+  "Newest": "Mới nhất",
+  "Oldest": "Cũ nhất",
+  "Open on archive.org": "Mở trên archive.org",
+  "Book or author": "Tên sách hoặc tác giả",
+  "Book or author, e.g. Nam Cao": "Tên sách hoặc tác giả, ví dụ Nam Cao",
+  "Showing Vietnamese audiobooks. Type a book or author to search.": "Đang hiện sách nói tiếng Việt. Gõ tên sách hoặc tác giả để tìm.",
+  "No audiobooks found": "Không tìm thấy sách nói nào",
+  "Show more": "Xem thêm"
 }

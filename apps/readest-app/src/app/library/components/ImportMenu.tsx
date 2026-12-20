@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import {
   MdContentPaste,
+  MdHeadphones,
   MdLanguage,
   MdMenuBook,
   MdOutlineTravelExplore,
@@ -22,6 +23,8 @@ export interface ImportMenuProps {
   onImportFromWebBrowser?: () => void;
   onImportBookFromNovelUrl?: () => void;
   onOpenNovelSites?: () => void;
+  // readestPM: audiobooks from the Internet Archive (src/pm/AudiobooksDialog.tsx).
+  onOpenAudiobooks?: () => void;
   onOpenCatalogManager: () => void;
   onOpenFeeds: () => void;
 }
@@ -35,6 +38,7 @@ const ImportMenu: React.FC<ImportMenuProps> = ({
   onImportFromWebBrowser,
   onImportBookFromNovelUrl,
   onOpenNovelSites,
+  onOpenAudiobooks,
   onOpenCatalogManager,
   onOpenFeeds,
 }) => {
@@ -117,6 +121,16 @@ const ImportMenu: React.FC<ImportMenuProps> = ({
           Icon={<MdOutlineTravelExplore className='h-5 w-5' />}
           onClick={() => {
             onOpenNovelSites();
+            setIsDropdownOpen?.(false);
+          }}
+        />
+      )}
+      {onOpenAudiobooks && (
+        <MenuItem
+          label={_('Online Audiobooks')}
+          Icon={<MdHeadphones className='h-5 w-5' />}
+          onClick={() => {
+            onOpenAudiobooks();
             setIsDropdownOpen?.(false);
           }}
         />

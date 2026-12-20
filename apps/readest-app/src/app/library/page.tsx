@@ -137,6 +137,7 @@ import ImportFromFolderDialog, {
 import WebSourcesDialog from './components/WebSourcesDialog';
 import ImportNovelDialog, { type NovelStart } from './components/ImportNovelDialog';
 import NovelSitesDialog from './components/NovelSitesDialog';
+import AudiobooksDialog from '@/pm/AudiobooksDialog';
 import ImportPastedTextDialog from './components/ImportPastedTextDialog';
 import { moveBookVoice } from '@/pm/bookVoices';
 import NovelBar from '@/pm/NovelBar';
@@ -322,6 +323,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   const [showImportNovel, setShowImportNovel] = useState(false);
   const [novelStart, setNovelStart] = useState<NovelStart | null>(null);
   const [showNovelSites, setShowNovelSites] = useState(false);
+  const [showAudiobooks, setShowAudiobooks] = useState(false);
   const [showImportPastedText, setShowImportPastedText] = useState(false);
   const [importMenuAnchor, setImportMenuAnchor] = useState<HTMLElement | null>(null);
   const [loading, setLoading] = useState(false);
@@ -2177,6 +2179,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
                 isTauriAppPlatform() ? () => setShowImportNovel(true) : undefined
               }
               onOpenNovelSites={isTauriAppPlatform() ? () => setShowNovelSites(true) : undefined}
+              onOpenAudiobooks={isTauriAppPlatform() ? () => setShowAudiobooks(true) : undefined}
               onOpenCatalogManager={handleShowOPDSDialog}
               onOpenFeeds={handleShowFeeds}
               onToggleSelectMode={() => handleSetSelectMode(!isSelectMode)}
@@ -2328,6 +2331,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
             isTauriAppPlatform() ? () => setShowImportNovel(true) : undefined
           }
           onOpenNovelSites={isTauriAppPlatform() ? () => setShowNovelSites(true) : undefined}
+          onOpenAudiobooks={isTauriAppPlatform() ? () => setShowAudiobooks(true) : undefined}
           onOpenCatalogManager={handleShowOPDSDialog}
           onOpenFeeds={handleShowFeeds}
         />
@@ -2443,6 +2447,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
         onClose={() => setShowNovelSites(false)}
         onPick={(page) => openNovelDialog({ url: page.url, page })}
       />
+      <AudiobooksDialog isOpen={showAudiobooks} onClose={() => setShowAudiobooks(false)} />
       <ImportPastedTextDialog
         isOpen={showImportPastedText}
         onClose={() => setShowImportPastedText(false)}

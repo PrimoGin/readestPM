@@ -44,6 +44,7 @@ interface LibraryHeaderProps {
   onImportFromWebBrowser?: () => void;
   onImportBookFromNovelUrl?: () => void;
   onOpenNovelSites?: () => void;
+  onOpenAudiobooks?: () => void;
   onOpenCatalogManager: () => void;
   onOpenFeeds: () => void;
   onToggleSelectMode: () => void;
@@ -68,6 +69,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
   onImportFromWebBrowser,
   onImportBookFromNovelUrl,
   onOpenNovelSites,
+  onOpenAudiobooks,
   onOpenCatalogManager,
   onOpenFeeds,
   onToggleSelectMode,
@@ -313,6 +315,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
                     onImportFromWebBrowser={onImportFromWebBrowser}
                     onImportBookFromNovelUrl={onImportBookFromNovelUrl}
                     onOpenNovelSites={onOpenNovelSites}
+                    onOpenAudiobooks={onOpenAudiobooks}
                     onOpenCatalogManager={onOpenCatalogManager}
                     onOpenFeeds={onOpenFeeds}
                   />
