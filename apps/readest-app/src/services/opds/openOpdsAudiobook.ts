@@ -148,11 +148,7 @@ export const openOpdsAudiobookSession = async (input: {
   // reads those files and streams the rest by URL.
   const offline =
     streamable && isOfflineCapable()
-      ? await loadOffline(
-          appService,
-          book.hash,
-          data.tracks.map((track) => track.href),
-        )
+      ? await loadOffline(book.hash, data.title || book.title, data.tracks)
       : new Set<number>();
   const nativeClock = offline.size > 0;
 

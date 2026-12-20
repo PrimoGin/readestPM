@@ -4,12 +4,14 @@ import type { VieneuModel } from '@/services/tts/vieneu';
 import type { ExportEntry } from './exportQueue';
 
 // What the Storage page lists, in its order. The first four come back by
-// themselves or were only ever leftovers; the last three are gone for good.
+// themselves or were only ever leftovers, then audiobook chapters that download
+// again; the last three are gone for good.
 export const STORAGE_GROUPS = [
   'tts',
   'update',
   'temp',
   'exports',
+  'chapters',
   'voices',
   'books',
   'music',
@@ -75,13 +77,24 @@ const relative = (path: string, under: string) => {
   return rel;
 };
 
+// Every file under a folder, with its size. By its full path, so the walk
+// runs natively in one call: a base folder such as the cache is otherwise
+// walked from here, a call for each folder and each file, which took the page
+// many seconds over the thousands of files a WebView and Read Aloud keep.
 const list = async (appService: AppService, path: string, base: BaseDir): Promise<FileItem[]> => {
   try {
-    return await appService.readDirectory(path, base);
+    return await appService.readDirectory(await appService.resolveFilePath(path, base), 'None');
   } catch {
-    return [];
+    try {
+      return await appService.readDirectory(path, base);
+    } catch {
+      return [];
+    }
   }
 };
+
+// Audiobook chapters downloaded to listen offline, in Music/readestPM/Sách nói.
+export const CHAPTERS_FOLDER = 'Sách nói';
 
 // The top-level entries of a folder, each with its size and whether it is a folder.
 const topLevel = (files: FileItem[], under = '') => {
@@ -227,10 +240,11 @@ export const scanStorage = async (sources: StorageSources): Promise<StorageItem[
   const byBook = new Map<string, MusicFile[]>();
   for (const file of music) byBook.set(file.book, [...(byBook.get(file.book) ?? []), file]);
   for (const [book, files] of byBook) {
+    const chapters = book.startsWith(`${CHAPTERS_FOLDER}/`);
     items.push({
-      key: `music:${book}`,
-      group: 'music',
-      name: book,
+      key: `${chapters ? 'chapters' : 'music'}:${book}`,
+      group: chapters ? 'chapters' : 'music',
+      name: chapters ? book.slice(CHAPTERS_FOLDER.length + 1) : book,
       count: files.length,
       bytes: files.reduce((sum, { size }) => sum + size, 0),
       ticked: false,

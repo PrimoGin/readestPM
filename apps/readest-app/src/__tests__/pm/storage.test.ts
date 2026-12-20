@@ -22,12 +22,19 @@ const files: Record<string, FileItem[]> = {
   ],
 };
 
+const walked: [string, BaseDir][] = [];
+
 const book = (hash: string, title: string, deletedAt: number | null = null) =>
   ({ hash, title, deletedAt }) as Book;
 
 const sources = (): StorageSources => ({
   appService: {
-    readDirectory: async (_path: string, base: BaseDir) => files[base] ?? [],
+    // Each base folder is walked by its full path, in one native call.
+    resolveFilePath: async (path: string, base: BaseDir) => `/abs/${base}/${path}`,
+    readDirectory: async (path: string, base: BaseDir) => {
+      walked.push([path, base]);
+      return base === 'None' ? (files[path.split('/')[2]!] ?? []) : [];
+    },
   } as unknown as AppService,
   books: [book('aaa', 'Tiên Nghịch'), book('ccc', 'Gone', 1)],
   openHashes: new Set(['bbb']),
@@ -39,6 +46,8 @@ const sources = (): StorageSources => ({
   listMusic: async () => [
     { id: 1, name: 'a.mp3', book: 'Tiên Nghịch', size: 4_000_000 },
     { id: 2, name: 'b.mp3', book: 'Tiên Nghịch', size: 4_000_000 },
+    { id: 3, name: '001 - Tập 1.mp3', book: 'Sách nói/Tiên Nghịch', size: 60_000_000 },
+    { id: 4, name: '002 - Tập 2.mp3', book: 'Sách nói/Tiên Nghịch', size: 50_000_000 },
   ],
   actions: {
     removeTTS: vi.fn(async () => {}),
@@ -116,5 +125,30 @@ describe('the Storage page’s list', () => {
     expect(formatBytes(50_000)).toBe('50.0 KB');
     expect(formatBytes(5_000_000)).toBe('5.0 MB');
     expect(formatBytes(1_500_000_000)).toBe('1.50 GB');
+  });
+});
+
+describe('downloaded audiobook chapters on the Storage page', () => {
+  test('are a group of their own, apart from the MP3 exports', async () => {
+    const items = await scanStorage(sources());
+    expect(items.find((item) => item.key === 'chapters:Sách nói/Tiên Nghịch')).toMatchObject({
+      group: 'chapters',
+      name: 'Tiên Nghịch',
+      count: 2,
+      bytes: 110_000_000,
+      ticked: false,
+    });
+    expect(items.find((item) => item.key === 'music:Tiên Nghịch')).toMatchObject({ count: 2 });
+  });
+
+  test('every folder is walked by its full path, not from the app', async () => {
+    walked.length = 0;
+    await scanStorage(sources());
+    expect(walked.every(([, base]) => base === 'None')).toBe(true);
+    expect(walked.map(([path]) => path).sort()).toEqual([
+      '/abs/Books/',
+      '/abs/Cache/',
+      '/abs/Temp/',
+    ]);
   });
 });

@@ -3496,5 +3496,8 @@
   "Downloading: cancel": "Đang tải: huỷ",
   "Waiting to download: cancel": "Đang chờ tải: huỷ",
   "Download this chapter": "Tải chương này",
-  "Download the next {{count}} chapters_other": "Tải {{count}} chương tiếp theo"
+  "Download the next {{count}} chapters_other": "Tải {{count}} chương tiếp theo",
+  "Downloaded audiobook chapters": "Chương sách nói đã tải",
+  "In Music/readestPM/Sách nói, for each book; they stream again": "Trong Music/readestPM/Sách nói, theo từng sách; xoá rồi vẫn nghe online được",
+  "Could not delete: {{error}}": "Không xoá được: {{error}}"
 }

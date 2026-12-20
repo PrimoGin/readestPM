@@ -1,6 +1,7 @@
 // readestPM: the player's download buttons for a streamed audiobook's
 // chapters (see audioOffline.ts).
 
+import { useEffect } from 'react';
 import { MdDownload, MdDownloadDone, MdSchedule } from 'react-icons/md';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -10,7 +11,13 @@ import { useSettingsStore } from '@/store/settingsStore';
 import type { Book } from '@/types/book';
 import { eventDispatcher } from '@/utils/event';
 import { askInApp } from './askInApp';
-import { cancelChapter, downloadChapters, removeChapter, useOffline } from './audioOffline';
+import {
+  cancelChapter,
+  downloadChapters,
+  ensureOffline,
+  removeChapter,
+  useOffline,
+} from './audioOffline';
 
 const NEXT_COUNT = 5;
 
@@ -21,11 +28,18 @@ const NEXT_COUNT = 5;
  */
 export const useCanDownload = (book: Book): boolean => {
   const catalogs = useSettingsStore((state) => state.settings.opdsCatalogs);
-  if (!isOfflineCapable()) return false;
-  const data = parseOpdsAudioFilePath(book.filePath);
-  if (!data || data.tracks.length < 2) return false;
-  const catalog = catalogs?.find((c) => c.id === data.catalogId);
-  return !catalog?.username && !catalog?.password;
+  const data = isOfflineCapable() ? parseOpdsAudioFilePath(book.filePath) : null;
+  const catalog = data && catalogs?.find((c) => c.id === data.catalogId);
+  const can = !!data && data.tracks.length > 1 && !catalog?.username && !catalog?.password;
+  // A player kept open from before (or after the Storage page deleted some)
+  // has not looked its downloads up.
+  useEffect(() => {
+    if (!can) return;
+    const tracks = parseOpdsAudioFilePath(book.filePath)?.tracks;
+    if (tracks) ensureOffline(book.hash, data?.title || book.title, tracks);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [can, book.filePath, book.hash, book.title]);
+  return can;
 };
 
 const useDownload = (hash: string) => {
@@ -88,7 +102,13 @@ export const OfflineChapterButton = ({ hash, index }: { hash: string; index: num
           if (!appService) return;
           const question = _('Delete the downloaded file of this chapter?');
           const yes = await (askInApp(question) ?? appService.ask(question));
-          if (yes) await removeChapter(appService, hash, index).catch(() => {});
+          if (!yes) return;
+          await removeChapter(hash, index).catch((error) => {
+            eventDispatcher.dispatch('toast', {
+              type: 'error',
+              message: _('Could not delete: {{error}}', { error: String(error) }),
+            });
+          });
         }}
       >
         <MdDownloadDone aria-hidden='true' className='h-5 w-5' />

@@ -1,15 +1,18 @@
 // readestPM: chapters of a streamed audiobook (an OPDS audio book, such as one
 // from the Internet Archive) downloaded to listen without a connection.
 //
-// Each chapter's file lands in `Books/<hash>/pm-audio/<n>.<ext>`, written as
-// `<n>.<ext>.part` and renamed when whole, so a file without `.part` is a
-// finished chapter. Downloads run one at a time, in the order asked, and only
-// while the app is open: one cut short is simply asked for again.
+// They land where the owner can reach them with a file manager, like the MP3
+// exports: `Music/readestPM/Sách nói/<book>/001 - <chapter>.mp3`. A chapter
+// is first fetched into the app's cache, then handed to the phone's media
+// store, so a file in the folder is a finished chapter; its number at the
+// start of its name says which. Downloads run one at a time, in the order
+// asked, and only while the app is open: one cut short is asked for again.
 
 import { useSyncExternalStore } from 'react';
-import { rename } from '@tauri-apps/plugin-fs';
+import { invoke } from '@tauri-apps/api/core';
 import { downloadFile } from '@/libs/storage';
 import type { AppService } from '@/types/system';
+import { saveAudioToMusic } from '@/utils/bridge';
 
 export interface OfflineState {
   /** Chapters (0-based track indexes) whose file is on this device. */
@@ -20,32 +23,75 @@ export interface OfflineState {
   queued: readonly number[];
 }
 
+interface MusicFile {
+  id: number;
+  name: string;
+  book: string;
+  size: number;
+}
+
+interface Saved {
+  id: number | null;
+  name: string;
+}
+
 interface Book {
-  /** The book folder's absolute path, once looked up. */
-  base: string | null;
-  state: OfflineState;
+  title: string;
   hrefs: string[];
+  titles: string[];
+  saved: Map<number, Saved>;
+  state: OfflineState;
   cancelled: Set<number>;
   running: boolean;
 }
+
+/** Where every book's chapters go, under the phone's Music folder. */
+export const OFFLINE_ROOT = 'readestPM/Sách nói';
+/** The phone's own storage, where Music is. */
+const PHONE_ROOT = '/storage/emulated/0/Music';
+const CACHE_DIR = 'pm-audio';
 
 const EMPTY: OfflineState = { done: new Set(), active: null, queued: [] };
 const books = new Map<string, Book>();
 const listeners = new Set<() => void>();
 
-export const offlineDir = (hash: string) => `${hash}/pm-audio`;
+// A file or folder name the media store and file managers take as it is.
+const safe = (text: string, max: number) =>
+  text
+    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max)
+    .trim() || '_';
+
+export const offlineFolder = (title: string) => `${OFFLINE_ROOT}/${safe(title, 80)}`;
 
 const extension = (href: string) => {
   const found = href.replace(/[?#].*$/, '').match(/\.([a-z0-9]{1,5})$/i);
   return found ? found[1]!.toLowerCase() : 'mp3';
 };
 
-export const offlineName = (index: number, href: string) => `${index + 1}.${extension(href)}`;
+export const offlineName = (index: number, href: string, title = '') =>
+  `${String(index + 1).padStart(3, '0')}${title ? ` - ${safe(title, 90)}` : ''}.${extension(href)}`;
+
+/** The chapter a file in the book's folder holds, from the number its name starts with. */
+export const chapterOfName = (name: string): number | null => {
+  const found = name.match(/^(\d+)/);
+  return found ? Number(found[1]) - 1 : null;
+};
 
 const entry = (hash: string): Book => {
   let book = books.get(hash);
   if (!book) {
-    book = { base: null, state: EMPTY, hrefs: [], cancelled: new Set(), running: false };
+    book = {
+      title: '',
+      hrefs: [],
+      titles: [],
+      saved: new Map(),
+      state: EMPTY,
+      cancelled: new Set(),
+      running: false,
+    };
     books.set(hash, book);
   }
   return book;
@@ -57,43 +103,57 @@ const update = (hash: string, next: Partial<OfflineState>) => {
   for (const listener of listeners) listener();
 };
 
+const listFolder = async (folder: string): Promise<MusicFile[]> =>
+  (
+    await invoke<{ files: MusicFile[] }>('plugin:native-bridge|list_music_files', {
+      payload: { folder },
+    })
+  ).files;
+
 /**
  * Finds the chapters already on this device. Call before the book plays, so
  * the player can take them from here.
  */
 export const loadOffline = async (
-  appService: AppService,
   hash: string,
-  hrefs: string[],
+  title: string,
+  tracks: { href: string; title?: string }[],
 ): Promise<ReadonlySet<number>> => {
   const book = entry(hash);
-  book.hrefs = hrefs;
-  const done = new Set<number>();
+  book.title = title;
+  book.hrefs = tracks.map((track) => track.href);
+  book.titles = tracks.map((track) => track.title ?? '');
+  book.saved = new Map();
   try {
-    book.base = await appService.resolveFilePath(offlineDir(hash), 'Books');
-    if (await appService.exists(offlineDir(hash), 'Books')) {
-      const names = new Set(
-        (await appService.readDirectory(offlineDir(hash), 'Books')).map((file) =>
-          file.path.replace(/^.*[\\/]/, ''),
-        ),
-      );
-      hrefs.forEach((href, i) => {
-        if (names.has(offlineName(i, href))) done.add(i);
-      });
+    for (const file of await listFolder(offlineFolder(title))) {
+      // Only the book's own folder, not one below it.
+      if (file.book) continue;
+      const index = chapterOfName(file.name);
+      if (index !== null && index >= 0 && index < book.hrefs.length) {
+        book.saved.set(index, { id: file.id, name: file.name });
+      }
     }
   } catch (error) {
     console.warn('[pm-audio] could not list downloaded chapters', error);
   }
-  update(hash, { done });
-  return done;
+  update(hash, { done: new Set(book.saved.keys()) });
+  return book.state.done;
+};
+
+/** Looks the book's downloads up, unless that was done since the app started. */
+export const ensureOffline = (
+  hash: string,
+  title: string,
+  tracks: { href: string; title?: string }[],
+) => {
+  if (!books.has(hash)) void loadOffline(hash, title, tracks);
 };
 
 /** The chapter's file on this device, when it has been downloaded. */
 export const offlinePath = (hash: string, index: number): string | null => {
   const book = books.get(hash);
-  if (!book?.base || !book.state.done.has(index)) return null;
-  const href = book.hrefs[index];
-  return href ? `${book.base}/${offlineName(index, href)}` : null;
+  const saved = book?.saved.get(index);
+  return book && saved ? `${PHONE_ROOT}/${offlineFolder(book.title)}/${saved.name}` : null;
 };
 
 const run = async (appService: AppService, hash: string) => {
@@ -106,13 +166,14 @@ const run = async (appService: AppService, hash: string) => {
       const href = book.hrefs[index!];
       update(hash, { queued: rest, active: { index: index!, progress: null } });
       if (href === undefined) continue;
-      const path = `${offlineDir(hash)}/${offlineName(index!, href)}`;
+      const name = offlineName(index!, href, book.titles[index!]);
+      const part = `${CACHE_DIR}/${hash}-${index! + 1}.part`;
       try {
-        await appService.createDir(offlineDir(hash), 'Books', true);
-        const dst = await appService.resolveFilePath(path, 'Books');
+        await appService.createDir(CACHE_DIR, 'Cache', true);
+        const dst = await appService.resolveFilePath(part, 'Cache');
         await downloadFile({
           appService,
-          dst: `${dst}.part`,
+          dst,
           cfp: '',
           url: href,
           onProgress: ({ progress, total }) => {
@@ -124,21 +185,29 @@ const run = async (appService: AppService, hash: string) => {
         });
         // The downloader cannot be stopped part-way: a chapter cancelled while
         // it ran is thrown away once it lands.
-        if (book.cancelled.has(index!)) {
-          await appService.deleteFile(`${path}.part`, 'Books').catch(() => {});
-        } else {
-          await rename(`${dst}.part`, dst);
-          update(hash, { done: new Set([...book.state.done, index!]) });
+        if (!book.cancelled.has(index!)) {
+          const saved = await saveAudioToMusic({
+            srcPath: dst,
+            fileName: name,
+            folder: offlineFolder(book.title),
+          });
+          if (!saved.success) throw new Error(saved.error ?? 'not saved to Music');
+          // The media store may rename a file whose name is taken: look it up.
+          const found = (await listFolder(offlineFolder(book.title)).catch(() => [])).find(
+            (file) => !file.book && chapterOfName(file.name) === index,
+          );
+          book.saved.set(index!, found ? { id: found.id, name: found.name } : { id: null, name });
+          update(hash, { done: new Set(book.saved.keys()) });
         }
       } catch (error) {
         console.warn('[pm-audio] chapter download failed', index, error);
-        await appService.deleteFile(`${path}.part`, 'Books').catch(() => {});
         if (!book.cancelled.has(index!)) {
           update(hash, { active: null });
           throw error;
         }
       } finally {
         book.cancelled.delete(index!);
+        await appService.deleteFile(part, 'Cache').catch(() => {});
       }
     }
   } finally {
@@ -182,14 +251,22 @@ export const cancelChapter = (hash: string, index: number) => {
 };
 
 /** Deletes a downloaded chapter: it streams again. */
-export const removeChapter = async (appService: AppService, hash: string, index: number) => {
+export const removeChapter = async (hash: string, index: number) => {
   const book = entry(hash);
-  const href = book.hrefs[index];
-  if (href === undefined) return;
-  await appService.deleteFile(`${offlineDir(hash)}/${offlineName(index, href)}`, 'Books');
-  const done = new Set(book.state.done);
-  done.delete(index);
-  update(hash, { done });
+  const saved = book.saved.get(index);
+  if (!saved) return;
+  const id =
+    saved.id ??
+    (await listFolder(offlineFolder(book.title))).find((file) => file.name === saved.name)?.id;
+  if (id !== undefined) {
+    const { deleted } = await invoke<{ deleted: number; failed: number }>(
+      'plugin:native-bridge|delete_music_files',
+      { payload: { ids: [id] } },
+    );
+    if (!deleted) throw new Error('not deleted');
+  }
+  book.saved.delete(index);
+  update(hash, { done: new Set(book.saved.keys()) });
 };
 
 const subscribe = (listener: () => void) => {
@@ -204,7 +281,11 @@ export const useOffline = (hash: string | null): OfflineState =>
     () => EMPTY,
   );
 
-/** For tests: forgets every book. */
+/**
+ * Forgets what is known of the downloads, as after the Storage page deleted
+ * some; each book looks again when it next plays.
+ */
 export const resetOffline = () => {
   books.clear();
+  for (const listener of listeners) listener();
 };
