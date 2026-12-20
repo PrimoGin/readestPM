@@ -289,6 +289,179 @@ def patch_downloader(root: Path) -> None:
     path.write_text(text)
 
 
+def patch_theme(root: Path) -> None:
+    path = root / "app/src/main/java/eu/kanade/presentation/theme/TachiyomiTheme.kt"
+    text = path.read_text()
+    # readestPMG in readestPM's look (ReadestLook.kt, overlay): with Mihon's
+    # default theme it takes readestPM's colours, and with Mihon's dark mode
+    # left on "system" it is dark or light when readestPM is (night hours
+    # included). readestPM's interface font goes for every theme.
+    text = sub_once(
+        text,
+        r"(import androidx\.compose\.runtime\.Composable\n)",
+        "import androidx.compose.material3.MaterialTheme\n"
+        "\\1"
+        "import androidx.compose.runtime.CompositionLocalProvider\n",
+        "TachiyomiTheme's compose imports",
+    )
+    text = sub_once(
+        text,
+        r"(import androidx\.compose\.ui\.platform\.LocalContext\n)",
+        "import androidx.compose.ui.platform.LocalConfiguration\n\\1",
+        "TachiyomiTheme's platform imports",
+    )
+    text = sub_once(
+        text,
+        r"(import eu\.kanade\.domain\.ui\.model\.AppTheme\n)",
+        "\\1import eu.kanade.domain.ui.model.ThemeMode\n",
+        "TachiyomiTheme's model imports",
+    )
+    text = sub_once(
+        text,
+        r"(\n\s*isAmoled = amoled \?: uiPreferences\.themeDarkAmoled\.get\(\),\n)(\s*)(content = content,\n)",
+        "\\1\\2followReadestDark = uiPreferences.themeMode.get() == ThemeMode.SYSTEM,\n\\2\\3",
+        "TachiyomiTheme's call of BaseTachiyomiTheme",
+    )
+    text = sub_once(
+        text,
+        r"private fun BaseTachiyomiTheme\(\n\s*appTheme: AppTheme,\n\s*isAmoled: Boolean,\n\s*content: @Composable \(\) -> Unit,\n\) \{\n"
+        r"\s*val context = LocalContext\.current\n\s*val isDark = isSystemInDarkTheme\(\)\n"
+        r"\s*MaterialExpressiveTheme\(\n\s*colorScheme = remember\(appTheme, isDark, isAmoled\) \{\n"
+        r"\s*getThemeColorScheme\(\n\s*context = context,\n\s*appTheme = appTheme,\n\s*isDark = isDark,\n\s*isAmoled = isAmoled,\n\s*\)\n"
+        r"\s*\},\n\s*content = content,\n\s*\)\n\}",
+        """private fun BaseTachiyomiTheme(
+    appTheme: AppTheme,
+    isAmoled: Boolean,
+    content: @Composable () -> Unit,
+    followReadestDark: Boolean = false,
+) {
+    val context = LocalContext.current
+    val readest = readestLook()
+    val own = readest?.takeIf { appTheme == AppTheme.DEFAULT }
+    val isDark = if (own != null && followReadestDark) own.dark else isSystemInDarkTheme()
+    // readestPM's colours are those of its own dark or light; for the other, Mihon's.
+    val look = own?.takeIf { it.dark == isDark }
+    val configuration = LocalConfiguration.current
+    CompositionLocalProvider(
+        LocalConfiguration provides remember(configuration, isDark) {
+            ReadestLook.configuration(configuration, isDark)
+        },
+    ) {
+        MaterialExpressiveTheme(
+            colorScheme = remember(appTheme, isDark, isAmoled, look) {
+                look?.let { ReadestLook.colorScheme(it, isAmoled) } ?: getThemeColorScheme(
+                    context = context,
+                    appTheme = appTheme,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                )
+            },
+            typography = remember(readest?.font) { ReadestLook.typography(context, readest?.font) }
+                ?: MaterialTheme.typography,
+            content = content,
+        )
+    }
+}""",
+        "BaseTachiyomiTheme",
+    )
+    path.write_text(text)
+
+
+# Clearer Vietnamese for the screens used most (tabs, reading modes,
+# downloads), in readestPM's plain style; Mihon's own wording elsewhere.
+VI_STRINGS = {
+    "label_library": "Tủ truyện",
+    "label_recent_updates": "Chương mới",
+    "label_recent_manga": "Đọc gần đây",
+    "browse": "Nguồn truyện",
+    "categories": "Danh mục",
+    "label_local": "Trên máy",
+    "label_data_storage": "Dữ liệu và bộ nhớ",
+    "pager_viewer": "Lật trang",
+    "left_to_right_viewer": "Lật trang (trái sang phải)",
+    "right_to_left_viewer": "Lật trang (phải sang trái)",
+    "vertical_viewer": "Lật trang (trên xuống dưới)",
+    "webtoon_viewer": "Cuộn dọc",
+    "vertical_plus_viewer": "Cuộn dọc, có khoảng cách",
+    "rotation_portrait": "Dọc",
+    "rotation_reverse_portrait": "Dọc, lộn ngược",
+    "rotation_landscape": "Ngang",
+    "pref_skip_read_chapters": "Bỏ qua chương đã đọc",
+    "pref_dual_page_split": "Tách trang đôi",
+    "pref_flash_page": "Nháy màn hình khi lật trang",
+    "pref_double_tap_anim_speed": "Tốc độ phóng khi nhấn đúp",
+    "pref_webtoon_side_padding": "Lề hai bên",
+    "page_list_empty_error": "Không tìm thấy trang nào",
+    "share_page_info": "%1$s: %2$s, trang %3$d",
+    "download_ahead": "Tải trước",
+    "save_chapter_as_cbz": "Lưu thành tệp CBZ",
+    "pref_download_concurrent_sources": "Số nguồn tải cùng lúc",
+    "pref_download_concurrent_pages": "Số trang tải cùng lúc",
+    "pref_download_concurrent_pages_summary": "Số trang mỗi nguồn tải cùng một lúc",
+    "download_insufficient_space": "Không tải được chương vì bộ nhớ máy gần đầy",
+    "information_no_downloads": "Không có gì đang tải",
+    "action_sort_last_manga_update": "Lần kiểm tra chương mới gần nhất",
+    "pref_library_update_show_tab_badge": "Hiện số chương chưa đọc trên tab Chương mới",
+    "library_exported": "Đã xuất thư viện",
+}
+
+
+def patch_vi_strings(root: Path) -> None:
+    path = root / "i18n/src/commonMain/moko-resources/vi/strings.xml"
+    text = path.read_text(encoding="utf-8")
+    for key, value in VI_STRINGS.items():
+        escaped = value.replace("&", "&amp;").replace("<", "&lt;").replace("'", "\\'")
+        text = sub_once(
+            text,
+            rf'(<string name="{re.escape(key)}"[^>]*>).*?(</string>)',
+            lambda m, v=escaped: m.group(1) + v + m.group(2),
+            f"Vietnamese string {key}",
+        )
+    path.write_text(text, encoding="utf-8")
+
+
+def patch_more_screen(root: Path) -> None:
+    path = root / "app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt"
+    text = path.read_text()
+    # A way back to the books at the top of More, besides the readestPM
+    # button on the manga library's top bar: readestPMG opens on top of
+    # readestPM, so closing its main screen goes back.
+    text = sub_once(
+        text,
+        r"(import mihon\.icons\.materialsymbols\.rounded\.Info\n)",
+        "\\1import mihon.icons.materialsymbols.rounded.LocalLibrary\n",
+        "MoreScreen's icon imports",
+    )
+    text = sub_once(
+        text,
+        r"(import androidx\.compose\.ui\.platform\.LocalUriHandler\n)",
+        "import androidx.compose.ui.platform.LocalConfiguration\n"
+        "import androidx.compose.ui.platform.LocalContext\n\\1",
+        "MoreScreen's platform imports",
+    )
+    text = sub_once(
+        text,
+        r"(\n(\s*)item \{\n\s*LogoHeader\(\n\s*iconPadding = PaddingValues\(vertical = 32\.dp\),\n\s*\)\n\s*\}\n)",
+        "\\1"
+        "\\2item {\n"
+        "\\2    val vi = LocalConfiguration.current.locales[0].language == \"vi\"\n"
+        "\\2    val readestPM = LocalContext.current.let { start ->\n"
+        "\\2        generateSequence(start) { (it as? android.content.ContextWrapper)?.baseContext }\n"
+        "\\2            .filterIsInstance<android.app.Activity>()\n"
+        "\\2            .firstOrNull()\n"
+        "\\2    }\n"
+        "\\2    TextPreferenceWidget(\n"
+        "\\2        title = if (vi) \"Về readestPM\" else \"Back to readestPM\",\n"
+        "\\2        subtitle = if (vi) \"Sách, truyện chữ, nghe đọc và xuất MP3\" else \"Books and novels, read aloud and MP3 export\",\n"
+        "\\2        icon = MaterialSymbols.Rounded.LocalLibrary,\n"
+        "\\2        onPreferenceClick = { readestPM?.finish() },\n"
+        "\\2    )\n"
+        "\\2}\n",
+        "MoreScreen's logo header",
+    )
+    path.write_text(text)
+
+
 def main() -> None:
     if len(sys.argv) != 3:
         fail("usage: patch_mihon.py <mihon dir> <version>")
@@ -302,6 +475,9 @@ def main() -> None:
     patch_main_activity(root)
     patch_library_toolbar(root)
     patch_downloader(root)
+    patch_theme(root)
+    patch_vi_strings(root)
+    patch_more_screen(root)
     (root / "app/mihon-version.txt").write_text(sys.argv[2] + "\n")
 
 

@@ -106,7 +106,7 @@ const PmShell: React.FC<{
   useEffect(() => {
     if (!isAndroid || !booksLoaded) return;
     const timer = setTimeout(() => {
-      saveNativeWelcome(look.bird, {
+      saveNativeWelcome(look.bird, isDarkMode, {
         label: _('Choose what to read'),
         welcome: _('Welcome to'),
         corner: _("PrimoGin's reading corner"),

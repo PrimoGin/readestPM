@@ -36,7 +36,7 @@ afterEach(() => {
 describe('Android welcome screen', () => {
   it('is not there outside the Android app', () => {
     expect(nativeWelcomeShown()).toBe(false);
-    expect(saveNativeWelcome('swallow', text)).toBe(false);
+    expect(saveNativeWelcome('swallow', false, text)).toBe(false);
     expect(() => nativeWelcomeReady()).not.toThrow();
   });
 
@@ -69,12 +69,13 @@ describe('Android welcome screen', () => {
       color: 'rgb(16, 20, 27)',
       getPropertyValue: () => "'Bitter', 'Inter', sans-serif",
     } as unknown as CSSStyleDeclaration);
-    expect(saveNativeWelcome('kingfisher', text)).toBe(true);
+    expect(saveNativeWelcome('kingfisher', true, text)).toBe(true);
     const saved = JSON.parse(save.mock.calls[0]![0]);
     expect(saved).toMatchObject({
       page: 0xff10141b | 0,
       accent: 0xff10141b | 0,
       font: 'Bitter',
+      dark: true,
       bird: 'kingfisher',
     });
     expect(saved.text).toEqual(text);

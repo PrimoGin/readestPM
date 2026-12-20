@@ -94,10 +94,11 @@ export const firstFamily = (fontFamily: string) =>
 
 /**
  * Keeps how the welcome screen looks now, for Android to draw at the next
- * start: readestPM's colours as they are under `.pm`, the interface font, the
- * bird and the words in the app's language.
+ * start, and for readestPMG to match (ReadestLook.kt): readestPM's colours as
+ * they are under `.pm`, dark or light, the interface font, the bird and the
+ * words in the app's language.
  */
-export const saveNativeWelcome = (bird: string, text: WelcomeText): boolean => {
+export const saveNativeWelcome = (bird: string, dark: boolean, text: WelcomeText): boolean => {
   if (!window.pmWelcome) return false;
   const scope = document.createElement('div');
   scope.className = 'pm';
@@ -116,7 +117,7 @@ export const saveNativeWelcome = (bird: string, text: WelcomeText): boolean => {
     const font = firstFamily(
       getComputedStyle(document.documentElement).getPropertyValue('--font-sans'),
     );
-    return window.pmWelcome.save(JSON.stringify({ ...colors, font, bird, text }));
+    return window.pmWelcome.save(JSON.stringify({ ...colors, dark, font, bird, text }));
   } catch {
     return false;
   } finally {
