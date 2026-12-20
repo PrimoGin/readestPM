@@ -189,7 +189,7 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
               className='btn btn-ghost btn-sm self-start'
               onClick={() => setBook(null)}
             >
-              <MdArrowBack aria-hidden='true' className='h-4 w-4' />
+              <MdArrowBack aria-hidden='true' className='h-4 w-4 rtl:-scale-x-100' />
               {_('Back')}
             </button>
             <div className='flex gap-3'>
