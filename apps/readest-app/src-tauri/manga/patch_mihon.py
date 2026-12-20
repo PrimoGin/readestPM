@@ -423,7 +423,7 @@ def patch_vi_strings(root: Path) -> None:
 def patch_more_screen(root: Path) -> None:
     path = root / "app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt"
     text = path.read_text()
-    # A way back to the books at the top of More, besides the readestPM
+    # "Back to readestPM" at the top of More, besides the readestPM
     # button on the manga library's top bar: readestPMG opens on top of
     # readestPM, so closing its main screen goes back.
     text = sub_once(
@@ -451,13 +451,78 @@ def patch_more_screen(root: Path) -> None:
         "\\2            .firstOrNull()\n"
         "\\2    }\n"
         "\\2    TextPreferenceWidget(\n"
-        "\\2        title = if (vi) \"Về readestPM\" else \"Back to readestPM\",\n"
+        "\\2        title = if (vi) \"Quay lại readestPM\" else \"Back to readestPM\",\n"
         "\\2        subtitle = if (vi) \"Sách, truyện chữ, nghe đọc và xuất MP3\" else \"Books and novels, read aloud and MP3 export\",\n"
         "\\2        icon = MaterialSymbols.Rounded.LocalLibrary,\n"
         "\\2        onPreferenceClick = { readestPM?.finish() },\n"
         "\\2    )\n"
         "\\2}\n",
         "MoreScreen's logo header",
+    )
+    path.write_text(text)
+
+
+def patch_about(root: Path, version: str) -> None:
+    path = root / "app/src/main/java/eu/kanade/presentation/more/settings/screen/about/AboutScreen.kt"
+    text = path.read_text()
+    # About is readestPMG's: its name and source, then the credit to Mihon,
+    # which it is built from (Apache-2.0), with Mihon's site, source and the
+    # licences. Mihon's own update notes, privacy policy and community
+    # channels are for the Mihon app, not this one, so they go.
+    text = sub_once(
+        text,
+        r"(import androidx\.compose\.ui\.platform\.LocalContext\n)",
+        "import androidx.compose.ui.platform.LocalConfiguration\n\\1",
+        "AboutScreen's platform imports",
+    )
+    text = sub_once(text, r"import eu\.kanade\.tachiyomi\.data\.updater\.RELEASE_URL\n", "", "AboutScreen's RELEASE_URL import")
+    text = sub_once(text, r"import eu\.kanade\.tachiyomi\.util\.system\.isFossBuildType\n", "", "AboutScreen's isFossBuildType import")
+    text = sub_once(
+        text,
+        r"(\n(\s*)val is24HourSystem = rememberIs24HourSystem\(\)\n)",
+        "\\1\\2val vi = LocalConfiguration.current.locales[0].language == \"vi\"\n",
+        "AboutScreen's is24HourSystem",
+    )
+    text = sub_once(
+        text,
+        r"TextPreferenceWidget\(\n(\s*)title = stringResource\(MR\.strings\.whats_new\),\n\s*onPreferenceClick = \{ uriHandler\.openUri\(RELEASE_URL\) \},\n",
+        "TextPreferenceWidget(\n"
+        "\\1title = if (vi) \"Mã nguồn readestPMG\" else \"readestPMG source code\",\n"
+        "\\1subtitle = \"github.com/PrimoGin/readestPM\",\n"
+        "\\1onPreferenceClick = { uriHandler.openUri(\"https://github.com/PrimoGin/readestPM\") },\n",
+        "AboutScreen's what's-new row",
+    )
+    text = sub_once(
+        text,
+        r"TextPreferenceWidget\(\n(\s*)title = stringResource\(MR\.strings\.privacy_policy\),\n\s*onPreferenceClick = \{ uriHandler\.openUri\(\"https://mihon\.app/privacy/\"\) \},\n",
+        "TextPreferenceWidget(\n"
+        "\\1title = if (vi) \"Dựa trên Mihon v" + version + "\" else \"Built on Mihon v" + version + "\",\n"
+        "\\1subtitle = if (vi) {\n"
+        "\\1    \"Mihon của nhóm Mihon Open Source Project, giấy phép Apache 2.0. readestPMG không phải Mihon chính thức.\"\n"
+        "\\1} else {\n"
+        "\\1    \"Mihon by the Mihon Open Source Project, Apache License 2.0. readestPMG is not the official Mihon.\"\n"
+        "\\1},\n"
+        "\\1onPreferenceClick = { uriHandler.openUri(\"https://github.com/mihonapp/mihon\") },\n",
+        "AboutScreen's privacy-policy row",
+    )
+    for label in ("Discord", "X", "Facebook", "Reddit"):
+        text = sub_once(
+            text,
+            r"\n\s*LinkIcon\(\n\s*label = \"" + label + r"\",\n[^)]*?url = [^\n]*\n\s*\)",
+            "",
+            f"AboutScreen's {label} link",
+        )
+    text = sub_once(
+        text,
+        r"label = stringResource\(MR\.strings\.website\),",
+        "label = \"Mihon\",",
+        "AboutScreen's website link",
+    )
+    text = sub_once(
+        text,
+        r"val channel = if \(isFossBuildType\) \"FOSS\" else \"Stable\"\n(\s*)\"\$channel v\$\{BuildConfig\.VERSION_NAME\}\"",
+        "\"readestPMG · Mihon v" + version + "\"",
+        "getVersionName's release name",
     )
     path.write_text(text)
 
@@ -478,6 +543,7 @@ def main() -> None:
     patch_theme(root)
     patch_vi_strings(root)
     patch_more_screen(root)
+    patch_about(root, sys.argv[2])
     (root / "app/mihon-version.txt").write_text(sys.argv[2] + "\n")
 
 
