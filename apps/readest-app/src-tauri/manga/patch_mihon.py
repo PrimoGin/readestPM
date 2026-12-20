@@ -403,6 +403,18 @@ VI_STRINGS = {
     "action_sort_last_manga_update": "Lần kiểm tra chương mới gần nhất",
     "pref_library_update_show_tab_badge": "Hiện số chương chưa đọc trên tab Chương mới",
     "library_exported": "Đã xuất thư viện",
+    "pref_category_library": "Tủ truyện",
+    "pref_appearance_summary": "Màu, sáng tối, ngày giờ",
+    "pref_library_summary": "Danh mục, tự kiểm tra chương mới, vuốt chương",
+    "pref_reader_summary": "Kiểu đọc, hiển thị, vùng chạm",
+    "pref_downloads_summary": "Tự tải chương mới, tải trước",
+    "pref_tracking_summary": "Đồng bộ tiến độ đọc với trang theo dõi",
+    "pref_browse_summary": "Nguồn, phần mở rộng, tìm khắp các nguồn",
+    "pref_backup_summary": "Sao lưu, khôi phục, bộ nhớ",
+    "pref_security_summary": "Khoá app, che màn hình khi chuyển app",
+    "pref_advanced_summary": "Ghi chép sự cố, pin, mạng",
+    "pref_incognito_mode_summary": "Không lưu lịch sử đọc",
+    "downloaded_only_summary": "Chỉ hiện truyện đã tải trong Tủ truyện",
 }
 
 
@@ -418,48 +430,6 @@ def patch_vi_strings(root: Path) -> None:
             f"Vietnamese string {key}",
         )
     path.write_text(text, encoding="utf-8")
-
-
-def patch_more_screen(root: Path) -> None:
-    path = root / "app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt"
-    text = path.read_text()
-    # "Back to readestPM" at the top of More, besides the readestPM
-    # button on the manga library's top bar: readestPMG opens on top of
-    # readestPM, so closing its main screen goes back.
-    text = sub_once(
-        text,
-        r"(import mihon\.icons\.materialsymbols\.rounded\.Info\n)",
-        "\\1import mihon.icons.materialsymbols.rounded.LocalLibrary\n",
-        "MoreScreen's icon imports",
-    )
-    text = sub_once(
-        text,
-        r"(import androidx\.compose\.ui\.platform\.LocalUriHandler\n)",
-        "import androidx.compose.ui.platform.LocalConfiguration\n"
-        "import androidx.compose.ui.platform.LocalContext\n\\1",
-        "MoreScreen's platform imports",
-    )
-    text = sub_once(
-        text,
-        r"(\n(\s*)item \{\n\s*LogoHeader\(\n\s*iconPadding = PaddingValues\(vertical = 32\.dp\),\n\s*\)\n\s*\}\n)",
-        "\\1"
-        "\\2item {\n"
-        "\\2    val vi = LocalConfiguration.current.locales[0].language == \"vi\"\n"
-        "\\2    val readestPM = LocalContext.current.let { start ->\n"
-        "\\2        generateSequence(start) { (it as? android.content.ContextWrapper)?.baseContext }\n"
-        "\\2            .filterIsInstance<android.app.Activity>()\n"
-        "\\2            .firstOrNull()\n"
-        "\\2    }\n"
-        "\\2    TextPreferenceWidget(\n"
-        "\\2        title = if (vi) \"Quay lại readestPM\" else \"Back to readestPM\",\n"
-        "\\2        subtitle = if (vi) \"Sách, truyện chữ, nghe đọc và xuất MP3\" else \"Books and novels, read aloud and MP3 export\",\n"
-        "\\2        icon = MaterialSymbols.Rounded.LocalLibrary,\n"
-        "\\2        onPreferenceClick = { readestPM?.finish() },\n"
-        "\\2    )\n"
-        "\\2}\n",
-        "MoreScreen's logo header",
-    )
-    path.write_text(text)
 
 
 def patch_about(root: Path, version: str) -> None:
@@ -527,6 +497,115 @@ def patch_about(root: Path, version: str) -> None:
     path.write_text(text)
 
 
+def patch_more_tab(root: Path) -> None:
+    path = root / "app/src/main/java/eu/kanade/tachiyomi/ui/more/MoreTab.kt"
+    text = path.read_text()
+    # More in readestPM's look (ReadestMore.kt, overlay): About readestPMG
+    # first, then Settings and the rest in one card, the two switches in
+    # another; no logo, support or help rows.
+    text = sub_once(
+        text,
+        r"import eu\.kanade\.presentation\.more\.MoreScreen\n",
+        "import eu.kanade.presentation.more.ReadestMoreScreen\n",
+        "MoreTab's MoreScreen import",
+    )
+    text = sub_once(text, r"\n(\s*)MoreScreen\(\n", "\n\\1ReadestMoreScreen(\n", "MoreTab's MoreScreen call")
+    text = sub_once(
+        text,
+        r"\n\s*onClickSupport = \{ navigator\.push\(SupportUsRoute\) \},",
+        "",
+        "MoreTab's support action",
+    )
+    text = sub_once(text, r"import mihon\.core\.navigation\.SupportUsRoute\n", "", "MoreTab's SupportUsRoute import")
+    path.write_text(text)
+
+
+def patch_settings_main(root: Path) -> None:
+    path = root / "app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsMainScreen.kt"
+    text = path.read_text()
+    # Settings' first page in readestPM's look on a phone (ReadestMore.kt):
+    # the pages used most in one card, the rest in another. Tablets keep
+    # Mihon's list beside the open page.
+    text = sub_once(
+        text,
+        r"(import eu\.kanade\.presentation\.components\.AppBarActions\n)",
+        "\\1import eu.kanade.presentation.more.ReadestSettingsList\n",
+        "SettingsMainScreen's imports",
+    )
+    text = sub_once(
+        text,
+        r"\n(\s*)LazyColumn\(\n(\s*)state = state,\n",
+        "\n\\1if (!twoPane) {\n"
+        "\\1    ReadestSettingsList(contentPadding) { navigator.navigate(it, false) }\n"
+        "\\1} else LazyColumn(\n\\2state = state,\n",
+        "SettingsMainScreen's list",
+    )
+    path.write_text(text)
+
+
+def patch_home(root: Path) -> None:
+    path = root / "app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt"
+    text = path.read_text()
+    # readestPM's tab bar on a phone (ReadestTabBar.kt, overlay): Mihon's
+    # bar is turned off and the floating bar drawn under the screens. Same
+    # five tabs; hidden when Mihon hides its bar (selecting entries).
+    # Tablets keep Mihon's side rail.
+    text = sub_once(
+        text,
+        r"(\} else \{\n\s*)NavigationSuiteType\.NavigationBar(\n)",
+        "\\1NavigationSuiteType.None\\2",
+        "HomeScreen's phone navigation type",
+    )
+    text = sub_once(
+        text,
+        r"(\n(\s*)val navigationSuiteState = rememberNavigationSuiteScaffoldState\(\)\n)",
+        "\\1\\2var readestBar by remember { mutableStateOf(true) }\n",
+        "HomeScreen's navigation state",
+    )
+    text = sub_once(
+        text,
+        r"(ResultEffect<ShowBottomNavEvent> \{\n)(\s*)",
+        "\\1\\2readestBar = it.visible\n\\2",
+        "HomeScreen's ShowBottomNavEvent",
+    )
+    text = sub_once(
+        text,
+        r"(\n(\s*)val tabStateHolder = rememberSaveableStateHolder\(\)\n.*?\n\2\)\n)(\s*\}\n\n\s*ResultEffect<TabEvent>)",
+        lambda m: (
+            "\n" + m.group(2) + "ReadestTabBarHost(\n"
+            + m.group(2) + "    show = !tabletUi && readestBar,\n"
+            + m.group(2) + "    tabs = TABS,\n"
+            + m.group(2) + "    selected = tabNavigator.current,\n"
+            + m.group(2) + "    onSelect = { tab ->\n"
+            + m.group(2) + "        if (tabNavigator.current != tab) {\n"
+            + m.group(2) + "            tabNavigator.replaceAll(tab)\n"
+            + m.group(2) + "        } else {\n"
+            + m.group(2) + "            resultEventBus.sendResult(resultKey = tab.reselectEventKey, result = Unit)\n"
+            + m.group(2) + "        }\n"
+            + m.group(2) + "    },\n"
+            + m.group(2) + "    badge = { tabBadge(it) },\n"
+            + m.group(2) + ") {"
+            + m.group(1).replace("\n", "\n    ").rstrip(" ")
+            + m.group(2) + "}\n"
+            + m.group(3)
+        ),
+        "HomeScreen's tab content",
+    )
+    text = sub_once(
+        text,
+        r"(import androidx\.compose\.runtime\.getValue\n)",
+        "\\1import androidx.compose.runtime.mutableStateOf\n",
+        "HomeScreen's runtime imports",
+    )
+    text = sub_once(
+        text,
+        r"(import androidx\.compose\.runtime\.saveable\.rememberSaveableStateHolder\n)",
+        "\\1import androidx.compose.runtime.setValue\n",
+        "HomeScreen's saveable imports",
+    )
+    path.write_text(text)
+
+
 def main() -> None:
     if len(sys.argv) != 3:
         fail("usage: patch_mihon.py <mihon dir> <version>")
@@ -542,8 +621,10 @@ def main() -> None:
     patch_downloader(root)
     patch_theme(root)
     patch_vi_strings(root)
-    patch_more_screen(root)
     patch_about(root, sys.argv[2])
+    patch_more_tab(root)
+    patch_settings_main(root)
+    patch_home(root)
     (root / "app/mihon-version.txt").write_text(sys.argv[2] + "\n")
 
 
