@@ -84,3 +84,37 @@ describe('Internet Archive audiobooks', () => {
     expect(book.seconds).toBeNull();
   });
 });
+
+describe('Internet Archive extras', () => {
+  it('filters by audio format and sorts Z to A', async () => {
+    const { archiveQuery, archiveSearchUrl } = await import('@/pm/archive');
+    expect(archiveQuery('x', 'ogg')).toContain('AND format:("Ogg Vorbis")');
+    expect(new URL(archiveSearchUrl('x', 'za', 1)).searchParams.get('sort[]')).toBe(
+      'titleSorter desc',
+    );
+  });
+
+  it('gives each track its length and where each chapter starts', async () => {
+    const { parseArchiveBook, trackStart } = await import('@/pm/archive');
+    const book = parseArchiveBook('x', {
+      files: [
+        { name: '1.mp3', source: 'original', length: '60' },
+        { name: '1.ogg', source: 'derivative', length: '60' },
+        { name: '2.mp3', source: 'original', length: '1:30' },
+      ],
+    });
+    expect(book.tracks.map((t) => t.duration)).toEqual([60, 90]);
+    expect(trackStart(book.tracks, 1)).toBe(60);
+    expect(trackStart([{}, {}], 1)).toBeNull();
+    const ogg = parseArchiveBook('x', { files: [{ name: '1.ogg' }, { name: '1.mp3' }] }, 'ogg');
+    expect(ogg.tracks.map((t) => t.mimeType)).toEqual(['audio/ogg']);
+  });
+
+  it('tells archive.org’s sound-wave picture from a cover', async () => {
+    const { looksLikeWaveform } = await import('@/pm/archive');
+    const grey = new Uint8ClampedArray([0, 0, 0, 255, 255, 255, 255, 255]);
+    const colour = new Uint8ClampedArray([200, 40, 40, 255, 30, 90, 200, 255]);
+    expect(looksLikeWaveform(grey)).toBe(true);
+    expect(looksLikeWaveform(colour)).toBe(false);
+  });
+});

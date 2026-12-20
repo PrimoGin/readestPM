@@ -144,10 +144,16 @@ export const openOpdsAudiobookSession = async (input: {
   // path stay lazy: BlobAudioClock fetches a track when it is actually played
   // and releases the previous one, instead of pulling the whole book up front.
   const playUrls = data.tracks.map((track) => buildOpdsAudioUrl(track.href));
-  const durations = await probeAudioDurations(
-    playUrls,
-    data.tracks.map((track) => ({ href: track.href, auth })),
-  );
+  // readestPM: a source that already knows every length (the Internet
+  // Archive, src/pm/archive.ts) skips the probe, which for a book of hundreds
+  // of files would keep the player waiting.
+  const known = data.tracks.map((track) => track.duration ?? 0);
+  const durations = known.every((d) => d > 0)
+    ? known
+    : await probeAudioDurations(
+        playUrls,
+        data.tracks.map((track) => ({ href: track.href, auth })),
+      );
   const tracks = buildOpdsAudioTracks(data.tracks, durations);
   if (tracks.length === 0) return null;
   // A track whose duration could not be read is dropped by the layout above,

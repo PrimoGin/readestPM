@@ -3478,5 +3478,12 @@
   "Book or author, e.g. Nam Cao": "Tên sách hoặc tác giả, ví dụ Nam Cao",
   "Showing Vietnamese audiobooks. Type a book or author to search.": "Đang hiện sách nói tiếng Việt. Gõ tên sách hoặc tác giả để tìm.",
   "No audiobooks found": "Không tìm thấy sách nói nào",
-  "Show more": "Xem thêm"
+  "Show more": "Xem thêm",
+  "Customize": "Tùy chỉnh",
+  "Display": "Kiểu hiển thị",
+  "Audio format": "Định dạng âm thanh",
+  "Suggestions": "Gợi ý",
+  "Play from the first chapter": "Phát từ chương đầu",
+  "Chapters {{from}} – {{to}} / {{total}}": "Chương {{from}} – {{to}} / {{total}}",
+  "Results for “{{words}}”": "Kết quả cho “{{words}}”"
 }

@@ -23,6 +23,8 @@ export interface OpdsAudioTrackLink {
   href: string;
   mimeType: string;
   title?: string;
+  /** Seconds, when the source says (readestPM: the Internet Archive). */
+  duration?: number;
 }
 
 export interface OpdsAudiobookData {

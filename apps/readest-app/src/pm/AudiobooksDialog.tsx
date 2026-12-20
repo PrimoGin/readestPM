@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http';
-import { MdArrowBack, MdHeadphones } from 'react-icons/md';
+import { MdArrowBack, MdHeadphones, MdPlayArrow, MdTune } from 'react-icons/md';
 import Dialog from '@/components/Dialog';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -15,6 +15,7 @@ import { md5 } from '@/utils/md5';
 import {
   ARCHIVE_CATALOG,
   type ArchiveBook,
+  type ArchiveFormat,
   type ArchiveItem,
   type ArchiveSort,
   archiveCoverUrl,
@@ -24,7 +25,10 @@ import {
   PAGE_SIZE,
   parseArchiveBook,
   parseArchiveSearch,
+  trackStart,
 } from './archive';
+import { useArchiveCover } from './archiveCover';
+import './pm.css';
 
 const getJson = async (url: string): Promise<unknown> => {
   const response = await (isTauriAppPlatform() ? tauriFetch : fetch)(url, {
@@ -42,23 +46,117 @@ const openOutside = (url: string) => {
   }
 };
 
+const clock = (seconds: number) => {
+  const s = Math.round(seconds);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
+};
+
 const hours = (seconds: number) => {
   const h = Math.floor(seconds / 3600);
   const m = Math.round((seconds % 3600) / 60);
   return h > 0 ? `${h} h ${m} min` : `${m} min`;
 };
 
+// The choices kept between visits.
+interface Options {
+  view: 'grid' | 'list';
+  sort: ArchiveSort;
+  format: ArchiveFormat;
+}
+const OPTIONS_KEY = 'pmArchiveOptions';
+const loadOptions = (): Options => {
+  const fallback: Options = { view: 'grid', sort: 'downloads', format: 'all' };
+  try {
+    return { ...fallback, ...JSON.parse(localStorage.getItem(OPTIONS_KEY) ?? '{}') };
+  } catch {
+    return fallback;
+  }
+};
+
+const CHAPTERS_PER_PAGE = 50;
+
 // The source, said plainly wherever these books show.
 const Notice: React.FC = () => {
   const _ = useTranslation();
   return (
-    <p className='bg-warning/15 text-base-content/80 rounded-lg px-3 py-2 text-xs leading-relaxed'>
+    <p
+      className='rounded-xl px-3.5 py-2.5 text-xs leading-relaxed'
+      style={{ background: 'var(--control)', color: 'var(--soft)' }}
+    >
       {_(
         'Source: Internet Archive (archive.org). These audiobooks are free and uploaded by its users, and may not be licensed. readestPM only finds and plays them from archive.org; it keeps no copies and takes no responsibility for them.',
       )}
     </p>
   );
 };
+
+// A cover, or a headphones sign when the item has none.
+const Cover: React.FC<{ id: string; className?: string }> = ({ id, className }) => {
+  const cover = useArchiveCover(id);
+  return (
+    <span
+      className={`relative grid place-items-center overflow-hidden ${className ?? ''}`}
+      style={{
+        background: 'linear-gradient(150deg, var(--control), var(--surface))',
+        boxShadow: 'inset 0 0 0 1px var(--line)',
+      }}
+    >
+      {cover ? (
+        <img src={cover} alt='' className='h-full w-full object-contain' />
+      ) : cover === null ? (
+        <MdHeadphones
+          aria-hidden='true'
+          className='h-1/2 w-1/2'
+          style={{ color: 'var(--accent)' }}
+        />
+      ) : (
+        <span className='loading loading-spinner loading-sm opacity-40' />
+      )}
+    </span>
+  );
+};
+
+// In the suggestions, only items with a cover of their own, as MeloPlay shows.
+const WithCover: React.FC<{ id: string; only: boolean; children: React.ReactNode }> = ({
+  id,
+  only,
+  children,
+}) => {
+  const cover = useArchiveCover(id);
+  return only && cover === null ? null : <>{children}</>;
+};
+
+const Choices = <T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: [T, string][];
+  onChange: (value: T) => void;
+}) => (
+  <div>
+    <b className='block text-sm' style={{ color: 'var(--soft)' }}>
+      {label}
+    </b>
+    <div className='pm-choices'>
+      {options.map(([v, text]) => (
+        <button
+          key={v}
+          type='button'
+          className='pm-chip'
+          aria-pressed={v === value}
+          onClick={() => onChange(v)}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  </div>
+);
 
 /** Audiobooks from the Internet Archive, played in Readest's audiobook player. */
 const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
@@ -68,24 +166,28 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
   const _ = useTranslation();
   const router = useRouter();
   const { appService } = useEnv();
+  const [options, setOptions] = useState<Options>(loadOptions);
+  const [tuning, setTuning] = useState(false);
   const [words, setWords] = useState('');
   const [searched, setSearched] = useState('');
-  const [sort, setSort] = useState<ArchiveSort>('downloads');
   const [items, setItems] = useState<ArchiveItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [book, setBook] = useState<ArchiveBook | null>(null);
+  const [chapterPage, setChapterPage] = useState(0);
   const [opening, setOpening] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
 
   const search = useCallback(
-    async (query: string, order: ArchiveSort, at: number) => {
+    async (query: string, opts: Options, at: number) => {
       setLoading(true);
       setError(null);
       try {
-        const found = parseArchiveSearch(await getJson(archiveSearchUrl(query, order, at)));
+        const found = parseArchiveSearch(
+          await getJson(archiveSearchUrl(query, opts.sort, at, opts.format)),
+        );
         setItems((before) => (at === 1 ? found.items : [...before, ...found.items]));
         setTotal(found.total);
         setPage(at);
@@ -99,20 +201,36 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
     [_],
   );
 
-  // Vietnamese audiobooks the first time the dialog opens.
+  // Suggestions, Vietnamese audiobooks, the first time the dialog opens.
   useEffect(() => {
     if (!isOpen || items.length > 0 || loading) return;
-    void search('', sort, 1);
+    void search('', options, 1);
   }, [isOpen]);
+
+  const change = (next: Partial<Options>) => {
+    const merged = { ...options, ...next };
+    setOptions(merged);
+    try {
+      localStorage.setItem(OPTIONS_KEY, JSON.stringify(merged));
+    } catch {
+      // Kept for this visit only.
+    }
+    if (next.sort || next.format) void search(searched, merged, 1);
+  };
 
   const open = async (item: ArchiveItem) => {
     setOpening(item.id);
     setError(null);
     try {
-      const found = parseArchiveBook(item.id, await getJson(archiveMetadataUrl(item.id)));
+      const found = parseArchiveBook(
+        item.id,
+        await getJson(archiveMetadataUrl(item.id)),
+        options.format,
+      );
       if (found.tracks.length === 0) {
         setError(_('This item has no MP3 files to play'));
       } else {
+        setChapterPage(0);
         setBook(found);
       }
     } catch (e) {
@@ -124,18 +242,19 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
 
   // The same kind of book an OPDS catalog's audio entry makes: nothing is
   // downloaded, the player streams the files and keeps the listening place.
-  const listen = async (chosen: ArchiveBook) => {
+  // From a chapter, the place is set to where that chapter starts.
+  const listen = async (chosen: ArchiveBook, chapter: number) => {
     if (!appService || starting) return;
     setStarting(true);
     try {
-      const title = chosen.title;
-      const author = chosen.creator;
-      const tracks = chosen.tracks;
+      const { title, creator: author, tracks } = chosen;
       const hash = md5(opdsAudioIdentity(ARCHIVE_CATALOG, tracks));
       const { library, setLibrary } = useLibraryStore.getState();
-      if (!library.find((b) => b.hash === hash)) {
-        const now = Date.now();
-        const stub: Book = {
+      const now = Date.now();
+      let row = library.find((b) => b.hash === hash);
+      let next = library;
+      if (!row) {
+        row = {
           hash,
           format: 'OPDSAUDIO',
           filePath: makeOpdsAudioFilePath({ catalogId: ARCHIVE_CATALOG, title, author, tracks }),
@@ -147,11 +266,19 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
           deletedAt: null,
         };
         try {
-          await applyOPDSCover({ appService, book: stub, coverUrl: archiveCoverUrl(chosen.id) });
+          await applyOPDSCover({ appService, book: row, coverUrl: archiveCoverUrl(chosen.id) });
         } catch (coverError) {
           console.warn('archive.org cover not applied', coverError);
         }
-        const next = [stub, ...library];
+        next = [row, ...library];
+      }
+      const start = trackStart(tracks, chapter);
+      if (start !== null && chosen.seconds) {
+        const progress: [number, number] = [Math.round(start), Math.round(chosen.seconds)];
+        const updated: Book = { ...row, progress, updatedAt: now };
+        next = next.map((b) => (b.hash === hash ? updated : b));
+      }
+      if (next !== library) {
         setLibrary(next);
         await appService.saveLibraryBooks(next);
       }
@@ -167,12 +294,13 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
     }
   };
 
-  const sorts: [ArchiveSort, string][] = [
-    ['downloads', _('Most downloaded')],
-    ['newest', _('Newest')],
-    ['oldest', _('Oldest')],
-    ['az', 'A → Z'],
-  ];
+  const chapters = book?.tracks ?? [];
+  const pages = Math.ceil(chapters.length / CHAPTERS_PER_PAGE);
+  const shown = chapters.slice(
+    chapterPage * CHAPTERS_PER_PAGE,
+    (chapterPage + 1) * CHAPTERS_PER_PAGE,
+  );
+  const accent = { background: 'var(--accent)', color: 'var(--on-accent)' };
 
   return (
     <Dialog
@@ -181,147 +309,236 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
       title={_('Online Audiobooks')}
       boxClassName='sm:w-[560px]! sm:max-w-[560px]! sm:h-auto! sm:max-h-[85vh]!'
     >
-      <div className='flex flex-col gap-3 pb-6 pt-2'>
+      <div className='pm flex flex-col gap-3.5 pb-6 pt-1'>
         {book ? (
           <>
-            <button
-              type='button'
-              className='btn btn-ghost btn-sm self-start'
-              onClick={() => setBook(null)}
-            >
-              <MdArrowBack aria-hidden='true' className='h-4 w-4 rtl:-scale-x-100' />
+            <button type='button' className='pm-button self-start' onClick={() => setBook(null)}>
+              <MdArrowBack aria-hidden='true' className='h-5 w-5 rtl:-scale-x-100' />
               {_('Back')}
             </button>
-            <div className='flex gap-3'>
-              <img
-                src={archiveCoverUrl(book.id)}
-                alt=''
-                className='bg-base-200 h-32 w-24 shrink-0 rounded-md object-cover'
-              />
-              <div className='min-w-0'>
-                <h3 className='text-base font-semibold leading-snug'>{book.title}</h3>
-                {book.creator && <p className='text-base-content/70 text-sm'>{book.creator}</p>}
-                <p className='text-base-content/60 mt-1 text-xs'>
-                  {_('{{count}} files', { count: book.tracks.length })}
+            <div className='flex gap-3.5'>
+              <Cover id={book.id} className='h-32 w-32 shrink-0 rounded-2xl' />
+              <div className='min-w-0 self-center'>
+                <h3 className='text-lg font-bold leading-snug'>{book.title}</h3>
+                {book.creator && <small className='block'>{book.creator}</small>}
+                <small className='mt-1 block'>
+                  {_('{{count}} chapters', { count: book.tracks.length })}
                   {book.seconds ? ` · ${hours(book.seconds)}` : ''}
-                </p>
+                </small>
               </div>
             </div>
+            <button
+              type='button'
+              className='pm-button w-full'
+              style={accent}
+              disabled={starting}
+              onClick={() => void listen(book, 0)}
+            >
+              {starting ? (
+                <span className='loading loading-spinner loading-sm' />
+              ) : (
+                <MdPlayArrow aria-hidden='true' className='h-6 w-6' />
+              )}
+              {_('Play from the first chapter')}
+            </button>
             {book.description && (
-              <p className='text-base-content/70 line-clamp-6 whitespace-pre-line text-sm'>
+              <p
+                className='line-clamp-4 whitespace-pre-line text-sm'
+                style={{ color: 'var(--soft)' }}
+              >
                 {book.description}
               </p>
             )}
             <Notice />
-            <div className='flex flex-wrap gap-2'>
-              <button
-                type='button'
-                className='btn btn-contrast'
-                disabled={starting}
-                onClick={() => void listen(book)}
+            {pages > 1 && (
+              <select
+                className='pm-input'
+                aria-label={_('Chapters')}
+                value={chapterPage}
+                onChange={(e) => setChapterPage(Number(e.target.value))}
               >
-                {starting ? (
-                  <span className='loading loading-spinner loading-sm' />
-                ) : (
-                  <MdHeadphones aria-hidden='true' className='h-5 w-5' />
-                )}
-                {_('Listen')}
-              </button>
-              <button
-                type='button'
-                className='btn btn-ghost eink-bordered'
-                onClick={() => openOutside(archiveItemUrl(book.id))}
-              >
-                {_('Open on archive.org')}
-              </button>
-            </div>
+                {Array.from({ length: pages }, (_unused, i) => (
+                  <option key={i} value={i}>
+                    {_('Chapters {{from}} – {{to}} / {{total}}', {
+                      from: i * CHAPTERS_PER_PAGE + 1,
+                      to: Math.min((i + 1) * CHAPTERS_PER_PAGE, chapters.length),
+                      total: chapters.length,
+                    })}
+                  </option>
+                ))}
+              </select>
+            )}
+            <ol className='flex flex-col gap-2'>
+              {shown.map((track, i) => {
+                const index = chapterPage * CHAPTERS_PER_PAGE + i;
+                return (
+                  <li key={track.href}>
+                    <button
+                      type='button'
+                      className='pm-card flex w-full items-center gap-3 px-4 py-3 text-start'
+                      disabled={starting}
+                      onClick={() => void listen(book, index)}
+                    >
+                      <span className='min-w-0 flex-1'>
+                        <b className='block break-words leading-snug'>
+                          {index + 1}. {track.title}
+                        </b>
+                        {track.duration ? (
+                          <small className='block'>{clock(track.duration)}</small>
+                        ) : null}
+                      </span>
+                      <MdPlayArrow
+                        aria-hidden='true'
+                        className='h-6 w-6 shrink-0'
+                        style={{ color: 'var(--accent)' }}
+                      />
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+            <button
+              type='button'
+              className='pm-button'
+              onClick={() => openOutside(archiveItemUrl(book.id))}
+            >
+              {_('Open on archive.org')}
+            </button>
           </>
         ) : (
           <>
-            <Notice />
             <form
               className='flex gap-2'
               onSubmit={(e) => {
                 e.preventDefault();
-                void search(words, sort, 1);
+                void search(words, options, 1);
               }}
             >
               <input
                 type='search'
-                className='input eink-bordered min-w-0 flex-1'
+                className='pm-input flex-1'
                 aria-label={_('Book or author')}
                 placeholder={_('Book or author, e.g. Nam Cao')}
                 value={words}
                 onChange={(e) => setWords(e.target.value)}
               />
-              <button type='submit' className='btn btn-contrast' disabled={loading}>
+              <button type='submit' className='pm-button' disabled={loading}>
                 {_('Search')}
               </button>
+              <button
+                type='button'
+                className='pm-button'
+                aria-label={_('Customize')}
+                aria-expanded={tuning}
+                onClick={() => setTuning(!tuning)}
+                style={tuning ? accent : undefined}
+              >
+                <MdTune aria-hidden='true' className='h-5 w-5' />
+              </button>
             </form>
-            <div className='flex flex-wrap gap-2'>
-              {sorts.map(([value, label]) => (
-                <button
-                  key={value}
-                  type='button'
-                  className={`btn btn-sm ${sort === value ? 'btn-primary' : 'btn-ghost eink-bordered'}`}
-                  aria-pressed={sort === value}
-                  onClick={() => {
-                    setSort(value);
-                    void search(searched, value, 1);
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {!searched && (
-              <p className='text-base-content/60 text-xs'>
-                {_('Showing Vietnamese audiobooks. Type a book or author to search.')}
-              </p>
+            {tuning && (
+              <div className='pm-card px-4 pt-3.5'>
+                <Choices
+                  label={_('Display')}
+                  value={options.view}
+                  options={[
+                    ['grid', _('Grid')],
+                    ['list', _('List')],
+                  ]}
+                  onChange={(view) => change({ view })}
+                />
+                <Choices
+                  label={_('Sort by')}
+                  value={options.sort}
+                  options={[
+                    ['downloads', _('Most downloaded')],
+                    ['newest', _('Newest')],
+                    ['oldest', _('Oldest')],
+                    ['az', 'A → Z'],
+                    ['za', 'Z → A'],
+                  ]}
+                  onChange={(sort) => change({ sort })}
+                />
+                <Choices
+                  label={_('Audio format')}
+                  value={options.format}
+                  options={[
+                    ['all', _('All')],
+                    ['mp3', 'MP3'],
+                    ['ogg', 'OGG'],
+                  ]}
+                  onChange={(format) => change({ format })}
+                />
+              </div>
             )}
-            <ul className='grid grid-cols-2 gap-3 sm:grid-cols-3'>
-              {items.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type='button'
-                    className='flex w-full flex-col gap-1 text-start'
-                    disabled={opening !== null}
-                    onClick={() => void open(item)}
-                  >
-                    <span className='bg-base-200 relative block aspect-square w-full overflow-hidden rounded-md'>
-                      <img
-                        src={archiveCoverUrl(item.id)}
-                        alt=''
-                        loading='lazy'
-                        className='h-full w-full object-cover'
-                      />
-                      {opening === item.id && (
-                        <span className='bg-base-100/60 absolute inset-0 flex items-center justify-center'>
-                          <span className='loading loading-spinner' />
+            <Notice />
+            <h3 className='text-lg font-bold'>
+              {searched ? _('Results for “{{words}}”', { words: searched }) : _('Suggestions')}
+            </h3>
+            {options.view === 'grid' ? (
+              <ul className='grid grid-cols-2 gap-3 sm:grid-cols-3'>
+                {items.map((item) => (
+                  <WithCover key={item.id} id={item.id} only={!searched}>
+                    <li>
+                      <button
+                        type='button'
+                        className='pm-card flex h-full w-full flex-col gap-2 p-2 text-start'
+                        disabled={opening !== null}
+                        onClick={() => void open(item)}
+                      >
+                        <span className='relative block'>
+                          <Cover id={item.id} className='aspect-square w-full rounded-xl' />
+                          {opening === item.id && (
+                            <span className='absolute inset-0 grid place-items-center rounded-xl bg-black/40'>
+                              <span className='loading loading-spinner' />
+                            </span>
+                          )}
                         </span>
-                      )}
-                    </span>
-                    <span className='line-clamp-2 text-sm font-medium leading-snug'>
-                      {item.title}
-                    </span>
-                    {item.creator && (
-                      <span className='text-base-content/60 line-clamp-1 text-xs'>
-                        {item.creator}
-                      </span>
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
-            {loading && <span className='loading loading-spinner mx-auto' />}
-            {!loading && items.length === 0 && !error && (
-              <p className='text-base-content/60 text-sm'>{_('No audiobooks found')}</p>
+                        <span className='px-1 pb-1'>
+                          <b className='line-clamp-2 text-sm leading-snug'>{item.title}</b>
+                          {item.creator && (
+                            <small className='line-clamp-1 block'>{item.creator}</small>
+                          )}
+                        </span>
+                      </button>
+                    </li>
+                  </WithCover>
+                ))}
+              </ul>
+            ) : (
+              <ul className='flex flex-col gap-2'>
+                {items.map((item) => (
+                  <WithCover key={item.id} id={item.id} only={!searched}>
+                    <li>
+                      <button
+                        type='button'
+                        className='pm-card flex w-full items-center gap-3 p-2 text-start'
+                        disabled={opening !== null}
+                        onClick={() => void open(item)}
+                      >
+                        <Cover id={item.id} className='h-16 w-16 shrink-0 rounded-lg' />
+                        <span className='min-w-0 flex-1'>
+                          <b className='line-clamp-2 text-sm leading-snug'>{item.title}</b>
+                          {item.creator && (
+                            <small className='line-clamp-1 block'>{item.creator}</small>
+                          )}
+                        </span>
+                        {opening === item.id && (
+                          <span className='loading loading-spinner loading-sm' />
+                        )}
+                      </button>
+                    </li>
+                  </WithCover>
+                ))}
+              </ul>
             )}
+            {loading && <span className='loading loading-spinner mx-auto' />}
+            {!loading && items.length === 0 && !error && <small>{_('No audiobooks found')}</small>}
             {!loading && items.length < total && items.length >= page * PAGE_SIZE && (
               <button
                 type='button'
-                className='btn btn-ghost eink-bordered'
-                onClick={() => void search(searched, sort, page + 1)}
+                className='pm-button'
+                onClick={() => void search(searched, options, page + 1)}
               >
                 {_('Show more')}
               </button>
