@@ -266,10 +266,14 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
       const hash = md5(opdsAudioIdentity(ARCHIVE_CATALOG, tracks));
       const { library, setLibrary } = useLibraryStore.getState();
       const now = Date.now();
-      let row = library.find((b) => b.hash === hash);
+      const found = library.find((b) => b.hash === hash);
+      let row = found;
       let next = library;
-      if (!row) {
+      // A book removed from the library keeps its row, marked deleted: it
+      // comes back as new, or it plays but never shows on the shelf.
+      if (!row || row.deletedAt) {
         row = {
+          ...row,
           hash,
           format: 'OPDSAUDIO',
           filePath: makeOpdsAudioFilePath({ catalogId: ARCHIVE_CATALOG, title, author, tracks }),
@@ -288,7 +292,7 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
         } catch (coverError) {
           console.warn('archive.org cover not applied', coverError);
         }
-        next = [row, ...library];
+        next = [row, ...library.filter((b) => b.hash !== hash)];
       }
       const start = trackStart(tracks, chapter);
       if (start !== null && chosen.seconds) {
