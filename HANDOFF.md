@@ -49,6 +49,8 @@ Huawei Mate 80 RS Ultimate, HarmonyOS 7. APK Android arm64 chạy qua **卓易�
 **Bản chính thức** (sau khi anh nói "build"): sửa `PM_VERSION` trong `.github/workflows/build-apk.yml`, thêm ghi chú ở đầu `.github/readestpm-notes.md`, commit trên `wip-1.4`, rồi `git push origin wip-1.4:feat/vieneu-turbo`. Workflow "Build readestPM" đăng release `readestpm-v<PM_VERSION>-<số lần chạy>`. Chi tiết ở mục "Phát hành một bản mới" và mục 4 "Build và ký APK". Lưu ý: `build-apk.yml` **chưa** có phần manga.
 
 **Bản thử manga** (sau khi anh nói "build"):
+
+(Anh chốt 20/12 14:54 để rút thời gian chờ: khi anh nói "build", ghi HANDOFF "đang build bản thử…" trước, commit trên `wip-1.4`, cherry-pick sang `feat/manga`, tạo `test/manga` có commit `[test-apk]`, rồi đẩy **cả 3 nhánh trong một lần** — hook chỉ chạy bài kiểm tra một lần. Build xong thì kiểm APK và **báo anh ngay**; run id và kết quả ghi vào HANDOFF ở lần đẩy kế tiếp. Không bật bộ nhớ đệm Gradle cho workflow (anh không chọn; chỉ bớt được ~5–8 phút trong ~21 phút build).)
 ```sh
 git checkout -B test/manga feat/manga
 git commit --allow-empty -m "Manga test build: <nội dung> [test-apk]"
