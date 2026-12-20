@@ -28,7 +28,7 @@ import {
   isVietnameseLiterature,
   trackStart,
 } from './archive';
-import { useArchiveCover } from './archiveCover';
+import { archiveCover, useArchiveCover } from './archiveCover';
 import './pm.css';
 
 const getJson = async (url: string): Promise<unknown> => {
@@ -76,6 +76,26 @@ const loadOptions = (): Options => {
 };
 
 const CHAPTERS_PER_PAGE = 50;
+
+// What the dialog showed, kept while the app runs: the player's back button
+// returns to the library, which opens the dialog again where it was.
+const kept = {
+  words: '',
+  searched: '',
+  items: [] as ArchiveItem[],
+  total: 0,
+  page: 1,
+  book: null as ArchiveBook | null,
+  chapterPage: 0,
+  reopen: false,
+};
+
+/** True once after Listen: the library opens the dialog again on its return. */
+export const takeAudiobooksReturn = () => {
+  const reopen = kept.reopen;
+  kept.reopen = false;
+  return reopen;
+};
 
 // The source, said plainly wherever these books show.
 const Notice: React.FC = () => {
@@ -159,15 +179,15 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
   const { appService } = useEnv();
   const [options, setOptions] = useState<Options>(loadOptions);
   const [tuning, setTuning] = useState(false);
-  const [words, setWords] = useState('');
-  const [searched, setSearched] = useState('');
-  const [items, setItems] = useState<ArchiveItem[]>([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
+  const [words, setWords] = useState(kept.words);
+  const [searched, setSearched] = useState(kept.searched);
+  const [items, setItems] = useState<ArchiveItem[]>(kept.items);
+  const [total, setTotal] = useState(kept.total);
+  const [page, setPage] = useState(kept.page);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [book, setBook] = useState<ArchiveBook | null>(null);
-  const [chapterPage, setChapterPage] = useState(0);
+  const [book, setBook] = useState<ArchiveBook | null>(kept.book);
+  const [chapterPage, setChapterPage] = useState(kept.chapterPage);
   const [opening, setOpening] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
 
@@ -197,6 +217,10 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
     if (!isOpen || items.length > 0 || loading) return;
     void search('', options, 1);
   }, [isOpen]);
+
+  useEffect(() => {
+    Object.assign(kept, { words, searched, items, total, page, book, chapterPage });
+  }, [words, searched, items, total, page, book, chapterPage]);
 
   const change = (next: Partial<Options>) => {
     const merged = { ...options, ...next };
@@ -257,7 +281,10 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
           deletedAt: null,
         };
         try {
-          await applyOPDSCover({ appService, book: row, coverUrl: archiveCoverUrl(chosen.id) });
+          // Not archive.org's sound-wave drawing: no cover is better than that.
+          if (await archiveCover(chosen.id)) {
+            await applyOPDSCover({ appService, book: row, coverUrl: archiveCoverUrl(chosen.id) });
+          }
         } catch (coverError) {
           console.warn('archive.org cover not applied', coverError);
         }
@@ -273,6 +300,7 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
         setLibrary(next);
         await appService.saveLibraryBooks(next);
       }
+      kept.reopen = true;
       onClose();
       router.push(`/player?id=${hash}`);
     } catch (e) {

@@ -137,7 +137,7 @@ import ImportFromFolderDialog, {
 import WebSourcesDialog from './components/WebSourcesDialog';
 import ImportNovelDialog, { type NovelStart } from './components/ImportNovelDialog';
 import NovelSitesDialog from './components/NovelSitesDialog';
-import AudiobooksDialog from '@/pm/AudiobooksDialog';
+import AudiobooksDialog, { takeAudiobooksReturn } from '@/pm/AudiobooksDialog';
 import ImportPastedTextDialog from './components/ImportPastedTextDialog';
 import { moveBookVoice } from '@/pm/bookVoices';
 import NovelBar from '@/pm/NovelBar';
@@ -323,7 +323,8 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   const [showImportNovel, setShowImportNovel] = useState(false);
   const [novelStart, setNovelStart] = useState<NovelStart | null>(null);
   const [showNovelSites, setShowNovelSites] = useState(false);
-  const [showAudiobooks, setShowAudiobooks] = useState(false);
+  // Back from the player to the online audiobook it was opened from.
+  const [showAudiobooks, setShowAudiobooks] = useState(takeAudiobooksReturn);
   const [showImportPastedText, setShowImportPastedText] = useState(false);
   const [importMenuAnchor, setImportMenuAnchor] = useState<HTMLElement | null>(null);
   const [loading, setLoading] = useState(false);
