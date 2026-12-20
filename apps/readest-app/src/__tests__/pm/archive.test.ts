@@ -2,17 +2,43 @@ import { describe, expect, it } from 'vitest';
 import { archiveQuery, archiveSearchUrl, parseArchiveBook, parseArchiveSearch } from '@/pm/archive';
 
 describe('Internet Archive audiobooks', () => {
-  it('looks for Vietnamese audiobooks when nothing is typed', () => {
+  it('looks for Vietnamese literature when nothing is typed', () => {
     const q = archiveQuery('  ');
     expect(q.startsWith('mediatype:audio AND (')).toBe(true);
-    expect(q).toContain('title:"sách nói"');
+    expect(q).toContain('title:"Truyện Kiều"');
     expect(q).toContain('creator:"Nam Cao"');
+    expect(q).toContain('title:"Văn học Việt Nam"');
+  });
+
+  it('also looks for the words without accents, and more words for a few', () => {
+    const q = archiveQuery('Nam Cao');
+    expect(q).toContain('title:"Chí Phèo"');
+    expect(archiveQuery('Tiên nghịch')).toContain('title:"Tien nghich"');
+  });
+
+  it('suggests only Vietnamese literature', async () => {
+    const { isVietnameseLiterature } = await import('@/pm/archive');
+    const item = (title: string, creator = '', language = '') => ({
+      id: 'x',
+      title,
+      creator,
+      language,
+      downloads: 0,
+    });
+    expect(isVietnameseLiterature(item('Lão Hạc - đọc truyện'))).toBe(true);
+    expect(isVietnameseLiterature(item('Truyện ngắn', 'Nam Cao'))).toBe(true);
+    expect(isVietnameseLiterature(item('Tiên Nghịch tập 1', 'AudioGiaiTri'))).toBe(false);
+    expect(isVietnameseLiterature(item('Truyện Kiều', '', 'English'))).toBe(false);
+    expect(isVietnameseLiterature(item('Truyện Kiều English translation'))).toBe(false);
   });
 
   it('matches the words in title, creator or subject, each term on its own', () => {
-    expect(archiveQuery('Hồ Biểu Chánh; Tắt "đèn"')).toBe(
-      'mediatype:audio AND (title:"Hồ Biểu Chánh" OR creator:"Hồ Biểu Chánh" OR subject:"Hồ Biểu Chánh" OR title:"Tắt \\"đèn\\"" OR creator:"Tắt \\"đèn\\"" OR subject:"Tắt \\"đèn\\"")',
+    const q = archiveQuery('Hồ Biểu Chánh; Tắt "đèn"');
+    expect(q).toContain(
+      'title:"Hồ Biểu Chánh" OR creator:"Hồ Biểu Chánh" OR subject:"Hồ Biểu Chánh"',
     );
+    expect(q).toContain('title:"Tắt \\"đèn\\""');
+    expect(q).toContain('title:"Ho Bieu Chanh"');
   });
 
   it('asks archive.org for one page in the chosen order', () => {
@@ -23,6 +49,7 @@ describe('Internet Archive audiobooks', () => {
       'title',
       'creator',
       'downloads',
+      'language',
     ]);
     expect(url.searchParams.get('sort[]')).toBe('downloads desc');
     expect(url.searchParams.get('page')).toBe('2');
@@ -47,8 +74,14 @@ describe('Internet Archive audiobooks', () => {
     });
     expect(total).toBe(46);
     expect(items).toEqual([
-      { id: 'buc-tho-hoi-han', title: 'Bức Thơ Hối Hận', creator: 'Hồ Biểu Chánh', downloads: 12 },
-      { id: 'no-title', title: 'no-title', creator: '', downloads: 0 },
+      {
+        id: 'buc-tho-hoi-han',
+        title: 'Bức Thơ Hối Hận',
+        creator: 'Hồ Biểu Chánh',
+        downloads: 12,
+        language: '',
+      },
+      { id: 'no-title', title: 'no-title', creator: '', downloads: 0, language: '' },
     ]);
   });
 

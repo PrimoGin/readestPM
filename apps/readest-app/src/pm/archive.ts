@@ -22,35 +22,66 @@ const SORTS: Record<ArchiveSort, string> = {
 
 export const PAGE_SIZE = 30;
 
+// The suggestions are Vietnamese literature, as MeloPlay's are: these works,
+// these authors, or "Văn học Việt Nam" in the title.
 const WORKS = [
   'Truyện Kiều',
   'Lục Vân Tiên',
-  'Tắt đèn',
   'Lão Hạc',
-  'Chí Phèo',
+  'Tắt đèn',
+  'Giông tố',
   'Số đỏ',
+  'Chí Phèo',
   'Vợ chồng A Phủ',
   'Đất rừng phương Nam',
+  'Mắt biếc',
+  'Cho tôi xin một vé đi tuổi thơ',
+  'Nỗi buồn chiến tranh',
   'Hai đứa trẻ',
   'Chữ người tử tù',
   'Truyện cổ tích Việt Nam',
+  'Truyện cười Việt Nam',
+  'Thánh Gióng',
+  'Tấm Cám',
   'Việt Nam sử lược',
 ];
 
 const AUTHORS = [
-  'Nam Cao',
+  'Nguyễn Nhật Ánh',
+  'Nguyễn Ngọc Tư',
   'Vũ Trọng Phụng',
-  'Ngô Tất Tố',
+  'Nam Cao',
   'Nguyễn Tuân',
   'Thạch Lam',
+  'Bảo Ninh',
   'Nguyễn Du',
-  'Hồ Biểu Chánh',
+  'Vũ Bằng',
   'Nguyễn Công Hoan',
   'Bình Nguyên Lộc',
-  'Kim Dung',
+  'Nguyễn Mộng Giác',
+  'Hồ Biểu Chánh',
+  'Ngô Tất Tố',
 ];
 
 const quoted = (term: string) => `"${term.trim().replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+
+/** Without accents, đ as d: "Tiên nghịch" also finds "Tien nghich". */
+export const plain = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D');
+
+// More words for a few common searches, as MeloPlay adds.
+const MORE: Record<string, string[]> = {
+  'kiem hiep': ['kiếm hiệp', 'Kim Dung'],
+  'sach noi': ['sách nói', 'sach noi'],
+  'truyen doc': ['truyện đọc', 'đọc truyện'],
+  'truyen ma': ['truyện ma'],
+  'lich su viet nam': ['lịch sử Việt Nam'],
+  'nam cao': ['Chí Phèo', 'Lão Hạc', 'Đời thừa'],
+};
 
 const FORMATS: Record<ArchiveFormat, string> = {
   all: '',
@@ -58,30 +89,66 @@ const FORMATS: Record<ArchiveFormat, string> = {
   ogg: ' AND format:("Ogg Vorbis")',
 };
 
-/** The search: the reader's words, or Vietnamese audiobooks when there are none. */
+/** The search: the reader's words, or Vietnamese literature when there are none. */
 export const archiveQuery = (words: string, format: ArchiveFormat = 'all'): string =>
   baseQuery(words) + FORMATS[format];
 
 const baseQuery = (words: string): string => {
-  const terms = words
+  const typed = words
     .split(/[,;\n]/)
     .map((term) => term.trim())
     .filter(Boolean);
-  if (terms.length === 0) {
+  if (typed.length === 0) {
     const parts = [
-      'title:"sách nói"',
-      'subject:"sách nói"',
-      'subject:"audiobook" AND language:(vie OR vi OR Vietnamese)',
       ...WORKS.map((work) => `title:${quoted(work)}`),
-      ...AUTHORS.map((author) => `creator:${quoted(author)}`),
+      ...AUTHORS.map((author) => `creator:${quoted(author)} OR title:${quoted(author)}`),
+      'title:"Văn học Việt Nam"',
     ];
     return `mediatype:audio AND (${parts.join(' OR ')})`;
   }
-  const parts = terms.map((term) => {
+  const terms: string[] = [];
+  for (const term of typed) {
+    const bare = plain(term);
+    terms.push(term);
+    if (bare.toLowerCase() !== term.toLowerCase()) terms.push(bare);
+    terms.push(...(MORE[bare.toLowerCase()] ?? []));
+  }
+  const parts = [...new Set(terms)].map((term) => {
     const q = quoted(term);
     return `title:${q} OR creator:${q} OR subject:${q}`;
   });
   return `mediatype:audio AND (${parts.join(' OR ')})`;
+};
+
+const normalized = (text: string) =>
+  ` ${text
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()} `;
+
+/**
+ * A suggestion only when it is Vietnamese literature, as MeloPlay checks:
+ * Vietnamese or no language given, not an English book or a translation, and
+ * one of the works or authors, or "Văn học Việt Nam", in it.
+ */
+export const isVietnameseLiterature = (item: ArchiveItem): boolean => {
+  const language = normalized(item.language);
+  if (language.trim() && !/ (vi|vie|vietnamese|tiếng việt|vietnam|viet) /.test(language)) {
+    return false;
+  }
+  const title = normalized(item.title);
+  if (
+    !title.trim() ||
+    / (english|translation|bản dịch|dịch giả|dịch thuật|librivox) /.test(title)
+  ) {
+    return false;
+  }
+  if (WORKS.some((work) => title.includes(normalized(work)))) return true;
+  const creator = normalized(item.creator);
+  if (AUTHORS.some((a) => creator.includes(normalized(a)) || title.includes(normalized(a))))
+    return true;
+  return title.includes(' văn học việt nam ');
 };
 
 export const archiveSearchUrl = (
@@ -92,7 +159,8 @@ export const archiveSearchUrl = (
 ): string => {
   const params = new URLSearchParams();
   params.set('q', archiveQuery(words, format));
-  for (const field of ['identifier', 'title', 'creator', 'downloads']) params.append('fl[]', field);
+  for (const field of ['identifier', 'title', 'creator', 'downloads', 'language'])
+    params.append('fl[]', field);
   params.append('sort[]', SORTS[sort]);
   params.set('rows', String(PAGE_SIZE));
   params.set('page', String(page));
@@ -105,6 +173,7 @@ export interface ArchiveItem {
   title: string;
   creator: string;
   downloads: number;
+  language: string;
 }
 
 const text = (value: unknown): string =>
@@ -120,6 +189,7 @@ export const parseArchiveSearch = (json: unknown): { total: number; items: Archi
         title: text(d['title']) || text(d['identifier']),
         creator: text(d['creator']),
         downloads: Number(d['downloads']) || 0,
+        language: text(d['language']),
       };
     })
     .filter((item) => /^[\w.-]+$/.test(item.id));

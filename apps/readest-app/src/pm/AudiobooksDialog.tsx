@@ -25,6 +25,7 @@ import {
   PAGE_SIZE,
   parseArchiveBook,
   parseArchiveSearch,
+  isVietnameseLiterature,
   trackStart,
 } from './archive';
 import { useArchiveCover } from './archiveCover';
@@ -115,16 +116,6 @@ const Cover: React.FC<{ id: string; className?: string }> = ({ id, className }) 
       )}
     </span>
   );
-};
-
-// In the suggestions, only items with a cover of their own, as MeloPlay shows.
-const WithCover: React.FC<{ id: string; only: boolean; children: React.ReactNode }> = ({
-  id,
-  only,
-  children,
-}) => {
-  const cover = useArchiveCover(id);
-  return only && cover === null ? null : <>{children}</>;
 };
 
 const Choices = <T extends string>({
@@ -301,6 +292,8 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
     (chapterPage + 1) * CHAPTERS_PER_PAGE,
   );
   const accent = { background: 'var(--accent)', color: 'var(--on-accent)' };
+  // The suggestions are Vietnamese literature only, as MeloPlay's are.
+  const visible = searched ? items : items.filter(isVietnameseLiterature);
 
   return (
     <Dialog
@@ -477,63 +470,61 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
             </h3>
             {options.view === 'grid' ? (
               <ul className='grid grid-cols-2 gap-3 sm:grid-cols-3'>
-                {items.map((item) => (
-                  <WithCover key={item.id} id={item.id} only={!searched}>
-                    <li>
-                      <button
-                        type='button'
-                        className='pm-card flex h-full w-full flex-col gap-2 p-2 text-start'
-                        disabled={opening !== null}
-                        onClick={() => void open(item)}
-                      >
-                        <span className='relative block'>
-                          <Cover id={item.id} className='aspect-square w-full rounded-xl' />
-                          {opening === item.id && (
-                            <span className='absolute inset-0 grid place-items-center rounded-xl bg-black/40'>
-                              <span className='loading loading-spinner' />
-                            </span>
-                          )}
-                        </span>
-                        <span className='px-1 pb-1'>
-                          <b className='line-clamp-2 text-sm leading-snug'>{item.title}</b>
-                          {item.creator && (
-                            <small className='line-clamp-1 block'>{item.creator}</small>
-                          )}
-                        </span>
-                      </button>
-                    </li>
-                  </WithCover>
+                {visible.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type='button'
+                      className='pm-card flex h-full w-full flex-col gap-2 p-2 text-start'
+                      disabled={opening !== null}
+                      onClick={() => void open(item)}
+                    >
+                      <span className='relative block'>
+                        <Cover id={item.id} className='aspect-square w-full rounded-xl' />
+                        {opening === item.id && (
+                          <span className='absolute inset-0 grid place-items-center rounded-xl bg-black/40'>
+                            <span className='loading loading-spinner' />
+                          </span>
+                        )}
+                      </span>
+                      <span className='px-1 pb-1'>
+                        <b className='line-clamp-2 text-sm leading-snug'>{item.title}</b>
+                        {item.creator && (
+                          <small className='line-clamp-1 block'>{item.creator}</small>
+                        )}
+                      </span>
+                    </button>
+                  </li>
                 ))}
               </ul>
             ) : (
               <ul className='flex flex-col gap-2'>
-                {items.map((item) => (
-                  <WithCover key={item.id} id={item.id} only={!searched}>
-                    <li>
-                      <button
-                        type='button'
-                        className='pm-card flex w-full items-center gap-3 p-2 text-start'
-                        disabled={opening !== null}
-                        onClick={() => void open(item)}
-                      >
-                        <Cover id={item.id} className='h-16 w-16 shrink-0 rounded-lg' />
-                        <span className='min-w-0 flex-1'>
-                          <b className='line-clamp-2 text-sm leading-snug'>{item.title}</b>
-                          {item.creator && (
-                            <small className='line-clamp-1 block'>{item.creator}</small>
-                          )}
-                        </span>
-                        {opening === item.id && (
-                          <span className='loading loading-spinner loading-sm' />
+                {visible.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type='button'
+                      className='pm-card flex w-full items-center gap-3 p-2 text-start'
+                      disabled={opening !== null}
+                      onClick={() => void open(item)}
+                    >
+                      <Cover id={item.id} className='h-16 w-16 shrink-0 rounded-lg' />
+                      <span className='min-w-0 flex-1'>
+                        <b className='line-clamp-2 text-sm leading-snug'>{item.title}</b>
+                        {item.creator && (
+                          <small className='line-clamp-1 block'>{item.creator}</small>
                         )}
-                      </button>
-                    </li>
-                  </WithCover>
+                      </span>
+                      {opening === item.id && (
+                        <span className='loading loading-spinner loading-sm' />
+                      )}
+                    </button>
+                  </li>
                 ))}
               </ul>
             )}
             {loading && <span className='loading loading-spinner mx-auto' />}
-            {!loading && items.length === 0 && !error && <small>{_('No audiobooks found')}</small>}
+            {!loading && visible.length === 0 && !error && (
+              <small>{_('No audiobooks found')}</small>
+            )}
             {!loading && items.length < total && items.length >= page * PAGE_SIZE && (
               <button
                 type='button'
