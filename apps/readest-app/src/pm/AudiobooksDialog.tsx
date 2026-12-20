@@ -1,7 +1,14 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http';
-import { MdArrowBack, MdHeadphones, MdPlayArrow, MdTune } from 'react-icons/md';
+import {
+  MdArrowBack,
+  MdBookmarkAdd,
+  MdCheck,
+  MdHeadphones,
+  MdPlayArrow,
+  MdTune,
+} from 'react-icons/md';
 import Dialog from '@/components/Dialog';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -25,6 +32,7 @@ import {
   PAGE_SIZE,
   parseArchiveBook,
   parseArchiveSearch,
+  savedArchiveIds,
   isVietnameseLiterature,
   trackStart,
 } from './archive';
@@ -190,6 +198,9 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
   const [chapterPage, setChapterPage] = useState(kept.chapterPage);
   const [opening, setOpening] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  const [saving, setSaving] = useState<string | null>(null);
+  const library = useLibraryStore((state) => state.library);
+  const saved = useMemo(() => savedArchiveIds(library), [library]);
 
   const search = useCallback(
     async (query: string, opts: Options, at: number) => {
@@ -258,52 +269,60 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
   // The same kind of book an OPDS catalog's audio entry makes: nothing is
   // downloaded, the player streams the files and keeps the listening place.
   // From a chapter, the place is set to where that chapter starts.
+  // Puts the book on the bookshelf, in the Audiobooks row, and returns its
+  // hash. From a chapter, the listening place is set to where it starts.
+  const addToLibrary = async (chosen: ArchiveBook, chapter: number | null) => {
+    if (!appService) throw new Error('no app service');
+    const { title, creator: author, tracks } = chosen;
+    const hash = md5(opdsAudioIdentity(ARCHIVE_CATALOG, tracks));
+    const { library, setLibrary } = useLibraryStore.getState();
+    const now = Date.now();
+    const found = library.find((b) => b.hash === hash);
+    let row = found;
+    let next = library;
+    // A book removed from the library keeps its row, marked deleted: it
+    // comes back as new, or it plays but never shows on the shelf.
+    if (!row || row.deletedAt) {
+      row = {
+        ...row,
+        hash,
+        format: 'OPDSAUDIO',
+        filePath: makeOpdsAudioFilePath({ catalogId: ARCHIVE_CATALOG, title, author, tracks }),
+        title,
+        author,
+        sourceTitle: title,
+        createdAt: now,
+        updatedAt: now,
+        deletedAt: null,
+      };
+      try {
+        // Not archive.org's sound-wave drawing: no cover is better than that.
+        if (await archiveCover(chosen.id)) {
+          await applyOPDSCover({ appService, book: row, coverUrl: archiveCoverUrl(chosen.id) });
+        }
+      } catch (coverError) {
+        console.warn('archive.org cover not applied', coverError);
+      }
+      next = [row, ...library.filter((b) => b.hash !== hash)];
+    }
+    const start = chapter === null ? null : trackStart(tracks, chapter);
+    if (start !== null && chosen.seconds) {
+      const progress: [number, number] = [Math.round(start), Math.round(chosen.seconds)];
+      const updated: Book = { ...row, progress, updatedAt: now };
+      next = next.map((b) => (b.hash === hash ? updated : b));
+    }
+    if (next !== library) {
+      setLibrary(next);
+      await appService.saveLibraryBooks(next);
+    }
+    return hash;
+  };
+
   const listen = async (chosen: ArchiveBook, chapter: number) => {
     if (!appService || starting) return;
     setStarting(true);
     try {
-      const { title, creator: author, tracks } = chosen;
-      const hash = md5(opdsAudioIdentity(ARCHIVE_CATALOG, tracks));
-      const { library, setLibrary } = useLibraryStore.getState();
-      const now = Date.now();
-      const found = library.find((b) => b.hash === hash);
-      let row = found;
-      let next = library;
-      // A book removed from the library keeps its row, marked deleted: it
-      // comes back as new, or it plays but never shows on the shelf.
-      if (!row || row.deletedAt) {
-        row = {
-          ...row,
-          hash,
-          format: 'OPDSAUDIO',
-          filePath: makeOpdsAudioFilePath({ catalogId: ARCHIVE_CATALOG, title, author, tracks }),
-          title,
-          author,
-          sourceTitle: title,
-          createdAt: now,
-          updatedAt: now,
-          deletedAt: null,
-        };
-        try {
-          // Not archive.org's sound-wave drawing: no cover is better than that.
-          if (await archiveCover(chosen.id)) {
-            await applyOPDSCover({ appService, book: row, coverUrl: archiveCoverUrl(chosen.id) });
-          }
-        } catch (coverError) {
-          console.warn('archive.org cover not applied', coverError);
-        }
-        next = [row, ...library.filter((b) => b.hash !== hash)];
-      }
-      const start = trackStart(tracks, chapter);
-      if (start !== null && chosen.seconds) {
-        const progress: [number, number] = [Math.round(start), Math.round(chosen.seconds)];
-        const updated: Book = { ...row, progress, updatedAt: now };
-        next = next.map((b) => (b.hash === hash ? updated : b));
-      }
-      if (next !== library) {
-        setLibrary(next);
-        await appService.saveLibraryBooks(next);
-      }
+      const hash = await addToLibrary(chosen, chapter);
       kept.reopen = true;
       onClose();
       router.push(`/player?id=${hash}`);
@@ -315,6 +334,71 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
     } finally {
       setStarting(false);
     }
+  };
+
+  // Saving keeps the dialog open: the book waits in the Audiobooks row.
+  const save = async (chosen: ArchiveBook) => {
+    await addToLibrary(chosen, null);
+    eventDispatcher.dispatch('toast', { type: 'info', message: _('Saved to your bookshelf') });
+  };
+
+  const saveBook = async (chosen: ArchiveBook) => {
+    if (saving) return;
+    setSaving(chosen.id);
+    try {
+      await save(chosen);
+    } catch (e) {
+      setError(_('Could not save: {{error}}', { error: String(e) }));
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  // From the results: the chapters are fetched first, as when the book opens.
+  const saveItem = async (item: ArchiveItem) => {
+    if (saving) return;
+    setSaving(item.id);
+    setError(null);
+    try {
+      const found = parseArchiveBook(
+        item.id,
+        await getJson(archiveMetadataUrl(item.id)),
+        options.format,
+      );
+      if (found.tracks.length === 0) {
+        setError(_('This item has no MP3 files to play'));
+      } else {
+        await save(found);
+      }
+    } catch (e) {
+      setError(_('Could not save: {{error}}', { error: String(e) }));
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const saveMark = (item: ArchiveItem, className: string) => {
+    const { id } = item;
+    const isSaved = saved.has(id);
+    return (
+      <button
+        type='button'
+        className={`grid place-items-center rounded-full ${className}`}
+        style={isSaved ? accent : { background: 'var(--surface)', color: 'var(--ink)' }}
+        aria-label={isSaved ? _('On your bookshelf') : _('Save to your bookshelf')}
+        aria-pressed={isSaved}
+        disabled={isSaved || saving !== null}
+        onClick={() => void saveItem(item)}
+      >
+        {saving === id ? (
+          <span className='loading loading-spinner loading-xs' />
+        ) : isSaved ? (
+          <MdCheck aria-hidden='true' className='h-5 w-5' />
+        ) : (
+          <MdBookmarkAdd aria-hidden='true' className='h-5 w-5' />
+        )}
+      </button>
+    );
   };
 
   const chapters = book?.tracks ?? [];
@@ -366,6 +450,26 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
               )}
               {_('Play from the first chapter')}
             </button>
+            {saved.has(book.id) ? (
+              <button type='button' className='pm-button w-full' disabled>
+                <MdCheck aria-hidden='true' className='h-6 w-6' />
+                {_('On your bookshelf')}
+              </button>
+            ) : (
+              <button
+                type='button'
+                className='pm-button w-full'
+                disabled={saving !== null || starting}
+                onClick={() => void saveBook(book)}
+              >
+                {saving === book.id ? (
+                  <span className='loading loading-spinner loading-sm' />
+                ) : (
+                  <MdBookmarkAdd aria-hidden='true' className='h-6 w-6' />
+                )}
+                {_('Save to your bookshelf')}
+              </button>
+            )}
             {book.description && (
               <p
                 className='line-clamp-4 whitespace-pre-line text-sm'
@@ -507,7 +611,7 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
             {options.view === 'grid' ? (
               <ul className='grid grid-cols-2 gap-3 sm:grid-cols-3'>
                 {visible.map((item) => (
-                  <li key={item.id}>
+                  <li key={item.id} className='relative'>
                     <button
                       type='button'
                       className='pm-card flex h-full w-full flex-col gap-2 p-2 text-start'
@@ -529,16 +633,17 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
                         )}
                       </span>
                     </button>
+                    {saveMark(item, 'absolute right-3.5 top-3.5 h-9 w-9 shadow')}
                   </li>
                 ))}
               </ul>
             ) : (
               <ul className='flex flex-col gap-2'>
                 {visible.map((item) => (
-                  <li key={item.id}>
+                  <li key={item.id} className='relative'>
                     <button
                       type='button'
-                      className='pm-card flex w-full items-center gap-3 p-2 text-start'
+                      className='pm-card flex w-full items-center gap-3 p-2 pe-14 text-start'
                       disabled={opening !== null}
                       onClick={() => void open(item)}
                     >
@@ -553,6 +658,7 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
                         <span className='loading loading-spinner loading-sm' />
                       )}
                     </button>
+                    {saveMark(item, 'absolute end-3 top-1/2 h-9 w-9 -translate-y-1/2')}
                   </li>
                 ))}
               </ul>

@@ -3485,5 +3485,9 @@
   "Suggestions": "Gợi ý",
   "Play from the first chapter": "Phát từ chương đầu",
   "Chapters {{from}} – {{to}} / {{total}}": "Chương {{from}} – {{to}} / {{total}}",
-  "Results for “{{words}}”": "Kết quả cho “{{words}}”"
+  "Results for “{{words}}”": "Kết quả cho “{{words}}”",
+  "Save to your bookshelf": "Lưu vào Tủ sách",
+  "On your bookshelf": "Đã có trong Tủ sách",
+  "Saved to your bookshelf": "Đã lưu vào Tủ sách",
+  "Could not save: {{error}}": "Không lưu được: {{error}}"
 }

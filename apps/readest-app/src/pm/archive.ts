@@ -3,7 +3,8 @@
 // with the source always named (AudiobooksDialog.tsx). The search follows the
 // MeloPlay app: audio items whose title, creator or subject match, and by
 // default a list of Vietnamese works and authors.
-import type { OpdsAudioTrackLink } from '@/services/opds/audiobook';
+import { type OpdsAudioTrackLink, parseOpdsAudioFilePath } from '@/services/opds/audiobook';
+import type { Book } from '@/types/book';
 
 /** The catalog id the player's stubs carry; no catalog of that id holds credentials. */
 export const ARCHIVE_CATALOG = 'archive.org';
@@ -316,3 +317,21 @@ export const looksLikeWaveform = (rgba: Uint8ClampedArray): boolean => {
   }
   return pixels > 0 && grey / pixels > 0.97;
 };
+
+/** The archive.org item a library book streams from, or null for any other book. */
+export const archiveIdOf = (book: Pick<Book, 'filePath' | 'deletedAt'>): string | null => {
+  if (book.deletedAt) return null;
+  const data = parseOpdsAudioFilePath(book.filePath);
+  if (data?.catalogId !== ARCHIVE_CATALOG) return null;
+  const found = data.tracks[0]?.href.match(/\/download\/([^/]+)\//);
+  if (!found) return null;
+  try {
+    return decodeURIComponent(found[1]!);
+  } catch {
+    return null;
+  }
+};
+
+/** The archive.org items already on the bookshelf. */
+export const savedArchiveIds = (books: Pick<Book, 'filePath' | 'deletedAt'>[]): Set<string> =>
+  new Set(books.map(archiveIdOf).filter((id): id is string => id !== null));
