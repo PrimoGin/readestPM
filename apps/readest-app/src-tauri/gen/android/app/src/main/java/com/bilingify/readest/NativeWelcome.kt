@@ -29,6 +29,8 @@ object NativeWelcome {
     private const val TAG = "NativeWelcome"
     private const val PREFS = "pm_welcome"
     private const val KEY = "look"
+    // Written by readestPMG (ReadestMore.kt): "update".
+    private const val REQUEST = "request"
 
     // Longest wait for the WebView before the entrance plays anyway, and for
     // the books part after "Read books" before the screen goes anyway.
@@ -157,6 +159,15 @@ object NativeWelcome {
                 booksReady = true
                 if (waitingForBooks) close()
             }
+        }
+
+        /** What readestPMG asked for when it closed (its update card), once. */
+        @JavascriptInterface
+        fun takeRequest(): String {
+            val prefs = appContext?.getSharedPreferences(PREFS, Context.MODE_PRIVATE) ?: return ""
+            val request = prefs.getString(REQUEST, null) ?: return ""
+            prefs.edit().remove(REQUEST).apply()
+            return request
         }
 
         /** What the screen looks like, for the next start. */

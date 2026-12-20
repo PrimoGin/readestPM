@@ -6,7 +6,7 @@ import { useThemeStore } from '@/store/themeStore';
 import type { Book } from '@/types/book';
 import { isAudiobook } from '@/utils/audiobook';
 import { eventDispatcher } from '@/utils/event';
-import { removeInstalledUpdates, useAppUpdate } from './appUpdate';
+import { CURRENT_BUILD, CURRENT_VERSION, removeInstalledUpdates, useAppUpdate } from './appUpdate';
 import ExportTab from './ExportTab';
 import { useExportQueue } from './exportQueue';
 import { useExportSound, useKeepScreenOn } from './keepScreenOn';
@@ -18,7 +18,12 @@ import { useLook } from './useLook';
 import VoicesTab from './VoicesTab';
 import Welcome from './Welcome';
 import AppChooser from './AppChooser';
-import { nativeWelcomeReady, nativeWelcomeShown, saveNativeWelcome } from './nativeWelcome';
+import {
+  nativeWelcomeReady,
+  nativeWelcomeShown,
+  saveNativeWelcome,
+  takeNativeRequest,
+} from './nativeWelcome';
 import { useShelfGate } from './shelfGate';
 import { markStartup } from './startupLog';
 
@@ -102,22 +107,41 @@ const PmShell: React.FC<{
     if (isAndroid && booksLoaded) nativeWelcomeReady();
   }, [isAndroid, booksLoaded]);
 
+  // readestPMG's update card closes readestPMG to update readestPM here.
+  useEffect(() => {
+    if (!isAndroid) return;
+    const look = () => {
+      if (document.visibilityState !== 'visible' || takeNativeRequest() !== 'update') return;
+      lastTab = 'settings';
+      setTab('settings');
+      void check();
+    };
+    look();
+    document.addEventListener('visibilitychange', look);
+    return () => document.removeEventListener('visibilitychange', look);
+  }, [isAndroid, check]);
+
   // What Android's welcome screen looks like at the next start.
   useEffect(() => {
     if (!isAndroid || !booksLoaded) return;
     const timer = setTimeout(() => {
-      saveNativeWelcome(look.bird, isDarkMode, {
-        label: _('Choose what to read'),
-        welcome: _('Welcome to'),
-        corner: _("PrimoGin's reading corner"),
-        question: _('What would you like to read today?'),
-        booksSub: _('Books and novels, read aloud and MP3 export'),
-        booksGo: _('Read books'),
-        mangaSub: _('Comics and manga, from your files or online sources'),
-        mangaGo: _('Read manga'),
-        note: _('The open-book button in the Library also opens readestPMG'),
-        mangaFailed: _('readestPMG could not be opened'),
-      });
+      saveNativeWelcome(
+        look.bird,
+        isDarkMode,
+        {
+          label: _('Choose what to read'),
+          welcome: _('Welcome to'),
+          corner: _("PrimoGin's reading corner"),
+          question: _('What would you like to read today?'),
+          booksSub: _('Books and novels, read aloud and MP3 export'),
+          booksGo: _('Read books'),
+          mangaSub: _('Comics and manga, from your files or online sources'),
+          mangaGo: _('Read manga'),
+          note: _('The open-book button in the Library also opens readestPMG'),
+          mangaFailed: _('readestPMG could not be opened'),
+        },
+        { version: CURRENT_VERSION, build: CURRENT_BUILD },
+      );
     }, WELCOME_SAVE_DELAY);
     return () => clearTimeout(timer);
   }, [isAndroid, booksLoaded, look, isDarkMode, _]);

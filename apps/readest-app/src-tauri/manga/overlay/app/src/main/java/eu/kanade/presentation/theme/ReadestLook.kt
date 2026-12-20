@@ -26,7 +26,7 @@ import org.json.JSONObject
  * page saves them after each start and when the look changes (src/pm/nativeWelcome.ts,
  * the same record the Android welcome screen draws from).
  */
-internal object ReadestLook {
+object ReadestLook {
     class Look(
         val dark: Boolean,
         val page: Color,
@@ -37,6 +37,8 @@ internal object ReadestLook {
         val faint: Color,
         val accent: Color,
         val font: String,
+        val version: String,
+        val build: Int,
     )
 
     private const val PREFS = "pm_welcome"
@@ -69,6 +71,8 @@ internal object ReadestLook {
                 page = c("page"), surface = c("surface"), line = c("line"), ink = c("ink"),
                 soft = c("soft"), faint = c("faint"), accent = c("accent"),
                 font = o.optString("font"),
+                version = o.optString("version"),
+                build = o.optInt("build"),
             )
         }
     } catch (e: Exception) {
@@ -148,4 +152,4 @@ internal object ReadestLook {
 }
 
 @Composable
-internal fun readestLook(): ReadestLook.Look? = ReadestLook.current(LocalContext.current)
+fun readestLook(): ReadestLook.Look? = ReadestLook.current(LocalContext.current)

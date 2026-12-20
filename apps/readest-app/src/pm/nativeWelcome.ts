@@ -7,6 +7,7 @@ interface PmWelcome {
   state(): string;
   ready(): void;
   save(json: string): boolean;
+  takeRequest(): string;
 }
 
 declare global {
@@ -37,6 +38,18 @@ export const nativeWelcomeReady = () => {
     window.pmWelcome?.ready();
   } catch {
     // Nothing waits on it then but the screen's own time limit.
+  }
+};
+
+/**
+ * What readestPMG asked readestPM to do when it closed, once: 'update' opens
+ * Settings and looks for a new version (its update card, ReadestMore.kt).
+ */
+export const takeNativeRequest = (): string => {
+  try {
+    return window.pmWelcome?.takeRequest() ?? '';
+  } catch {
+    return '';
   }
 };
 
@@ -98,7 +111,12 @@ export const firstFamily = (fontFamily: string) =>
  * they are under `.pm`, dark or light, the interface font, the bird and the
  * words in the app's language.
  */
-export const saveNativeWelcome = (bird: string, dark: boolean, text: WelcomeText): boolean => {
+export const saveNativeWelcome = (
+  bird: string,
+  dark: boolean,
+  text: WelcomeText,
+  app: { version: string; build: number },
+): boolean => {
   if (!window.pmWelcome) return false;
   const scope = document.createElement('div');
   scope.className = 'pm';
@@ -117,7 +135,7 @@ export const saveNativeWelcome = (bird: string, dark: boolean, text: WelcomeText
     const font = firstFamily(
       getComputedStyle(document.documentElement).getPropertyValue('--font-sans'),
     );
-    return window.pmWelcome.save(JSON.stringify({ ...colors, dark, font, bird, text }));
+    return window.pmWelcome.save(JSON.stringify({ ...colors, dark, font, bird, text, ...app }));
   } catch {
     return false;
   } finally {

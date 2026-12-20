@@ -4,6 +4,7 @@ import {
   nativeWelcomeReady,
   nativeWelcomeShown,
   saveNativeWelcome,
+  takeNativeRequest,
   toArgb,
   type WelcomeText,
 } from '@/pm/nativeWelcome';
@@ -21,11 +22,17 @@ const text: WelcomeText = {
   mangaFailed: 'Not opened',
 };
 
-const bridge = (state = 'showing') => {
+const bridge = (state = 'showing', request = '') => {
   const save = vi.fn((_json: string) => true);
   const ready = vi.fn();
-  window.pmWelcome = { state: () => state, ready, save };
-  return { save, ready };
+  let pending = request;
+  const takeRequest = vi.fn(() => {
+    const r = pending;
+    pending = '';
+    return r;
+  });
+  window.pmWelcome = { state: () => state, ready, save, takeRequest };
+  return { save, ready, takeRequest };
 };
 
 afterEach(() => {
@@ -36,7 +43,7 @@ afterEach(() => {
 describe('Android welcome screen', () => {
   it('is not there outside the Android app', () => {
     expect(nativeWelcomeShown()).toBe(false);
-    expect(saveNativeWelcome('swallow', false, text)).toBe(false);
+    expect(saveNativeWelcome('swallow', false, text, { version: '1', build: 1 })).toBe(false);
     expect(() => nativeWelcomeReady()).not.toThrow();
   });
 
@@ -69,9 +76,11 @@ describe('Android welcome screen', () => {
       color: 'rgb(16, 20, 27)',
       getPropertyValue: () => "'Bitter', 'Inter', sans-serif",
     } as unknown as CSSStyleDeclaration);
-    expect(saveNativeWelcome('kingfisher', true, text)).toBe(true);
+    expect(saveNativeWelcome('kingfisher', true, text, { version: '1.4.9', build: 16 })).toBe(true);
     const saved = JSON.parse(save.mock.calls[0]![0]);
     expect(saved).toMatchObject({
+      version: '1.4.9',
+      build: 16,
       page: 0xff10141b | 0,
       accent: 0xff10141b | 0,
       font: 'Bitter',
@@ -80,6 +89,13 @@ describe('Android welcome screen', () => {
     });
     expect(saved.text).toEqual(text);
     expect(document.querySelector('.pm')).toBeNull();
+  });
+
+  it('hands over what readestPMG asked for, once', () => {
+    expect(takeNativeRequest()).toBe('');
+    bridge('closed', 'update');
+    expect(takeNativeRequest()).toBe('update');
+    expect(takeNativeRequest()).toBe('');
   });
 
   it('tells Android when the books part is ready', () => {

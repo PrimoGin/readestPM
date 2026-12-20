@@ -1,5 +1,25 @@
 package eu.kanade.presentation.more
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.compose.foundation.Image
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.graphics.drawable.toBitmap
+import eu.kanade.presentation.theme.readestLook
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import java.net.HttpURLConnection
+import java.net.URL
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -141,6 +161,134 @@ internal fun PmSwitchRow(label: String, detail: String?, checked: Boolean, onCha
     }
 }
 
+// readestPM's newer builds, as its own update card finds them (src/pm/appUpdate.ts).
+private const val RELEASES = "https://api.github.com/repos/PrimoGin/readestPM/releases?per_page=30"
+private val TAG = Regex("^readestpm-v([\\d.]+)-(\\d+)$")
+
+private fun newestBuild(current: Int): Pair<String, Int>? {
+    val connection = URL(RELEASES).openConnection() as HttpURLConnection
+    connection.connectTimeout = 15_000
+    connection.readTimeout = 15_000
+    connection.setRequestProperty("Accept", "application/vnd.github+json")
+    val body = try {
+        connection.inputStream.bufferedReader().use { it.readText() }
+    } finally {
+        connection.disconnect()
+    }
+    var newest: Pair<String, Int>? = null
+    val releases = JSONArray(body)
+    for (i in 0 until releases.length()) {
+        val release = releases.getJSONObject(i)
+        val match = TAG.find(release.optString("tag_name")) ?: continue
+        if (release.optBoolean("draft") || release.optBoolean("prerelease")) continue
+        val assets = release.optJSONArray("assets") ?: continue
+        val hasApk = (0 until assets.length()).any { assets.getJSONObject(it).optString("name").endsWith(".apk") }
+        val build = match.groupValues[2].toIntOrNull() ?: continue
+        if (!hasApk || build <= (newest?.second ?: current)) continue
+        newest = match.groupValues[1] to build
+    }
+    return newest
+}
+
+private fun Context.activity(): Activity? =
+    generateSequence(this) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()
+
+/**
+ * readestPM's update card at the top of More: the app's icon, its version,
+ * and Check. A newer build is installed by readestPM, so Update closes
+ * readestPMG and asks readestPM to open its Settings and fetch it
+ * (NativeWelcome.takeRequest, src/pm/PmShell.tsx).
+ */
+@Composable
+internal fun ReadestUpdateCard() {
+    val context = LocalContext.current
+    val look = readestLook()
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var checked by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    var newer by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    val icon = remember {
+        runCatching {
+            val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+            val drawable = launch?.let { context.packageManager.getActivityIcon(it) }
+                ?: context.packageManager.getApplicationIcon(context.packageName)
+            drawable.toBitmap(144, 144).asImageBitmap()
+        }.getOrNull()
+    }
+    val build = look?.build ?: 0
+    val here = if (look != null && look.version.isNotEmpty()) "readestPM ${look.version} ($build)" else "readestPM"
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        Modifier
+            .padding(horizontal = 20.dp)
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        if (icon != null) {
+            Image(icon, contentDescription = null, modifier = Modifier.size(58.dp).clip(RoundedCornerShape(16.dp)))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = when {
+                    newer != null -> t("Đã có bản ${newer!!.first} (${newer!!.second})", "Version ${newer!!.first} (${newer!!.second}) is out")
+                    failed -> t("Không kiểm tra được", "Could not check")
+                    checked -> t("Đang dùng bản mới nhất", "You have the latest version")
+                    else -> "readestPM"
+                },
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp,
+                lineHeight = 22.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(here, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        val label = if (newer != null) t("Cập nhật", "Update") else t("Kiểm tra", "Check")
+        Row(
+            Modifier
+                .clip(RoundedCornerShape(99.dp))
+                .background(
+                    if (newer != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
+                )
+                .clickable(enabled = !checking) {
+                    if (newer != null) {
+                        context.getSharedPreferences("pm_welcome", Context.MODE_PRIVATE).edit()
+                            .putString("request", "update").apply()
+                        context.activity()?.finish()
+                        return@clickable
+                    }
+                    checking = true
+                    scope.launch {
+                        val found = runCatching { withContext(Dispatchers.IO) { newestBuild(build) } }
+                        failed = found.isFailure
+                        newer = found.getOrNull()
+                        checked = true
+                        checking = false
+                    }
+                }
+                .heightIn(min = 44.dp)
+                .padding(horizontal = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (checking) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            } else {
+                Text(
+                    label,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = if (newer != null) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+}
+
 /** The More tab, in readestPM's look; replaces Mihon's MoreScreen. */
 @Composable
 fun ReadestMoreScreen(
@@ -162,6 +310,7 @@ fun ReadestMoreScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item { PmTitle(stringResource(MR.strings.label_more)) }
+            item { ReadestUpdateCard() }
             item {
                 PmCard {
                     PmLinkRow(
