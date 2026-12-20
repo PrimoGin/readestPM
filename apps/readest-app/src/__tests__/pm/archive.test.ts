@@ -151,3 +151,24 @@ describe('Internet Archive extras', () => {
     expect(looksLikeWaveform(colour)).toBe(false);
   });
 });
+
+describe('archive.org cover picture', () => {
+  it('takes the biggest uploaded picture that is small enough', () => {
+    const book = parseArchiveBook('x', {
+      files: [
+        { name: 'a.mp3', source: 'original' },
+        { name: 'small.jpg', source: 'original', size: '20000' },
+        { name: 'big cover.jpg', source: 'original', size: '900000' },
+        { name: 'huge.png', source: 'original', size: '9000000' },
+        { name: '__ia_thumb.jpg', source: 'derivative', size: '950000' },
+      ],
+    });
+    expect(book.image).toBe('https://archive.org/download/x/big%20cover.jpg');
+  });
+
+  it('has none without an uploaded picture', () => {
+    expect(parseArchiveBook('x', { files: [{ name: 'a.mp3', source: 'original' }] }).image).toBe(
+      undefined,
+    );
+  });
+});

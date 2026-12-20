@@ -12,6 +12,7 @@ import type { AudiobookSource } from '@/services/audiobook/AudiobookController';
 import { ttsSessionManager } from '@/services/tts/TTSSessionManager';
 import type { TTSMediaBridgeMeta } from '@/services/tts/ttsMediaBridge';
 import { useLibraryStore } from '@/store/libraryStore';
+import type { ABSChapter, ABSTrack } from '@/types/audiobookshelf';
 import type { Book } from '@/types/book';
 import type { AppService } from '@/types/system';
 import { uniqueId } from '@/utils/misc';
@@ -174,7 +175,9 @@ export const openOpdsAudiobookSession = async (input: {
     // OPDS carries no chapter metadata. With none supplied the timeline falls
     // back to track boundaries, which for a per-chapter-file audiobook (the
     // common shape) is the same thing.
-    chapters: [],
+    // readestPM: no chapter list hid the player's Chapters button, so a book of
+    // many files offers each file as a chapter to jump to.
+    chapters: tracks.length > 1 ? opdsTrackChapters(tracks) : [],
     // Both clocks take the catalog href as-is: the streaming clock loads it
     // directly, the blob clock hands it to the loader below.
     resolveUrl: (contentPath: string) => contentPath,
@@ -215,4 +218,22 @@ export const openOpdsAudiobookSession = async (input: {
   ttsSessionManager.claim(bookKey, controller, meta);
 
   return { bookKey, controller };
+};
+
+/** One chapter per file: its title, or its file name, and where it starts. */
+export const opdsTrackChapters = (tracks: ABSTrack[]): ABSChapter[] =>
+  tracks.map((track) => ({
+    id: track.index,
+    start: track.startOffset,
+    end: track.startOffset + track.duration,
+    title: track.title || fileStem(track.contentUrl),
+  }));
+
+const fileStem = (href: string): string => {
+  const name = href.replace(/[?#].*$/, '').replace(/^.*\//, '');
+  try {
+    return decodeURIComponent(name).replace(/\.[a-z0-9]+$/i, '');
+  } catch {
+    return name;
+  }
 };

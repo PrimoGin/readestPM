@@ -225,6 +225,15 @@ const PlayerView = ({
   };
 
   const chapters = controller.getChapters();
+
+  // readestPM: a book of hundreds of chapters opens its list at the one playing.
+  useEffect(() => {
+    if (view !== 'chapters') return;
+    const frame = requestAnimationFrame(() => {
+      document.querySelector('[data-active-chapter]')?.scrollIntoView({ block: 'center' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [view]);
   const episodeId = controller.getEpisodeId();
   // A podcast episode's title lives on the controller's source, not on
   // `book` (the show); falls back to the show for a plain audiobook.
@@ -422,6 +431,7 @@ const PlayerView = ({
                 <button
                   key={chapter.id}
                   type='button'
+                  data-active-chapter={isActive || undefined}
                   onClick={() => handleSelectChapter(index)}
                   className={clsx(
                     'flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-start',
@@ -436,10 +446,13 @@ const PlayerView = ({
                   )}
                   <span
                     className={clsx(
-                      'line-clamp-1 min-w-0 flex-1 text-sm',
+                      // readestPM: two lines, broken anywhere, and numbered: chapters named
+                      // after their files all begin alike.
+                      'line-clamp-2 min-w-0 flex-1 break-all text-sm',
                       isActive && 'font-semibold',
                     )}
                   >
+                    <span className='text-base-content/60 tabular-nums'>{index + 1}. </span>
                     {chapter.title}
                   </span>
                   <span className='text-base-content/60 shrink-0 text-xs tabular-nums'>

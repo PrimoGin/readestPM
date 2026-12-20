@@ -297,7 +297,9 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
       };
       try {
         // Not archive.org's sound-wave drawing: no cover is better than that.
-        if (await archiveCover(chosen.id)) {
+        if (chosen.image) {
+          await applyOPDSCover({ appService, book: row, coverUrl: chosen.image });
+        } else if (await archiveCover(chosen.id)) {
           await applyOPDSCover({ appService, book: row, coverUrl: archiveCoverUrl(chosen.id) });
         }
       } catch (coverError) {

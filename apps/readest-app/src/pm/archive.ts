@@ -211,6 +211,8 @@ export interface ArchiveBook {
   tracks: OpdsAudioTrackLink[];
   /** Seconds, when archive.org knows the lengths of every track. */
   seconds: number | null;
+  /** The uploader's own picture, sharper than archive.org's thumbnail. */
+  image?: string;
 }
 
 interface ArchiveFile {
@@ -220,6 +222,7 @@ interface ArchiveFile {
   title?: string;
   track?: string;
   length?: string;
+  size?: string;
 }
 
 // "1:02:03", "62:03" or "3723.5" to seconds.
@@ -229,6 +232,11 @@ const toSeconds = (length: string | undefined): number | null => {
   if (parts.some((n) => !Number.isFinite(n))) return null;
   return parts.reduce((sum, n) => sum * 60 + n, 0);
 };
+
+const MAX_IMAGE_BYTES = 5_000_000;
+
+const fileUrl = (id: string, name: string) =>
+  `${ARCHIVE_SITE}/download/${encodeURIComponent(id)}/${name.split('/').map(encodeURIComponent).join('/')}`;
 
 const trackNumber = (file: ArchiveFile) => parseInt(file.track ?? '', 10);
 
@@ -264,6 +272,16 @@ export const parseArchiveBook = (
   );
   const lengths = sorted.map((f) => toSeconds(f.length));
   const meta = data.metadata ?? {};
+  // The biggest picture the uploader added, if it is not too big to fetch.
+  const image = (data.files ?? [])
+    .filter(
+      (f) =>
+        f.source === 'original' &&
+        /\.(jpe?g|png|webp)$/i.test(f.name ?? '') &&
+        Number(f.size) > 0 &&
+        Number(f.size) <= MAX_IMAGE_BYTES,
+    )
+    .sort((a, b) => Number(b.size) - Number(a.size))[0];
   return {
     id,
     title: text(meta['title']) || id,
@@ -275,10 +293,7 @@ export const parseArchiveBook = (
       .replace(/&amp;/g, '&')
       .trim(),
     tracks: sorted.map((f, i) => ({
-      href: `${ARCHIVE_SITE}/download/${encodeURIComponent(id)}/${(f.name ?? '')
-        .split('/')
-        .map(encodeURIComponent)
-        .join('/')}`,
+      href: fileUrl(id, f.name ?? ''),
       mimeType: /\.ogg$/i.test(f.name ?? '') ? 'audio/ogg' : 'audio/mpeg',
       title: f.title || (f.name ?? '').replace(/^.*\//, '').replace(/\.(mp3|ogg)$/i, ''),
       ...(lengths[i] ? { duration: lengths[i]! } : {}),
@@ -287,6 +302,7 @@ export const parseArchiveBook = (
       lengths.every((n) => n !== null) && lengths.length > 0
         ? lengths.reduce((sum: number, n) => sum + (n ?? 0), 0)
         : null,
+    ...(image ? { image: fileUrl(id, image.name!) } : {}),
   };
 };
 
