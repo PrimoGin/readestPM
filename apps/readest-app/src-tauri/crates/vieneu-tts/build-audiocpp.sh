@@ -34,6 +34,7 @@ if [ "${IOS:-}" = 1 ]; then
     -DCMAKE_OSX_SYSROOT=iphoneos
     -DCMAKE_OSX_ARCHITECTURES=arm64
     -DCMAKE_OSX_DEPLOYMENT_TARGET=16.4
+    -DCMAKE_PROJECT_INCLUDE_BEFORE="$(cd "$(dirname "$0")" && pwd)/ios-shims.cmake"
     # CPU only, as on Android: one ggml with nothing loaded at run time.
     -DENGINE_ENABLE_METAL=OFF
     -DGGML_METAL=OFF
