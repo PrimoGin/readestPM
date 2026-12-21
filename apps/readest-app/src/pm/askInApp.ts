@@ -1,5 +1,5 @@
 // readestPM: who shows the app's yes/no questions in its own colors, when
-// ThemedPickers is on (Android). Kept apart so services need no UI code.
+// ThemedPickers is on (Android and iOS). Kept apart so services need no UI code.
 let showAsk: ((message: string) => Promise<boolean>) | null = null;
 
 export const setAskInApp = (show: typeof showAsk) => {

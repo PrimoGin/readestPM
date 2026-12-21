@@ -183,7 +183,7 @@ const SettingsTab: React.FC = () => {
             onClick={() => void background.ask()}
           />
         )}
-        {appService?.isAndroidApp && (
+        {(appService?.isAndroidApp || appService?.isIOSApp) && (
           <LinkRow
             title={_('Startup Log')}
             detail={_('Copy how the last starts went, to send for checking')}

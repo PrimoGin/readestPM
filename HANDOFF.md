@@ -156,7 +156,12 @@ Nguồn: developer.apple.com/support/enrollment (phí 99 USD/năm); developer.ap
   - Màn chào gốc và chọn app (manga).
   - BootColor, HighRefresh.
   - Tải truyện chữ chạy nền (`novel_fetch.rs`): trên iOS vẫn nhập được truyện chữ, nhưng chỉ tải khi app mở (giữ màn hình sáng), như bản web.
-  - Bộ chọn kiểu readestPM (`ThemedPickers`): iOS giữ bánh xe chọn của hệ thống.
+- **21/12 23:27 anh nhắc thêm "phần về readestPM" và "phần ẩn readestPM". Đã rà lại mọi chỗ readestPM chặn theo nền tảng (git blame các dòng `isAndroidApp`, `'android'` do Claude viết). Thêm (chưa build, `feat/manga`):**
+  - Bộ chọn và câu hỏi có/không theo màu readestPM (`ThemedPickers`, `askInApp`) bật cả trên iOS, thay bánh xe chọn và hộp thoại của iOS.
+  - Dòng "Nhật ký khởi động" hiện trên iOS. Phần JS chạy được ngay, chỉ thiếu các mốc giờ do Android ghi.
+  - "Về readestPM" đã là trang của readestPM từ lần sửa trước (cờ `isPM`).
+  - Các phần readestPM tắt hay ẩn mà không chia theo nền tảng thì iOS đã có sẵn: không gửi thống kê (`PM_SENDS_NO_USAGE`), công tắc "Tài khoản Readest" ẩn Đăng nhập, giọng trực tuyến nằm sau công tắc.
+  - Biểu tượng đám mây dưới bìa sách: có trên cả Android, vì Readest Cloud vẫn bật mặc định; công tắc "Tài khoản Readest" không ẩn được nó. Chưa đổi, chờ anh.
 - **Chờ anh chọn:**
   - Đổi icon app trên iPhone: cần thêm bộ icon thay thế (`CFBundleAlternateIcons`) và Swift `setAlternateIconName`, iOS hiện một hộp báo mỗi lần đổi.
   - Giao diện mặc định tiếng Việt: hiện app theo ngôn ngữ máy, iPhone anh để tiếng Anh. Có thể đổi ngay trong app ở Settings › Language.
