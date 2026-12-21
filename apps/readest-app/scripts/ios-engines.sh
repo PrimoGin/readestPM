@@ -63,16 +63,44 @@ wrap zerotts "$out/libzerotts.dylib"
 # ONNX Runtime: Microsoft publishes the iOS build as the onnxruntime-c pod.
 # Its framework is a static library; ort loads ONNX Runtime at run time, so it
 # is linked here into a dylib that keeps only OrtGetApiBase visible.
+# ONNX Runtime for iOS. Microsoft's onnxruntime-c pod host did not match its
+# certificate on 21/12/2026, so (Sơn's choice) this takes the same version
+# built by sherpa-onnx's author: huggingface.co/csukuangfj/ios-onnxruntime,
+# folder $ort/onnxruntime.xcframework/ios-arm64. Each file is checked against
+# the SHA-256 that Hugging Face lists for it, and the sums are printed.
+# The static library is linked here into a dylib that keeps only
+# OrtGetApiBase visible, for ort to load at run time.
+hf_repo=csukuangfj/ios-onnxruntime
+fetch_onnxruntime() {
+  local dir="$ort/onnxruntime.xcframework/ios-arm64"
+  rm -rf "$out/ort" && mkdir -p "$out/ort"
+  curl -fsSL --retry 3 -o "$out/ort/list.json" \
+    "https://huggingface.co/api/models/$hf_repo/tree/main/$dir?recursive=true" || return 1
+  python3 - "$out/ort/list.json" > "$out/ort/files.txt" <<'LIST'
+import json, sys
+for item in json.load(open(sys.argv[1])):
+    if item.get("type") == "file":
+        lfs = item.get("lfs") or {}
+        print(item["path"], lfs.get("oid", "-"))
+LIST
+  cat "$out/ort/files.txt"
+  [ -s "$out/ort/files.txt" ] || return 1
+  while read -r path sum; do
+    mkdir -p "$out/ort/$(dirname "$path")"
+    curl -fsSL --retry 3 -o "$out/ort/$path" "https://huggingface.co/$hf_repo/resolve/main/$path" || return 1
+    got=$(shasum -a 256 "$out/ort/$path" | cut -d' ' -f1)
+    echo "$got  $path"
+    if [ "$sum" != "-" ] && [ "$got" != "$sum" ]; then
+      echo "checksum mismatch for $path" >&2
+      return 1
+    fi
+  done < "$out/ort/files.txt"
+}
+
 if [ ! -f "$out/libonnxruntime.dylib" ]; then
-  zip="$out/onnxruntime-c-$ort.zip"
-  # 21/12/2026: this host's certificate did not match its name, so the
-  # download fails. Without ONNX Runtime the build goes on with Turbo only;
-  # the Nhẹ and ZeroTTS voices then say their engine is missing.
-  if curl -fsSL --retry 3 -o "$zip" "https://download.onnxruntime.ai/pod-archive-onnxruntime-c-$ort.zip"; then
-    shasum -a 256 "$zip"
-    rm -rf "$out/ort" && mkdir -p "$out/ort" && unzip -q "$zip" -d "$out/ort"
-    bin=$(find "$out/ort" -path '*ios-arm64/onnxruntime.framework/onnxruntime' -type f | head -1)
-    [ -n "$bin" ] || { find "$out/ort" -maxdepth 4; echo "no ios-arm64 onnxruntime in the pod" >&2; exit 1; }
+  if fetch_onnxruntime; then
+    bin=$(find "$out/ort" -type f \( -name '*.a' -o -name onnxruntime \) -size +1M | head -1)
+    [ -n "$bin" ] || { find "$out/ort"; echo "no ONNX Runtime library in $hf_repo/$ort" >&2; exit 1; }
     file "$bin"
     if file "$bin" | grep -q 'dynamically linked shared library'; then
       cp "$bin" "$out/libonnxruntime.dylib"
