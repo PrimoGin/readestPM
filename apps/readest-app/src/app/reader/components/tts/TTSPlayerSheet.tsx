@@ -947,7 +947,7 @@ const TTSPlayerSheet = ({
               <MdChevronRight size={iconSize24} className='shrink-0 rtl:-scale-x-100' />
             </button>
           )}
-          {!isNarrating && appService?.isAndroidApp && exportBook && (
+          {!isNarrating && (appService?.isAndroidApp || appService?.isIOSApp) && exportBook && (
             <button
               type='button'
               aria-label={_('Export MP3')}

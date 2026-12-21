@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds audio.cpp with only the VieNeu model, as one shared library.
 # build-audiocpp.sh <out dir> <-march value, e.g. armv8.2-a+dotprod+fp16>
-# Cross-compiles for Android when NDK_HOME is set.
+# Cross-compiles for Android when NDK_HOME is set, for iOS (arm64, a .dylib)
+# when IOS=1 on macOS.
 set -euo pipefail
 
 out=$(mkdir -p "$1" && cd "$1" && pwd)
@@ -27,6 +28,19 @@ if [ -n "${NDK_HOME:-}" ]; then
   )
 fi
 
+if [ "${IOS:-}" = 1 ]; then
+  android=(
+    -DCMAKE_SYSTEM_NAME=iOS
+    -DCMAKE_OSX_SYSROOT=iphoneos
+    -DCMAKE_OSX_ARCHITECTURES=arm64
+    -DCMAKE_OSX_DEPLOYMENT_TARGET=16.4
+    # CPU only, as on Android: one ggml with nothing loaded at run time.
+    -DENGINE_ENABLE_METAL=OFF
+    -DGGML_METAL=OFF
+    -DBUILD_SHARED_LIBS=OFF
+  )
+fi
+
 cmake -S "$src" -B "$out/build" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
   -DAUDIOCPP_MODEL_SET=custom \
@@ -41,4 +55,8 @@ cmake -S "$src" -B "$out/build" -G Ninja \
   -DGGML_CPU_ARM_ARCH="$arch" \
   "${android[@]}"
 cmake --build "$out/build" --target audiocpp
-cp -L "$out/build/bin/libaudiocpp.so" "$out/libaudiocpp.so"
+if [ "${IOS:-}" = 1 ]; then
+  cp -L "$out/build/bin/libaudiocpp.dylib" "$out/libaudiocpp.dylib"
+else
+  cp -L "$out/build/bin/libaudiocpp.so" "$out/libaudiocpp.so"
+fi

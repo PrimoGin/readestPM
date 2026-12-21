@@ -3,7 +3,8 @@
 # the .ipa as the one pre-release "test-ios", replaced each time. The user
 # signs and installs it from Windows with a free Apple ID (Sideloadly).
 # Runs on a push to test/ios whose commit message has [test-ipa], or by hand.
-# Only the reader and the web parts: no offline Vietnamese voices yet, no manga.
+# Has the offline Vietnamese voices (their three engines are built here for
+# iOS, scripts/ios-engines.sh) and MP3 export; no manga.
 name: Test build readestPM iOS
 
 on:
@@ -52,13 +53,25 @@ jobs:
 
       - name: tools
         run: |
-          brew install xcodegen
+          brew install xcodegen ninja
           ls -d /Applications/Xcode*.app || true
           newest=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
           [ -n "$newest" ] && sudo xcode-select -s "$newest"
           xcodebuild -version
           xcodebuild -showsdks | grep -i iphoneos
           xcodegen --version
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: engines
+        with:
+          path: |
+            ${{ runner.temp }}/engines/libaudiocpp.dylib
+            ${{ runner.temp }}/engines/libzerotts.dylib
+            ${{ runner.temp }}/engines/libonnxruntime.dylib
+          key: ios-engines-xcode27-${{ hashFiles('apps/readest-app/scripts/ios-engines.sh', 'apps/readest-app/src-tauri/crates/vieneu-tts/build-audiocpp.sh', 'apps/readest-app/src-tauri/crates/vieneu-tts/build-zerotts.sh', 'apps/readest-app/src-tauri/crates/vieneu-tts/zerotts/**') }}
+
+      - name: build the offline voice engines for iOS
+        run: bash apps/readest-app/scripts/ios-engines.sh "$RUNNER_TEMP/engines"
 
       - name: build
         working-directory: apps/readest-app
@@ -87,6 +100,17 @@ jobs:
           mkdir -p "$RUNNER_TEMP/check"
           unzip -q "$ipa" -d "$RUNNER_TEMP/check"
           app=$(ls -d "$RUNNER_TEMP"/check/Payload/*.app | head -1)
+          # The voice engines go next to the app's other frameworks; the user's
+          # signing tool signs them with the app.
+          mkdir -p "$app/Frameworks"
+          cp -R "$RUNNER_TEMP"/engines/Frameworks/*.framework "$app/Frameworks/"
+          ls "$app/Frameworks"
+          for name in audiocpp onnxruntime zerotts; do
+            test -f "$app/Frameworks/$name.framework/$name"
+          done
+          (cd "$RUNNER_TEMP/check" && rm -f "$RUNNER_TEMP/with-engines.ipa" && zip -qry "$RUNNER_TEMP/with-engines.ipa" Payload)
+          ipa="$RUNNER_TEMP/with-engines.ipa"
+          ls -l "$ipa"
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist"
           /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$app/Info.plist" || true
           /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$app/Info.plist" || true
@@ -113,7 +137,7 @@ jobs:
         run: |
           cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
           Bản thử readestPM cho iPhone/iPad. Chưa ký: cài bằng Sideloadly (Windows) với Apple ID, app chạy 7 ngày rồi phải cài lại.
-          Có: đọc sách, thư viện, sách nói online. Chưa có: giọng Việt offline, xuất MP3, đọc manga.
+          Có: đọc sách, thư viện, sách nói online, giọng Việt offline (Turbo, Nhẹ, ZeroTTS), xuất MP3 vào app Tệp (readestPM). Không có đọc manga.
           NOTES
           echo "Lần build thử số $GITHUB_RUN_NUMBER, commit ${GITHUB_SHA:0:9}." >> "$RUNNER_TEMP/notes.md"
           gh release delete test-ios --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true

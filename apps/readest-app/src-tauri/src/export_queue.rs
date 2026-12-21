@@ -1,6 +1,9 @@
 // Books the reader queued to become MP3 files with the offline voices. The
 // queue itself is in crates/vieneu-tts; this runs it on a thread of its own,
-// with an Android service that keeps the app awake while it works.
+// with an Android service that keeps the app awake while it works. On iOS
+// the files go to the app's Documents folder (the Files app shows it as
+// readestPM) and there is no service: the export stops while the phone is
+// locked and goes on when the app is open again.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -8,6 +11,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
+#[cfg(target_os = "android")]
 use tauri_plugin_native_bridge::{ExportServiceRequest, NativeBridgeExt, SaveAudioToMusicRequest};
 use vieneu_tts::install::Model;
 use vieneu_tts::queue::{Entry, Job, Queue, Studio};
@@ -16,6 +20,7 @@ use vieneu_tts::service::Format;
 use crate::vieneu::Vieneu;
 
 /// Its notification's name in ExportService.kt.
+#[cfg(target_os = "android")]
 const WORK: &str = "mp3";
 const CHANGED: &str = "export-queue-changed";
 
@@ -43,6 +48,7 @@ fn snapshot(queue: &Queue) -> Snapshot {
 struct AppStudio<R: Runtime> {
     app: AppHandle<R>,
     queue: Arc<Queue>,
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     labels: Option<TimeLabels>,
 }
 
@@ -50,6 +56,7 @@ struct AppStudio<R: Runtime> {
 /// and `{m}` stand for hours and minutes.
 #[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub struct TimeLabels {
     under_minute: String,
     minutes: String,
@@ -57,6 +64,7 @@ pub struct TimeLabels {
 }
 
 /// Rounded the way the app shows it (src/pm/timeLeft.ts).
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 fn time_left(seconds: f64, labels: &TimeLabels) -> String {
     let minutes = (seconds / 60.0).ceil() as u64;
     if minutes < 1 {
@@ -91,6 +99,20 @@ impl<R: Runtime> Studio for AppStudio<R> {
             .synthesize_at(text, voice, Format::Mp3, speed, fast)
     }
 
+    #[cfg(target_os = "ios")]
+    fn publish(&self, file: &Path, name: &str, folder: &str) -> Result<(), String> {
+        let dir = ios_folder(&self.app.path().document_dir().map_err(|e| e.to_string())?, folder);
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let dest = dir.join(name);
+        // A rename when both are on the same disk, a copy otherwise.
+        if std::fs::rename(file, &dest).is_err() {
+            std::fs::copy(file, &dest).map_err(|e| e.to_string())?;
+            let _ = std::fs::remove_file(file);
+        }
+        Ok(())
+    }
+
+    #[cfg(target_os = "android")]
     fn publish(&self, file: &Path, name: &str, folder: &str) -> Result<(), String> {
         let saved = self
             .app
@@ -109,6 +131,8 @@ impl<R: Runtime> Studio for AppStudio<R> {
 
     fn changed(&self) {
         let now = snapshot(&self.queue);
+        // iOS has no notification service for it.
+        #[cfg(target_os = "android")]
         if let Some(entry) = now.entries.iter().find(|entry| entry.active) {
             let percent = (entry.progress * 100.0) as u32;
             let mut text = format!("{}/{} · {percent}%", entry.done_chapters, entry.chapters);
@@ -133,6 +157,19 @@ impl<R: Runtime> Studio for AppStudio<R> {
         }
         let _ = self.app.emit(CHANGED, now);
     }
+}
+
+/// `folder` as the export screen gives it ("readestPM/<book>"), kept inside
+/// Documents whatever it says.
+#[cfg(any(target_os = "ios", test))]
+fn ios_folder(documents: &Path, folder: &str) -> PathBuf {
+    let mut dir = documents.to_path_buf();
+    for part in folder.split(['/', '\\']) {
+        if !part.is_empty() && part != "." && part != ".." {
+            dir.push(part);
+        }
+    }
+    dir
 }
 
 #[tauri::command]
@@ -208,6 +245,7 @@ fn start<R: Runtime>(
             .spawn(move || {
                 studio.queue.run(&studio);
                 // Not when the reader has already started it again.
+                #[cfg(target_os = "android")]
                 if !studio.queue.is_running() {
                     let _ = app.native_bridge().export_service(ExportServiceRequest {
                         work: WORK.into(),
@@ -223,6 +261,13 @@ fn start<R: Runtime>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keeps_ios_files_in_documents() {
+        let documents = Path::new("/docs");
+        assert_eq!(ios_folder(documents, "readestPM/Sách"), Path::new("/docs/readestPM/Sách"));
+        assert_eq!(ios_folder(documents, "../a/./b"), Path::new("/docs/a/b"));
+    }
 
     #[test]
     fn says_the_time_left_roughly() {

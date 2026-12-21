@@ -77,14 +77,16 @@ const PmShell: React.FC<{
   const { entries, running, watch, resume } = useExportQueue();
   const usable = useMemo(() => usableBooks(books), [books]);
   const isAndroid = !!appService?.isAndroidApp;
+  // The offline voices and MP3 export run on Android and iOS.
+  const exportsHere = isAndroid || !!appService?.isIOSApp;
   useLook();
-  useKeepScreenOn(isAndroid && running && look.exportScreenOn);
+  useKeepScreenOn(exportsHere && running && look.exportScreenOn);
   useExportSound(look.exportSound, isAndroid);
 
   useEffect(() => {
-    if (!isAndroid) return;
+    if (!exportsHere) return;
     return watch();
-  }, [isAndroid, watch]);
+  }, [exportsHere, watch]);
 
   // Not while the app starts: a minute later, when it has nothing else to do.
   useEffect(() => {
@@ -170,7 +172,7 @@ const PmShell: React.FC<{
   // The phone may close the app while it exports with the screen off; the
   // export then goes on where it stopped. One the reader paused stays paused.
   useEffect(() => {
-    if (!isAndroid || resumeLookedFor) return;
+    if (!exportsHere || resumeLookedFor) return;
     resumeLookedFor = true;
     resume(timeLabels(_))
       .then((resumed) => {
@@ -181,7 +183,7 @@ const PmShell: React.FC<{
         });
       })
       .catch((error) => console.warn('Export not resumed', error));
-  }, [isAndroid, resume, _]);
+  }, [exportsHere, resume, _]);
 
   // The bar moves first; the screen follows once that is on its way, and stays
   // built after that.

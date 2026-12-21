@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds the part of ZeroTTS that makes its audio codes, as one shared library.
 # build-zerotts.sh <out dir> [-march value, e.g. armv8.2-a+dotprod+fp16]
-# Cross-compiles for Android when NDK_HOME is set.
+# Cross-compiles for Android when NDK_HOME is set, for iOS (arm64, a .dylib)
+# when IOS=1 on macOS.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -27,6 +28,15 @@ if [ -n "${NDK_HOME:-}" ]; then
     -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384
   )
 fi
+if [ "${IOS:-}" = 1 ]; then
+  flags=(
+    -DCMAKE_SYSTEM_NAME=iOS
+    -DCMAKE_OSX_SYSROOT=iphoneos
+    -DCMAKE_OSX_ARCHITECTURES=arm64
+    -DCMAKE_OSX_DEPLOYMENT_TARGET=16.4
+    -DGGML_METAL=OFF
+  )
+fi
 if [ -n "$arch" ]; then flags+=(-DGGML_CPU_ARM_ARCH="$arch"); fi
 
 cmake -S "$here/zerotts" -B "$out/build-zerotts" -G Ninja \
@@ -37,4 +47,8 @@ cmake -S "$here/zerotts" -B "$out/build-zerotts" -G Ninja \
   -DGGML_OPENMP=OFF \
   ${flags[@]+"${flags[@]}"}
 cmake --build "$out/build-zerotts" --target zerotts-phone
-cp "$out/build-zerotts/libzerotts.so" "$out/libzerotts.so"
+if [ "${IOS:-}" = 1 ]; then
+  cp -L "$out/build-zerotts/libzerotts.dylib" "$out/libzerotts.dylib"
+else
+  cp "$out/build-zerotts/libzerotts.so" "$out/libzerotts.so"
+fi
