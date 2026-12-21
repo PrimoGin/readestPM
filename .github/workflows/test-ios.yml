@@ -1,0 +1,119 @@
+# readestPM for iPhone, test builds (step 0 of the iOS plan in HANDOFF.md).
+# Builds the app for iOS on a macOS runner without signing it, and publishes
+# the .ipa as the one pre-release "test-ios", replaced each time. The user
+# signs and installs it from Windows with a free Apple ID (Sideloadly).
+# Runs on a push to test/ios whose commit message has [test-ipa], or by hand.
+# Only the reader and the web parts: no offline Vietnamese voices yet, no manga.
+name: Test build readestPM iOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [test/ios]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: test-ios
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[test-ipa]')
+    runs-on: macos-latest
+    timeout-minutes: 150
+    env:
+      PM_VERSION: '1.4.9'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: submodules
+        run: |
+          git submodule update --init --recursive
+          git -C packages/foliate-js apply "$PWD/.github/patches/foliate-js-interrupted-jump.patch"
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
+        with:
+          targets: aarch64-apple-ios
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+        with:
+          key: ios-test
+          cache-on-failure: true
+
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm --filter @readest/readest-app setup-vendors
+
+      - name: tools
+        run: |
+          brew install xcodegen
+          xcodebuild -version
+          xcodegen --version
+
+      - name: build
+        working-directory: apps/readest-app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          exec > >(tee -a "$RUNNER_TEMP/build.log") 2>&1
+          printf 'NEXT_PUBLIC_APP_PLATFORM=tauri\nNEXT_PUBLIC_DISABLE_UPDATER=true\n' > .env.local
+          printf 'NEXT_PUBLIC_PM_VERSION=%s\nNEXT_PUBLIC_PM_BUILD=0\n' "$PM_VERSION-ios" >> .env.local
+
+          # The repo keeps only some of the Xcode project (upstream's way):
+          # let tauri write the rest, then put the committed files back.
+          rm -rf src-tauri/gen/apple
+          env -u FORCE_COLOR pnpm tauri ios init --ci
+          git checkout -- .
+          pnpm tauri icon ../../data/icons/readestpm.png
+          git checkout -- .
+          ls src-tauri/gen/apple src-tauri/gen/apple/Readest_iOS
+          bash scripts/ios-unsigned-prep.sh
+
+          pnpm tauri ios build --no-sign --target aarch64 \
+            --config '{"identifier":"com.primogin.readest"}'
+          ipa=$(ls src-tauri/gen/apple/build/arm64/*.ipa | head -1)
+          ls -l "$ipa"
+          mkdir -p "$RUNNER_TEMP/check"
+          unzip -q "$ipa" -d "$RUNNER_TEMP/check"
+          app=$(ls -d "$RUNNER_TEMP"/check/Payload/*.app | head -1)
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$app/Info.plist" || true
+          /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$app/Info.plist" || true
+          ls "$app/PlugIns" 2>/dev/null && echo "::warning::the app still carries extensions" || echo "no extensions"
+          cp "$ipa" "$RUNNER_TEMP/readestPM-ios-test-unsigned.ipa"
+
+      - name: report a failure
+        if: failure()
+        run: |
+          [ -f "$RUNNER_TEMP/build.log" ] || exit 0
+          grep -E 'error|Error|FAILED|failed' "$RUNNER_TEMP/build.log" | tail -n 40 | sed 's/^/::error title=build::/' || true
+          tail -n 80 "$RUNNER_TEMP/build.log" | sed 's/^/::error title=tail::/'
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: ios-build-log
+          path: ${{ runner.temp }}/build.log
+          retention-days: 3
+
+      - name: publish the test ipa as a pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          Bản thử readestPM cho iPhone/iPad. Chưa ký: cài bằng Sideloadly (Windows) với Apple ID, app chạy 7 ngày rồi phải cài lại.
+          Có: đọc sách, thư viện, sách nói online. Chưa có: giọng Việt offline, xuất MP3, đọc manga.
+          NOTES
+          echo "Lần build thử số $GITHUB_RUN_NUMBER, commit ${GITHUB_SHA:0:9}." >> "$RUNNER_TEMP/notes.md"
+          gh release delete test-ios --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/test-ios" 2>/dev/null || true
+          gh release create test-ios "$RUNNER_TEMP/readestPM-ios-test-unsigned.ipa" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "readestPM iOS, bản thử (chưa ký)" \
+            --notes-file "$RUNNER_TEMP/notes.md"

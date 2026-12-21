@@ -98,6 +98,13 @@ Nguồn: developer.apple.com/support/enrollment (phí 99 USD/năm); developer.ap
 
 **Đề xuất của em:** làm bước 0 với Apple ID miễn phí + Sideloadly (0 đồng). Chạy được thì làm bước 1 rồi 2. Chỉ khi anh dùng iPhone hằng ngày mà chán ký lại mỗi 7 ngày thì mới cân nhắc 99 USD/năm để dùng TestFlight. Cần anh cho biết: đời iPhone/iPad và bản iOS; có Apple ID phụ để ký không.
 
+**21/12 09:27 anh chọn "Build thử" (bước 0).** Đã thêm (commit trên `wip-1.4`, cherry-pick sang `feat/manga`):
+- `.github/workflows/test-ios.yml`: chạy trên máy macOS của Actions khi đẩy `test/ios` có `[test-ipa]` trong commit đầu (hoặc chạy tay). Dựng phần Xcode còn thiếu bằng `tauri ios init` rồi trả các file đã commit về, chạy `scripts/ios-unsigned-prep.sh`, rồi `tauri ios build --no-sign --target aarch64 --config '{"identifier":"com.primogin.readest"}'`. Đăng `.ipa` chưa ký lên pre-release **`test-ios`** (`readestPM-ios-test-unsigned.ipa`), ghi đè mỗi lần; không đụng tag `test` của bản Android.
+- `apps/readest-app/scripts/ios-unsigned-prep.sh`: đổi bundle id sang `com.primogin.readest`, xoá team id của Readest gốc, bỏ Share Extension và Widget khỏi app (cần App Groups, Apple ID miễn phí không ký được, lại chiếm chỗ trong 3 app), entitlements để trống, tên trên màn hình chính readestPM, bật `UIFileSharingEnabled`, chạy lại `xcodegen` (không có FORCE_COLOR).
+- Bản này: đọc sách, thư viện, sách nói online. Không có giọng Việt offline (`is_supported()` chỉ đúng trên Android), không xuất MP3 chạy nền, không manga (màn chọn readestPMG chỉ hiện trên Android).
+- Build: `git checkout -B test/ios feat/manga && git commit --allow-empty -m "iOS test build: <nội dung> [test-ipa]" && git push -f origin test/ios`.
+- Anh cài: tải `.ipa` từ release `test-ios` về Windows, mở Sideloadly (cần iTunes bản tải từ apple.com), cắm cáp, đăng nhập Apple ID (nên là Apple ID phụ), bấm Start; trên iPhone vào Cài đặt > Cài đặt chung > Quản lý VPN & thiết bị để tin cậy Apple ID đó, và bật Chế độ nhà phát triển (Cài đặt > Quyền riêng tư & bảo mật) khi máy hỏi.
+
 ## Bắt đầu ở đây (19/12/2026)
 
 ### Repo và các nhánh
