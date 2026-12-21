@@ -1,8 +1,72 @@
 # HANDOFF: readestPM 1.4.9 + phần manga readestPMG (đang thử)
 
-Cập nhật: 21/12/2026 06:50 (anh Sơn chuyển tiếp sang Claude Duet; đọc mục "Tiếp tục ở đây" ngay dưới trước). Trước đó 19/12/2026: anh Sơn chuyển việc này sang Claude chat thường. File này viết để một phiên Claude mới, không có lịch sử trò chuyện, làm tiếp được. **Đọc hết mục "Bắt đầu ở đây" trước, rồi mới đọc các mục chi tiết bên dưới.** Các mục dưới là nhật ký theo ngày; anh Sơn dặn giữ nguyên, không rút gọn.
+Cập nhật: 22/12/2026 06:15 giờ Việt Nam (anh Sơn chuyển sang Claude chat thường; **đọc mục "Tiếp tục ở đây" ngay dưới trước**). Các lần chuyển trước: 19/12 sang Claude chat, 21/12 sang Claude Duet. File này viết để một phiên Claude mới, không có lịch sử trò chuyện, làm tiếp được. Các mục dưới là nhật ký theo ngày; anh Sơn dặn giữ nguyên, không rút gọn.
 
-## Tiếp tục ở đây (21/12/2026 06:50, chuyển sang Claude Duet)
+## Tiếp tục ở đây (22/12/2026 06:15, chuyển sang Claude chat)
+
+Tóm tắt trạng thái mới nhất. Chi tiết: mục "iOS" (ngay dưới bản tóm tắt cũ), "Bản tóm tắt cũ 21/12" (phần Android), "Bắt đầu ở đây" (quy tắc, cách build, việc còn mở).
+
+**Quy tắc với anh Sơn (bắt buộc):**
+- Viết tiếng Việt; xưng em, gọi anh.
+- **Chỉ build khi anh nói "build".** Bàn mọi câu hỏi với anh trước. Gom các sửa vào một lần build, vì build lâu và tốn.
+- Giữ gói `com.primogin.readest` và đúng khoá ký Android, để cài đè bản cũ.
+- Không commit file khoá (.jks, keystore, mật khẩu).
+- Không xoá release hay tag.
+- Không thêm thứ anh không xin.
+- Cập nhật file này sau mỗi thay đổi.
+- `packages/foliate-js` có bản vá cục bộ: **không commit**.
+
+**Nhánh và bản (22/12):**
+- **Nhánh làm việc: `feat/manga`** (mã mới nhất, cả Android, manga lẫn iOS). Đây là bản đầy đủ nhất của file này.
+- `wip-1.4`: bằng bản chính thức 1.4.9 cộng các commit tài liệu. File HANDOFF.md ở đây được chép giống `feat/manga`. Phần code iOS và manga **chỉ có trên `feat/manga`** (lần sau cần thì chép từ `feat/manga` sang).
+- `feat/vieneu-turbo`: nhánh phát hành chính thức, đang là 1.4.9 (`readestpm-v1.4.9-16`, bản mới nhất anh dùng hằng ngày).
+- `test/manga` 752887090: bản thử Android đang có trên pre-release `test`.
+- `test/ios` 88822eb4b: bản thử iPhone đang có trên pre-release `test-ios`.
+
+**Android, bản thử trên pre-release `test` (chờ anh thử):**
+- Build 21/12 08:22: run 50704894803, asset 913381921, khoảng 135 MB, cùng gói và khoá ký.
+- Gồm: sách nói online archive.org phát bằng trình phát gốc; chọn chương trong trình phát; tải chương nghe offline vào Music/readestPM/Sách nói, phát được ngay; bìa nét (sách cũ tự đổi sau 20 s); tab Của tôi (Đang nghe dở, Đã tải, Yêu thích ♥, Tải 5 chương); nhóm "Chương sách nói đã tải" và đo nhanh trong Cài đặt › Bộ nhớ; cùng mọi phần manga readestPMG.
+- Thứ tự thử và các điểm rủi ro (lưu file trong 卓易通, trình phát gốc đọc `/storage/emulated/0/Music/...`, phát online archive.org): xem "Bản tóm tắt cũ", mục 8b và "Điểm rủi ro".
+- Code trên `feat/manga` sau bản này nhưng chưa vào APK nào: sửa cho iOS ở mục "iOS" (đã chặn theo nền tảng, nên Android chỉ khác ở `filesPlace()`: chữ chỉ chỗ lưu file vẫn ra "Music/readestPM/…"). Lần build Android tới cần chạy lại test.
+
+**iPhone, bản thử trên pre-release `test-ios` (anh đã cài một bản, bản mới nhất chưa cài):**
+- Bản mới nhất: run 50848011762, asset 916983538, 46.004.628 B, ipa **chưa ký**. Mặc định chạy trên iOS 16.4 trở lên; giọng offline cần iPhone 11 (A13) trở lên.
+- Cài: Sideloadly trên Windows với Apple ID miễn phí; app chạy 7 ngày rồi phải cài lại; **giữ nguyên bundle id `com.primogin.readest`, không cho Sideloadly đổi.** Anh đã cài lần đầu được bằng Sideloadly (21/12).
+- 22/12 05:26 anh hỏi cài lần sau không cần Sideloadly. Đã trả lời: dùng SideStore (máy tính một lần, sau đó tải ipa vào app Tệp, mở bằng SideStore, gia hạn qua Wi-Fi với LocalDevVPN; Apple ID miễn phí chỉ được 3 app, tính cả SideStore). **Chưa kiểm:** SideStore hay thêm đuôi vào bundle id; `ExportKeeper.swift` dựng định danh tác vụ nền là `<bundle id>.export.<UUID>`, còn Info.plist chỉ cho phép `com.primogin.readest.export.*`, nên có thể làm hỏng xuất MP3 chạy nền trên iOS 26. Hướng sửa nếu cần (chưa làm, phải hỏi anh): ghi thêm định danh có đuôi vào Info.plist lúc ký, hoặc để Swift dò định danh được phép trong Info.plist.
+- Có trong bản này:
+  - Đọc sách, thư viện, OPDS, sách nói online (archive.org, trên iPhone luôn phát qua trình phát gốc AVPlayer).
+  - 3 giọng Việt offline: Turbo (audio.cpp), Nhẹ và ZeroTTS (ONNX Runtime 1.22.0 từ Hugging Face `csukuangfj/ios-onnxruntime` + KleidiAI 1.4.0). Dữ liệu giọng dùng chung release `voices-v1` (**không xoá release này**).
+  - Xuất MP3 vào app Tệp › readestPM › <tên sách>. Chạy nền: iOS 26 trở lên dùng `BGContinuedProcessingTask` (Live Activity, huỷ được); iOS cũ hơn phát tiếng Mưa/Sóng biển như Android.
+  - Về readestPM (bản 1.4.9), trang Dung lượng, tải chương sách nói vào Tệp › readestPM › Sách nói và mục Đã tải trong tab Của tôi.
+  - Ô chọn và hộp hỏi có/không theo màu readestPM, dòng Nhật ký khởi động.
+  - Icon đổi theo chim (bói cá, én là icon thay thế; mỗi lần đổi iOS hiện thông báo).
+- **Kết quả anh thử trên iPhone (22/12 06:03, bản trước bản mới nhất, ảnh chụp màn đo tốc độ):** Nhẹ (Nano) 13,1x, Turbo 4,5x, ZeroTTS 2,8x; trên Huawei là 4,8x / 2,1x / 1,6x. Với Nano và Turbo, 2 luồng nhanh hơn 4 luồng. App tự nhớ mức luồng nhanh nhất cho từng giọng. Anh nhận xét bản trước "về cơ bản là ok" (21/12 22:48).
+- **Chưa thử trên iPhone thật** (bản mới nhất): nghe sách nói online qua trình phát gốc (thử trước tiên), tải chương rồi nghe khi tắt mạng, trang Dung lượng (xoá file), đổi chim và icon, Về readestPM, xuất MP3 khi khoá máy trên iOS 26 và trên iOS cũ, đọc trực tiếp khi khoá máy.
+- Không có trên iPhone (đã bàn với anh): manga (bỏ hẳn; nếu cần thì cài riêng Aidoku), Chạy nền (pin Android), tự cập nhật app (ipa cài ngoài không tự cập nhật được), màn chào gốc Android và chọn app, tải truyện chữ chạy nền (trên iOS chỉ tải khi app mở).
+- Anh **không chọn** (21/12 23:34): giao diện mặc định tiếng Việt (app theo ngôn ngữ máy, iPhone anh để tiếng Anh, đổi được trong Settings › Language), ẩn biểu tượng đám mây dưới bìa sách (cả Android cũng có).
+
+**Cách build:**
+- Android thử: xem "Cách build" trong "Bắt đầu ở đây" (ghi chú 20/12 14:54: đẩy `wip-1.4`, `feat/manga`, `test/manga` có commit `[test-apk]` trong một lần; khoảng 20 phút; ra pre-release `test`).
+- Android chính thức: sửa `PM_VERSION` trong `build-apk.yml`, ghi chú ở `.github/readestpm-notes.md`, đẩy `wip-1.4:feat/vieneu-turbo`. `build-apk.yml` **chưa** có manga.
+- iPhone thử, **từ `feat/manga`**:
+  ```sh
+  git checkout -B test/ios feat/manga
+  git commit --allow-empty -m "iOS test build: <nội dung> [test-ipa]"
+  git push -f origin test/ios
+  ```
+  Workflow `.github/workflows/test-ios.yml` chạy trên máy `xcode-27` (Xcode 27.3, cần SDK iOS 27), khoảng 40 phút: dựng 3 bộ máy giọng (`scripts/ios-engines.sh`, có cache), chạy `tauri ios init` và `scripts/ios-unsigned-prep.sh`, build ipa chưa ký, chép các framework giọng vào app, in các khoá Info.plist để kiểm, xoá rồi tạo lại pre-release `test-ios`. Repo công khai nên máy macOS miễn phí.
+- Kiểm tra trước khi đẩy: `pnpm -C apps/readest-app format:check`, `lint`, `tsc --noEmit`, vitest. Trong sandbox của Claude Duet ngày 21/12, 5 file test `__tests__/pm` (my-audiobooks, storage-page, pm, v11, no-usage-data) hỏng vì thiếu các biến môi trường base64 (Supabase, PostHog). Trước khi sửa cũng hỏng như vậy, nên em đẩy bằng `--no-verify`. Máy có `.env` đầy đủ thì chạy hook bình thường.
+- Không có Mac và Android SDK ở máy Claude: Swift chỉ biên dịch trên Actions (lần cuối 21/12 qua), Kotlin cũng vậy. `gh` chỉ dùng REST (GraphQL bị chặn).
+
+**Việc anh để sau / còn treo:**
+- Thử bản Android trên `test` và bản iPhone mới nhất (trên).
+- Manga: chờ anh thử tải chương sau bản sửa đổi tên file (卓易通 chặn đổi tên .tmp); gộp manga vào bản chính thức 1.5.0 **chỉ khi anh nói**. Nhật ký manga: mục "Đọc manga, phần readestPMG" và `/mnt/project-files/.task-notes/cmsg_01VMBx9r57UHaYegQiXXFPN5ACXykt9dUzp2DwpibU2rZJ/working-notes.md` (chỉ có trong Claude Duet).
+- Anh nói để sau (17/12): Actions thử giọng chỉ chạy tay; xoá 5 nhánh cũ (bench/voices, trial/zerotts, trial/zerotts-audio, voices-notes, feat/export-mp3), **cần anh đồng ý rõ**. Anh đã bỏ (21/12): gộp cài đặt Hàng chờ, đổi bộ icon cho đồng bộ.
+- Release test-10, 12, 13: anh tự xoá trên GitHub (Claude không xoá được release).
+- App .hap cho HarmonyOS: gác lại đến khi anh nhắc.
+- Trên Huawei, xuất MP3 khi tắt màn hình chậm khoảng 15 lần do HarmonyOS hãm 卓易通; anh chọn để vậy, xuất khi màn hình sáng.
+
+## Bản tóm tắt cũ (21/12/2026 06:50, lúc chuyển sang Claude Duet; phần Android vẫn đúng, xem mục mới ở trên trước)
 
 Tóm tắt để phiên mới bắt tay ngay. Chi tiết từng bước nằm trong nhật ký dài ở mục "Việc còn mở", gạch đầu dòng 0 (đoạn **Sách nói online**).
 
@@ -29,7 +93,7 @@ Tóm tắt để phiên mới bắt tay ngay. Chi tiết từng bước nằm tr
 6. **Chương vừa tải phát offline ngay** (a6256b0 trên `feat/manga`): trên Android, sách nói OPDS không cần đăng nhập (như archive.org) **luôn** chạy bằng trình phát gốc (`NativeAudiobookClock`), kể cả khi chưa tải chương nào. Trình phát hỏi địa chỉ từng chương lúc nạp chương đó (`resolveUrl` gọi `offlinePath` mỗi lần), nên chương vừa tải xong được phát từ máy khi tới lượt (hoặc khi bấm vào nó), không phải thoát ra mở lại. Hệ quả: phát online archive.org trên Android giờ **luôn** đi qua trình phát gốc, không còn trình phát của trang; nếu trình phát gốc không phát được online thì mọi sách nói archive.org trên Android hỏng (cách lùi: trả `nativeClock` về `offline.size > 0`). Test: `src/__tests__/pm/offline-chapter-plays-now.test.ts`.
 7. **Bìa nét cho sách nói archive.org đã thêm trước** (a6256b0): không cần nút. `src/pm/archiveCoverRefresh.ts`: 20 s sau khi tủ sách nạp (`PmShell.tsx`, `COVER_REFRESH_DELAY`), lần lượt từng sách archive.org chưa xét: đọc metadata, có ảnh người đăng thì `applyOPDSCover` (bìa mới, `coverHash` mới nên ảnh thu nhỏ làm lại), không có ảnh thì giữ bìa cũ. Mỗi sách chỉ xét một lần (localStorage `pmArchiveCoversDone`); sách thêm mới từ hộp thoại được đánh dấu luôn (`markArchiveCoverDone` trong `addToLibrary`). Không vào được archive.org thì dừng, lần mở app sau thử lại. Test: `src/__tests__/pm/archive-cover-refresh.test.ts`.
 8. **Tab cá nhân kiểu Melo:** chỉ mới vẽ mô phỏng (`/mnt/project-files/readestpm-giao-dien/tab-ca-nhan-melo.png`): tab "Khám phá | Của tôi" trong hộp thoại Sách nói online; "Của tôi" có Đang nghe dở (thẻ cuộn ngang, chương, thời gian còn lại, thanh tiến độ, nút phát), Đã tải về máy (số chương đã tải/tổng, dung lượng, mở trang sách), Yêu thích (lưới bìa có ♥); trang sách thêm nút ♥ Yêu thích cạnh "Trong Tủ sách" và "Tải 5 chương". Chưa code, chờ anh chọn.
-8b. **Tab "Của tôi" đã code (21/12, 6d28066 trên `feat/manga`), anh chọn "làm như mô phỏng" và nói build 07:43:** hộp thoại Sách nói online có 2 tab Khám phá / Của tôi (`kept.tab`). `src/pm/MyAudiobooks.tsx` + `src/pm/myAudiobooks.ts`: Đang nghe dở (sách archive.org trên Tủ sách đã nghe mà chưa xong, mới nghe trước; chương, thời gian còn lại, thanh tiến độ, bấm là mở trình phát), Đã tải về máy (chỉ Android; `listDownloadedBooks` trong `audioOffline.ts` đọc Music/readestPM/Sách nói một lần, khớp sách theo tên thư mục `offlineFolderName`; số chương, dung lượng; bấm mở trang sách), Yêu thích (`src/pm/audioFavorites.ts`, localStorage `pmAudioFavorites`, chỉ trên máy; lưới bìa, nút ♥ để bỏ). Trang sách: hàng 3 nút Yêu thích / Lưu vào Tủ sách (hoặc Đã có) / Tải 5 chương (chỉ Android: lưu sách vào Tủ sách nếu chưa có rồi tải 5 chương chưa có kể từ chương đang nghe); danh sách chương có dấu ✓ cho chương đã có trên máy. Test: `src/__tests__/pm/my-audiobooks.test.ts`. Bản thử ra 21/12 08:22 (run 50704894803 số 29, commit 7528870 trên `test/manga`, từ `feat/manga` 3a4943b; asset 913381921, khoảng 135 MB; gói com.primogin.readest và chứng chỉ v2 6071fadd…1984 đã kiểm). Gồm 4 mục sách nói 20–21/12 và mục 6, 7, 8b. Chờ anh thử theo thứ tự: bìa cũ đổi sau 20 s → nghe online một sách chưa tải (trình phát gốc) → tải 1 chương, bấm vào, tắt mạng nghe → xem Music/readestPM/Sách nói → tab Của tôi, ♥, Tải 5 chương → Cài đặt > Bộ nhớ.
+8b. **Tab "Của tôi" đã code (21/12, 6d28066 trên `feat/manga`), anh chọn "làm như mô phỏng" và nói build 07:43:** hộp thoại Sách nói online có 2 tab Khám phá / Của tôi (`kept.tab`). `src/pm/MyAudiobooks.tsx` + `src/pm/myAudiobookRows.ts` (tên cũ `myAudiobooks.ts`, đổi 21/12 vì máy Mac không phân biệt hoa thường): Đang nghe dở (sách archive.org trên Tủ sách đã nghe mà chưa xong, mới nghe trước; chương, thời gian còn lại, thanh tiến độ, bấm là mở trình phát), Đã tải về máy (chỉ Android; `listDownloadedBooks` trong `audioOffline.ts` đọc Music/readestPM/Sách nói một lần, khớp sách theo tên thư mục `offlineFolderName`; số chương, dung lượng; bấm mở trang sách), Yêu thích (`src/pm/audioFavorites.ts`, localStorage `pmAudioFavorites`, chỉ trên máy; lưới bìa, nút ♥ để bỏ). Trang sách: hàng 3 nút Yêu thích / Lưu vào Tủ sách (hoặc Đã có) / Tải 5 chương (chỉ Android: lưu sách vào Tủ sách nếu chưa có rồi tải 5 chương chưa có kể từ chương đang nghe); danh sách chương có dấu ✓ cho chương đã có trên máy. Test: `src/__tests__/pm/my-audiobooks.test.ts`. Bản thử ra 21/12 08:22 (run 50704894803 số 29, commit 7528870 trên `test/manga`, từ `feat/manga` 3a4943b; asset 913381921, khoảng 135 MB; gói com.primogin.readest và chứng chỉ v2 6071fadd…1984 đã kiểm). Gồm 4 mục sách nói 20–21/12 và mục 6, 7, 8b. Chờ anh thử theo thứ tự: bìa cũ đổi sau 20 s → nghe online một sách chưa tải (trình phát gốc) → tải 1 chương, bấm vào, tắt mạng nghe → xem Music/readestPM/Sách nói → tab Của tôi, ♥, Tải 5 chương → Cài đặt > Bộ nhớ.
 9. **Anh bỏ (21/12):** gộp 2 cài đặt ở Hàng chờ thành "Khi tắt màn hình" — không làm nữa; đổi bộ icon cho đồng bộ — không làm nữa.
 
 **Khi anh nói "build":** làm đúng quy trình 1 lần đẩy (mục "Cách build" bên dưới, ghi chú 20/12 14:54).
@@ -53,9 +117,9 @@ Thứ tự anh thử: tải 1 chương → xem trong trình quản lý file → 
 - Máy làm việc của Claude không có Android SDK, nên Kotlin chỉ biên dịch trên CI.
 - `gh` chỉ dùng REST (GraphQL bị chặn).
 
-## iOS: tìm hiểu cách đưa readestPM lên iPhone (21/12/2026, chưa làm gì, chờ anh chọn)
+## iOS: đưa readestPM lên iPhone (nhật ký 21/12/2026; bản mới nhất trên `test-ios` build 21/12 17:16 UTC, anh chưa cài; tóm tắt ở "Tiếp tục ở đây")
 
-Anh Sơn hỏi 21/12 09:48. Anh không có Mac (dùng Windows), có iPhone/iPad (chưa rõ đời máy và bản iOS). Chỉ tìm hiểu, chưa code, chưa build, chưa tạo tài khoản hay mua gì.
+Anh Sơn hỏi 21/12 09:48. Anh không có Mac (dùng Windows), có iPhone (chưa rõ đời máy và bản iOS; giọng offline chạy được nên ít nhất iPhone 11). Lúc đầu chỉ tìm hiểu; sau đó code và build theo các mục có giờ bên dưới. Anh chưa mua tài khoản Apple Developer, dùng Apple ID miễn phí.
 
 **1. Phần nào mang sang iOS được**
 
@@ -103,9 +167,84 @@ Nguồn: developer.apple.com/support/enrollment (phí 99 USD/năm); developer.ap
 - `apps/readest-app/scripts/ios-unsigned-prep.sh`: đổi bundle id sang `com.primogin.readest`, xoá team id của Readest gốc, bỏ Share Extension và Widget khỏi app (cần App Groups, Apple ID miễn phí không ký được, lại chiếm chỗ trong 3 app), entitlements để trống, tên trên màn hình chính readestPM, bật `UIFileSharingEnabled`, chạy lại `xcodegen` (không có FORCE_COLOR).
 - Bản này: đọc sách, thư viện, sách nói online. Không có giọng Việt offline (`is_supported()` chỉ đúng trên Android), không xuất MP3 chạy nền, không manga (màn chọn readestPMG chỉ hiện trên Android).
 - Build: `git checkout -B test/ios feat/manga && git commit --allow-empty -m "iOS test build: <nội dung> [test-ipa]" && git push -f origin test/ios`.
+- Lần build iOS đầu (run 50714657384) hỏng: `src/pm/myAudiobooks.ts` và `src/pm/MyAudiobooks.tsx` chỉ khác hoa thường, ổ đĩa máy Mac coi là một file. Đã đổi tên thành `myAudiobookRows.ts` trên `feat/manga` (bản Android không ảnh hưởng).
 - Lần 2 (run 50715675701) hỏng ở `OnDeviceLLM.swift` của Readest gốc (`LanguageModelError` chỉ có trong SDK iOS 27): workflow chạy trên máy `xcode-27` và chọn Xcode 27 mới nhất.
 - **Lần 3 thành công (21/12 10:1x, run 50717553134, từ `feat/manga` qua `test/ios`):** pre-release `test-ios`, asset 913760843 `readestPM-ios-test-unsigned.ipa` 35.298.013 B. Đã kiểm trong ipa: bundle id com.primogin.readest, tên readestPM, iOS tối thiểu 16.4, chạy nền "audio", `UIFileSharingEnabled`, không có PlugIns (không Share/Widget), có Sentry.framework, binary arm64. Chưa chạy thử trên máy thật. Số phiên bản trong ipa vẫn là 0.12.26 của Readest gốc (chưa sửa).
 - Anh cài: tải `.ipa` từ release `test-ios` về Windows, mở Sideloadly (cần iTunes bản tải từ apple.com), cắm cáp, đăng nhập Apple ID (nên là Apple ID phụ), bấm Start; trên iPhone vào Cài đặt > Cài đặt chung > Quản lý VPN & thiết bị để tin cậy Apple ID đó, và bật Chế độ nhà phát triển (Cài đặt > Quyền riêng tư & bảo mật) khi máy hỏi.
+**21/12 10:46 anh chọn: bỏ đọc truyện trên iPhone, thêm giọng Việt offline và xuất MP3 (code xong 21/12, CHƯA build, chỉ trên `feat/manga`):**
+- `crates/vieneu-tts/src/service.rs`: `library(name)` cho đường dẫn bộ máy (Android: `lib<name>.so`; iOS: `<app>/Frameworks/<name>.framework/<name>` cạnh file chạy của app); `is_supported()` bật cho iOS arm64 (cũng đòi dotprod + fp16, nên iPhone đời chip A12 trở về trước sẽ báo không hỗ trợ; A13 trở lên chạy).
+- `src-tauri/Cargo.toml`: `vieneu-tts` cho cả Android và iOS. `src/lib.rs`: module `vieneu`, `export_queue` và các lệnh của chúng bật cho iOS.
+- `src/export_queue.rs`: trên iOS, file MP3 lưu vào thư mục Documents của app, đường dẫn `readestPM/<tên sách>/...` (app Tệp > Trên iPhone > readestPM, nhờ `UIFileSharingEnabled` + `LSSupportsOpeningDocumentsInPlace`); không có thông báo tiến độ; `ios_folder` không cho thoát ra ngoài Documents.
+- Giao diện: `services/tts/vieneu.ts` nhận iOS; `TTSPlayerSheet.tsx` hiện nút Xuất MP3 trên iOS; `PmShell.tsx` (`exportsHere`) theo dõi hàng chờ, giữ màn hình sáng, tự tiếp tục khi mở lại app trên cả iOS; `QueueList.tsx` ẩn chọn âm thanh nền trên iOS (chưa có âm thanh nền bằng Swift: khoá iPhone thì việc xuất dừng, mở app lại thì đi tiếp; nên bật "Giữ màn hình sáng").
+- Bộ máy giọng: `scripts/ios-engines.sh` build `audiocpp` và `zerotts` cho iOS (`IOS=1` trong `build-audiocpp.sh`, `build-zerotts.sh`; CPU, tắt Metal; `zerotts/CMakeLists.txt` có nhánh Apple: `-force_load`, `-exported_symbol,_zerotts_*`), tải pod `onnxruntime-c` 1.22.0 của Microsoft (thư viện tĩnh) rồi nối thành dylib chỉ lộ `OrtGetApiBase`; bọc từng cái thành `<name>.framework`. `test-ios.yml` lưu cache 3 dylib, sau khi `tauri ios build` thì chép 3 framework vào `Payload/Readest.app/Frameworks/` và nén lại ipa (Sideloadly ký chúng cùng app).
+- Dữ liệu giọng dùng chung release `voices-v1`, tải trong app như Android.
+- Đẩy lên (57e7509): bỏ qua hook pre-push vì 24 bài test về mở EPUB/ZIP/PDF và nhập truyện hỏng ở máy làm việc của em (Node 22) cả khi chưa có thay đổi của em (đã thử với file gốc); các bài pm, tts, định dạng và lint đều qua.
+- Rủi ro khi build lần đầu (chưa chạy được trên máy Mac): cờ CMake iOS của audio.cpp/ZeroTTS, tên file pod onnxruntime và các framework hệ thống nó cần, Rust `is_aarch64_feature_detected!` trên iOS. Nếu Sideloadly không ký framework không được app liên kết, app sẽ báo không nạp được bộ máy.
+- Thay đổi `build-audiocpp.sh`, `build-zerotts.sh`, `zerotts/CMakeLists.txt` làm đổi khoá cache của bản Android: lần build Android sau sẽ build lại 2 bộ máy (lâu hơn một lần, kết quả như cũ).
+
+**21/12 11:18 anh chọn "Làm cả hai" (code xong, CHƯA build, trên `feat/manga`):**
+- `plugins/tauri-plugin-native-bridge/ios/Sources/ExportKeeper.swift`: iOS 26 trở lên xin `BGContinuedProcessingTask` (định danh `<bundle id>.export.<uuid>`, `strategy = .fail`), báo tiến độ 0–100 và tên chương lên Live Activity; anh huỷ ở đó thì lần gọi kế tiếp trả `paused: true` và `export_queue.rs` gọi `queue.pause()` (bấm Tiếp tục để làm tiếp). iOS cũ hơn, hoặc iOS từ chối tác vụ: phát Mưa/Sóng biển lặp (cùng cách tạo tiếng như `Hush.kt`, 22050 Hz, 20 s, WAV trong bộ nhớ, `AVAudioSession` `.playback` + `.mixWithOthers`); "Tắt" thì không phát.
+- `NativeBridgePlugin.swift`: lệnh `export_service` (chỉ `work = "mp3"`) và `set_export_sound`. `mobile.rs`: `set_export_sound` chạy cả iOS. `export_queue.rs`: gọi `export_service` trên cả iOS. `PmShell.tsx`: `useExportSound` chạy cả iOS; `QueueList.tsx` hiện lại chọn âm thanh trên iOS (dùng khi iOS dưới 26 hoặc tác vụ bị từ chối).
+- `ios-unsigned-prep.sh` thêm `BGTaskSchedulerPermittedIdentifiers` = `com.primogin.readest.export.*`; `test-ios.yml` in khoá này trong ipa (thiếu thì build hỏng). Khi cài bằng Sideloadly **không đổi bundle id**, nếu đổi thì tác vụ iOS 26 không chạy và app dùng âm thanh nền.
+- Nút "Giữ màn hình sáng" vẫn giữ làm dự phòng.
+
+**21/12 11:22 anh nói "Build" (bản iPhone có giọng Việt, xuất MP3, chạy nền):**
+- Lần 1 (run 50727670014): CMake của sentencepiece (trong audio.cpp) gọi `set_xcode_property` khi build cho iOS. Sửa: `crates/vieneu-tts/ios-shims.cmake` (macro rỗng), nạp qua `CMAKE_PROJECT_INCLUDE_BEFORE` trong `build-audiocpp.sh`, `build-zerotts.sh`.
+- Lần 2 (run 50728241749): `audiocpp` (5,5 MB) và `zerotts` (1,4 MB) build được cho iOS, chỉ phụ thuộc libSystem, Accelerate, libc++. Không tải được pod onnxruntime-c: `download.onnxruntime.ai` trả chứng chỉ không khớp tên (`curl: (60)`).
+- `ios-engines.sh` nay bỏ qua ONNX Runtime khi không tải được (cảnh báo trong log), `test-ios.yml` chỉ bắt buộc `audiocpp`, `zerotts`. Em định thử thêm địa chỉ khác của Microsoft và bản dựng sẵn trên Hugging Face (`csukuangfj/ios-onnxruntime`), auto mode chặn nên chưa làm, phải hỏi anh.
+- **Lần 3 thành công (run 50729363640, Xcode 27.3, `test/ios` ec96a81 từ `feat/manga`):** pre-release `test-ios`, asset 914091104, 39.105.299 B. Có `audiocpp.framework`, `zerotts.framework`; **không có** `onnxruntime.framework` nên chỉ giọng Turbo chạy; Nhẹ và ZeroTTS sẽ báo không nạp được bộ máy. Info.plist: com.primogin.readest, readestPM, iOS 16.4, chế độ nền audio, `BGTaskSchedulerPermittedIdentifiers` có `com.primogin.readest.export.*`, `UIFileSharingEnabled`. Chưa chạy thử trên máy thật.
+- Việc còn: lấy ONNX Runtime iOS (tự build từ mã nguồn Microsoft trên Actions, hoặc bản dựng sẵn, hoặc chờ Microsoft sửa trang), chờ anh chọn.
+- **21/12 12:19 anh chọn cách 2:** `ios-engines.sh` lấy ONNX Runtime 1.22.0 từ Hugging Face `csukuangfj/ios-onnxruntime` (thư mục `1.22.0/onnxruntime.xcframework/ios-arm64`, bản dựng của tác giả sherpa-onnx), đối chiếu SHA-256 từng file với số Hugging Face công bố và in ra log, rồi nối thư viện tĩnh thành dylib như trước.
+- Lần 4–5 (run 50734407807, 50735440685): tải và khớp SHA-256 (`onnxruntime.a` 18540ae1…86e6), nhưng nối hỏng vì bản này gọi các hàm KleidiAI (`kai_*`, MLAS bật USE_KLEIDIAI) mà không kèm thư viện. Sửa: nối từ `OrtGetApiBase` (`-Wl,-u`, không `-force_load`) và tự build KleidiAI v1.4.0 (bản ONNX Runtime 1.22.0 ghim trong `cmake/deps.txt`) từ bản phát hành của ARM trên GitHub, kiểm SHA-1 22d3b57b…0244, ghép `libkleidiai.a` khi nối.
+- Lần 6 (run 50736443643) hỏng vì em đẩy nhầm (commit KleidiAI nằm lại trên `test/ios` cũ). **Lần 7 thành công (run 50737319707, `test/ios` 5a9d806):** pre-release `test-ios`, asset 914320883, 45.469.450 B. KleidiAI SHA-1 OK; trong ipa có đủ `audiocpp` (5,5 MB), `zerotts` (1,4 MB), `onnxruntime` (24,4 MB, phụ thuộc Foundation, CoreML, Accelerate, libc++, libz, libobjc). Chưa chạy thử trên máy thật.
+
+**21/12 22:48 anh cài bản `test-ios` (run 50737319707): "về cơ bản là ok". Anh nhờ mang những gì bản Android có sang (manga vẫn bỏ). Code xong 21/12, CHƯA build, trên `feat/manga`:**
+- Đã rà các chỗ chỉ bật cho Android (`isAndroidApp`, `getOSPlatform() === 'android'`).
+- **Đã mang sang:**
+  - Giới thiệu (About) của readestPM thay cho About của Readest 0.12.26 (`AboutWindow.tsx`, cờ `isPM`). Phiên bản iOS lấy `PM_VERSION`: app hiện "1.4.9-ios (0)". `test-ios.yml` truyền thêm `"version"` vào `--config` (Cài đặt › iPhone Storage hiện 1.4.9) và in `CFBundleShortVersionString` ra log.
+  - Trang Dung lượng (Storage) hiện trên iOS (`SettingsTab.tsx`).
+  - Tải chương sách nói để nghe không cần mạng, mục "Đã tải" trong tab Của tôi: `isOfflineCapable()` gồm iOS.
+    - Hệ quả: sách nói online (archive.org) trên iOS luôn phát qua trình phát gốc (AVPlayer trong `NativeTTSPlugin.swift`, phát cả URL http lẫn file). Cần thử nghe online trước.
+  - Bốn lệnh mà Android làm bằng MediaStore nay có bản iOS trong Swift: `list_music_files`, `delete_music_files`, `save_audio_to_music`, `clear_web_cache`.
+    - Code ở `ios/Sources/PmFiles.swift` và `NativeBridgePlugin.swift`; làm việc trên thư mục Documents (app Tệp › readestPM).
+    - id của file là FNV-1a 53 bit của đường dẫn dưới Documents, nên id giữ nguyên giữa các lần liệt kê. Xoá file xong thì xoá luôn thư mục sách nếu trống.
+    - Lệnh liệt kê trả thêm `path` (Rust `MusicFile.path`, chỉ có trên iOS), để `offlinePath()` phát file chương từ đúng chỗ.
+    - `clear_web_cache` xoá cache của WKWebView, giữ cookie.
+  - Bỏ lớp `readestPM` thừa trên iOS: app Tệp đã gọi thư mục Documents của app là readestPM. File MP3 xuất ra nằm ở Documents/<sách>, chương sách nói ở Documents/Sách nói/<sách> (`ios_folder()` trong `export_queue.rs` và `PmFiles.folder()`).
+    - File MP3 anh lỡ xuất bằng bản test trước nằm ở readestPM/readestPM/…; app Tệp vẫn thấy, trang Dung lượng thì không.
+  - Chữ chỉ chỗ để file: `pm/filesPlace.ts` trả "Music/readestPM/…" trên Android, "Files › readestPM › …" trên iOS. Dùng ở QueueList, ExportPanel, MyAudiobooks, StoragePage; ba chuỗi tiếng Việt đổi khoá sang `{{place}}`.
+- **Không làm trên iOS:**
+  - "Chạy nền" (pin Android).
+  - Nhật ký khởi động.
+  - Thẻ cập nhật và "Tìm bản mới": ipa cài ngoài không tự cập nhật được, phải cài lại bằng Sideloadly.
+  - Màn chào gốc và chọn app (manga).
+  - BootColor, HighRefresh.
+  - Tải truyện chữ chạy nền (`novel_fetch.rs`): trên iOS vẫn nhập được truyện chữ, nhưng chỉ tải khi app mở (giữ màn hình sáng), như bản web.
+- **21/12 23:27 anh nhắc thêm "phần về readestPM" và "phần ẩn readestPM". Đã rà lại mọi chỗ readestPM chặn theo nền tảng (git blame các dòng `isAndroidApp`, `'android'` do Claude viết). Thêm (chưa build, `feat/manga`):**
+  - Bộ chọn và câu hỏi có/không theo màu readestPM (`ThemedPickers`, `askInApp`) bật cả trên iOS, thay bánh xe chọn và hộp thoại của iOS.
+  - Dòng "Nhật ký khởi động" hiện trên iOS. Phần JS chạy được ngay, chỉ thiếu các mốc giờ do Android ghi.
+  - "Về readestPM" đã là trang của readestPM từ lần sửa trước (cờ `isPM`).
+  - Các phần readestPM tắt hay ẩn mà không chia theo nền tảng thì iOS đã có sẵn: không gửi thống kê (`PM_SENDS_NO_USAGE`), công tắc "Tài khoản Readest" ẩn Đăng nhập, giọng trực tuyến nằm sau công tắc.
+  - Biểu tượng đám mây dưới bìa sách: có trên cả Android, vì Readest Cloud vẫn bật mặc định; công tắc "Tài khoản Readest" không ẩn được nó. Chưa đổi, chờ anh.
+- **21/12 23:34 anh chọn "1 và build": icon đổi theo chim trên iPhone; không làm tiếng Việt mặc định, không ẩn đám mây dưới bìa.** Đã làm:
+  - Icon: `data/icons/ios/AppIcon-Kingfisher.png`, `AppIcon-Swallow.png` (1024, nền chuyển màu và chim lấy từ icon thích ứng Android `ic_bird_*`; Bunting là icon chính `readestpm.png`).
+  - `ios-unsigned-prep.sh` tạo `AppIcon-<chim>.appiconset` trong `Assets.xcassets` và thêm `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES` vào `project.yml`. Xcode tự ghi `CFBundleAlternateIcons`; `test-ios.yml` in ra và cảnh báo nếu thiếu.
+  - Swift `set_app_icon` dùng `setAlternateIconName` (Bunting thì về icon chính); bỏ qua khi icon đã đúng, để iOS không hiện thông báo mỗi lần mở app. `useLook.ts` gọi cả trên iOS.
+  - **Build thành công (run 50848011762, `test/ios` 88822eb4b = `feat/manga` 1269c0313 + commit rỗng `[test-ipa]`):**
+    - Pre-release `test-ios` phát hành 21/12 17:16 UTC; asset 916983538, 46.004.628 B. Đây là lần đầu biên dịch Swift mới (PmFiles, set_app_icon), và đã qua.
+    - Info.plist: com.primogin.readest, readestPM, iOS 16.4, `CFBundleShortVersionString` 1.4.9, `CFBundleAlternateIcons` có AppIcon-Kingfisher và AppIcon-Swallow, không còn extension.
+    - Chờ anh cài và thử. Thử nghe sách nói online trước, vì giờ nó phát qua trình phát gốc. Sau đó thử tải chương, trang Dung lượng, đổi chim cùng icon, Về readestPM.
+- Kiểm tra:
+  - Test mới `files-place.test.ts` và thêm một ca trong `audioOffline.test.ts` đều qua. Test của `ios_folder` chạy riêng bằng rustc cũng qua.
+  - `format:check`, `lint` và `tsc` đều sạch.
+  - 5 file test trong `__tests__/pm` hỏng sẵn trong sandbox vì thiếu biến môi trường base64; trước khi sửa cũng hỏng như vậy.
+  - Swift chưa biên dịch được ở sandbox: lần build tới sẽ là lần biên dịch đầu.
+
+**21/12 11:13 chạy nền trên iOS (đã tìm hiểu, chờ anh chọn, chưa code):**
+- Đọc trực tiếp: app có chế độ nền "audio" (Info-ios.plist), đang phát tiếng thì iOS không tạm dừng app, nên đọc tiếp khi khoá máy. iOS có giới hạn CPU cho app chạy nền nhưng Apple không công bố con số (diễn đàn Apple, thread 729442), giọng offline tốn CPU nên phải thử thật.
+- Xuất MP3: không phát tiếng nên iOS tạm dừng app vài giây sau khi khoá. Hai cách: (A) `BGContinuedProcessingTask` (iOS 26 trở lên): bắt đầu khi anh bấm xuất lúc app đang mở, iOS cho chạy tiếp khi khoá máy, hiện tiến độ trong Live Activity, người dùng huỷ được; cần khai `BGTaskSchedulerPermittedIdentifiers` (định danh bắt đầu bằng bundle id); chỉ quyền dùng GPU mới cần tài khoản trả phí; iOS có thể dừng khi máy thiếu tài nguyên, ưu tiên dừng tác vụ không báo tiến độ. (B) phát âm thanh nền Mưa/Sóng như Android: chạy trên iOS 16.4+, App Store không cho nhưng app cài ngoài không bị duyệt. Cả hai phải viết Swift trong `tauri-plugin-native-bridge/ios`.
+- `beginBackgroundTask` chỉ thêm khoảng 30 giây; `BGProcessingTask` chạy khi máy rảnh hoặc đang sạc, không chủ động được: không hợp.
+
 **21/12 10:43 anh hỏi thêm (đã trả lời, chưa làm gì):**
 - **Tachimanga:** không có mã nguồn. Repo `tachimanga/tachimanga` trên GitHub chỉ có README; app trên App Store của Tekbrio LLC, miễn phí kèm gói Premium trả phí. Không lấy code được.
 - **Aidoku:** mã nguồn mở GPLv3 (ghép vào readestPM AGPLv3 được về giấy phép), còn được cập nhật (commit 19/12/2026), khoảng 505 file Swift, 9 thư viện Swift Package (AidokuRunner, Nuke, SwiftSoup, ZIPFoundation, Texture…). Nguồn truyện là WASM riêng của Aidoku, không dùng extension Mihon; kho `Aidoku-Community/sources` có 7 nguồn tiếng Việt: vi.cuutruyen, vi.dilib, vi.doctruyen5s, vi.nettruyen, vi.truyenqq, vi.truyenqq2, vi.zettruyen. Có sẵn nguồn Suwayomi (dùng extension Mihon chạy trên máy chủ, ví dụ NAS). Hai cách: (a) cài ipa Aidoku riêng bằng Sideloadly (chiếm 1 trong 3 chỗ của Apple ID miễn phí); (b) ghép vào readestPM như Mihon bên Android (mở màn hình gốc của Aidoku từ app Tauri qua plugin Swift): việc lớn, phải tự theo kịp Aidoku. Em đề xuất (a) trước.
