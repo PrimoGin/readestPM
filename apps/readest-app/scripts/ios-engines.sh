@@ -65,19 +65,27 @@ wrap zerotts "$out/libzerotts.dylib"
 # is linked here into a dylib that keeps only OrtGetApiBase visible.
 if [ ! -f "$out/libonnxruntime.dylib" ]; then
   zip="$out/onnxruntime-c-$ort.zip"
-  curl -fsSL --retry 3 -o "$zip" "https://download.onnxruntime.ai/pod-archive-onnxruntime-c-$ort.zip"
-  shasum -a 256 "$zip"
-  rm -rf "$out/ort" && mkdir -p "$out/ort" && unzip -q "$zip" -d "$out/ort"
-  bin=$(find "$out/ort" -path '*ios-arm64/onnxruntime.framework/onnxruntime' -type f | head -1)
-  [ -n "$bin" ] || { find "$out/ort" -maxdepth 4; echo "no ios-arm64 onnxruntime in the pod" >&2; exit 1; }
-  file "$bin"
-  if file "$bin" | grep -q 'dynamically linked shared library'; then
-    cp "$bin" "$out/libonnxruntime.dylib"
+  # 21/12/2026: this host's certificate did not match its name, so the
+  # download fails. Without ONNX Runtime the build goes on with Turbo only;
+  # the Nhẹ and ZeroTTS voices then say their engine is missing.
+  if curl -fsSL --retry 3 -o "$zip" "https://download.onnxruntime.ai/pod-archive-onnxruntime-c-$ort.zip"; then
+    shasum -a 256 "$zip"
+    rm -rf "$out/ort" && mkdir -p "$out/ort" && unzip -q "$zip" -d "$out/ort"
+    bin=$(find "$out/ort" -path '*ios-arm64/onnxruntime.framework/onnxruntime' -type f | head -1)
+    [ -n "$bin" ] || { find "$out/ort" -maxdepth 4; echo "no ios-arm64 onnxruntime in the pod" >&2; exit 1; }
+    file "$bin"
+    if file "$bin" | grep -q 'dynamically linked shared library'; then
+      cp "$bin" "$out/libonnxruntime.dylib"
+    else
+      xcrun -sdk iphoneos clang++ -arch arm64 -miphoneos-version-min="$min" -dynamiclib \
+        -o "$out/libonnxruntime.dylib" \
+        -Wl,-force_load,"$bin" -Wl,-exported_symbol,_OrtGetApiBase -Wl,-dead_strip \
+        -framework Foundation -framework CoreML -framework Accelerate -lc++ -lz
+    fi
   else
-    xcrun -sdk iphoneos clang++ -arch arm64 -miphoneos-version-min="$min" -dynamiclib \
-      -o "$out/libonnxruntime.dylib" \
-      -Wl,-force_load,"$bin" -Wl,-exported_symbol,_OrtGetApiBase -Wl,-dead_strip \
-      -framework Foundation -framework CoreML -framework Accelerate -lc++ -lz
+    echo "::warning::ONNX Runtime for iOS not downloaded: the Nhẹ and ZeroTTS voices will not work in this build"
   fi
 fi
-wrap onnxruntime "$out/libonnxruntime.dylib"
+if [ -f "$out/libonnxruntime.dylib" ]; then
+  wrap onnxruntime "$out/libonnxruntime.dylib"
+fi

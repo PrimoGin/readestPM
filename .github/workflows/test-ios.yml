@@ -105,9 +105,11 @@ jobs:
           mkdir -p "$app/Frameworks"
           cp -R "$RUNNER_TEMP"/engines/Frameworks/*.framework "$app/Frameworks/"
           ls "$app/Frameworks"
-          for name in audiocpp onnxruntime zerotts; do
+          for name in audiocpp zerotts; do
             test -f "$app/Frameworks/$name.framework/$name"
           done
+          test -f "$app/Frameworks/onnxruntime.framework/onnxruntime" \
+            || echo "::warning::no ONNX Runtime: the Nhẹ and ZeroTTS voices will not work"
           (cd "$RUNNER_TEMP/check" && rm -f "$RUNNER_TEMP/with-engines.ipa" && zip -qry "$RUNNER_TEMP/with-engines.ipa" Payload)
           ipa="$RUNNER_TEMP/with-engines.ipa"
           ls -l "$ipa"
