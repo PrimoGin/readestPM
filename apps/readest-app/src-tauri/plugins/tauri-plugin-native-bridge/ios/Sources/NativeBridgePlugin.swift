@@ -62,6 +62,19 @@ class LockScreenOrientationRequestArgs: Decodable {
   let orientation: String?
 }
 
+// readestPM: the MP3 export, see ExportKeeper.swift.
+class ExportServiceRequestArgs: Decodable {
+  let work: String?
+  let running: Bool?
+  let title: String?
+  let text: String?
+  let percent: Int?
+}
+
+class SetExportSoundRequestArgs: Decodable {
+  let sound: String
+}
+
 class SetScreenWakeLockRequestArgs: Decodable {
   let enabled: Bool
 }
@@ -1411,6 +1424,36 @@ class NativeBridgePlugin: Plugin {
   @objc public func get_system_color_scheme(_ invoke: Invoke) {
     DispatchQueue.main.async { [weak self] in
       invoke.resolve(["colorScheme": self?.systemColorScheme() ?? "light"])
+    }
+  }
+
+  // readestPM: called by export_queue.rs while MP3 files are exported.
+  @objc public func export_service(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(ExportServiceRequestArgs.self) else {
+      return invoke.reject("Failed to parse arguments")
+    }
+    DispatchQueue.main.async {
+      var paused = false
+      if (args.work ?? "mp3") == "mp3" {
+        paused = ExportKeeper.shared.update(
+          running: args.running ?? false,
+          title: args.title ?? "",
+          text: args.text ?? "",
+          percent: args.percent ?? 0
+        )
+      }
+      invoke.resolve(["paused": paused])
+    }
+  }
+
+  // readestPM: the sound played while MP3 files are exported on older iOS.
+  @objc public func set_export_sound(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(SetExportSoundRequestArgs.self) else {
+      return invoke.reject("Failed to parse arguments")
+    }
+    DispatchQueue.main.async {
+      ExportKeeper.shared.choose(sound: args.sound)
+      invoke.resolve()
     }
   }
 

@@ -114,6 +114,7 @@ jobs:
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist"
           /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$app/Info.plist" || true
           /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$app/Info.plist" || true
+          /usr/libexec/PlistBuddy -c "Print :BGTaskSchedulerPermittedIdentifiers" "$app/Info.plist"
           ls "$app/PlugIns" 2>/dev/null && echo "::warning::the app still carries extensions" || echo "no extensions"
           cp "$ipa" "$RUNNER_TEMP/readestPM-ios-test-unsigned.ipa"
 

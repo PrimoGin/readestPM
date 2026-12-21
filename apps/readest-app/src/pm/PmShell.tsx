@@ -81,7 +81,7 @@ const PmShell: React.FC<{
   const exportsHere = isAndroid || !!appService?.isIOSApp;
   useLook();
   useKeepScreenOn(exportsHere && running && look.exportScreenOn);
-  useExportSound(look.exportSound, isAndroid);
+  useExportSound(look.exportSound, exportsHere);
 
   useEffect(() => {
     if (!exportsHere) return;

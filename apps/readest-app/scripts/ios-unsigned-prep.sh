@@ -45,6 +45,10 @@ for plist in src-tauri/Info-ios.plist "$apple/Readest_iOS/Info.plist"; do
   # Let the Files app show the app's folder (books, later MP3s).
   /usr/libexec/PlistBuddy -c "Delete :UIFileSharingEnabled" "$plist" 2>/dev/null || true
   /usr/libexec/PlistBuddy -c "Add :UIFileSharingEnabled bool true" "$plist"
+  # The MP3 export's continued processing task on iOS 26 (ExportKeeper.swift).
+  /usr/libexec/PlistBuddy -c "Delete :BGTaskSchedulerPermittedIdentifiers" "$plist" 2>/dev/null || true
+  /usr/libexec/PlistBuddy -c "Add :BGTaskSchedulerPermittedIdentifiers array" "$plist"
+  /usr/libexec/PlistBuddy -c "Add :BGTaskSchedulerPermittedIdentifiers:0 string com.primogin.readest.export.*" "$plist"
 done
 
 # xcodegen expands ${VAR} from this shell: FORCE_COLOR must not be set.

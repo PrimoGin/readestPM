@@ -1,7 +1,6 @@
 import React, { useEffect } from 'react';
 import PlayPauseGlyph from '@/components/lucian/PlayPauseGlyph';
 import BookCover from '@/components/BookCover';
-import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { VIENEU_READERS } from '@/services/tts/providers/vieneu';
 import { useLibraryStore } from '@/store/libraryStore';
@@ -15,7 +14,6 @@ import { Choices, StrokeIcon, SwitchRow } from './ui';
 // The books being read into MP3 files, and the ones waiting.
 const QueueList: React.FC = () => {
   const _ = useTranslation();
-  const { appService } = useEnv();
   const { look, change } = useLookStore();
   const { running, entries, watch, start, pause, remove } = useExportQueue();
   const getBookByHash = useLibraryStore((state) => state.getBookByHash);
@@ -84,26 +82,23 @@ const QueueList: React.FC = () => {
             checked={look.exportScreenOn}
             onChange={(exportScreenOn) => change({ exportScreenOn })}
           />
-          {/* iOS has no export sound yet: a locked iPhone pauses the export. */}
-          {!appService?.isIOSApp && (
-            <div className='pb-2.5 pt-1'>
-              <Choices<ExportSound>
-                label={_('Sound while exporting')}
-                value={look.exportSound}
-                options={[
-                  { value: 'rain', label: _('Rain') },
-                  { value: 'waves', label: _('Sea Waves') },
-                  { value: 'off', label: _('Off, stops when locked') },
-                ]}
-                onChange={(exportSound) => change({ exportSound })}
-              />
-              <small className='mt-1.5 block'>
-                {look.exportSound === 'off'
-                  ? _('With no sound the phone stops exporting when the screen goes off')
-                  : _('The phone keeps exporting with the screen off while a sound plays')}
-              </small>
-            </div>
-          )}
+          <div className='pb-2.5 pt-1'>
+            <Choices<ExportSound>
+              label={_('Sound while exporting')}
+              value={look.exportSound}
+              options={[
+                { value: 'rain', label: _('Rain') },
+                { value: 'waves', label: _('Sea Waves') },
+                { value: 'off', label: _('Off, stops when locked') },
+              ]}
+              onChange={(exportSound) => change({ exportSound })}
+            />
+            <small className='mt-1.5 block'>
+              {look.exportSound === 'off'
+                ? _('With no sound the phone stops exporting when the screen goes off')
+                : _('The phone keeps exporting with the screen off while a sound plays')}
+            </small>
+          </div>
         </div>
       )}
       {entries.map((entry) => {
