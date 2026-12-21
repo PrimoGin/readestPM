@@ -26,6 +26,7 @@ import {
 } from './nativeWelcome';
 import { useShelfGate } from './shelfGate';
 import { markStartup } from './startupLog';
+import { refreshArchiveCovers } from './archiveCoverRefresh';
 
 // What the tabs over the bookshelf offer books from.
 const usableBooks = (books: Book[]) =>
@@ -36,6 +37,8 @@ const usableBooks = (books: Book[]) =>
 const UPDATE_CHECK_DELAY = 60_000;
 // After the start's busiest seconds, and again when the look changes.
 const WELCOME_SAVE_DELAY = 3000;
+// Older archive.org audiobooks get a sharper cover once the app has settled.
+const COVER_REFRESH_DELAY = 20_000;
 
 const SCREENS: PmTab[] = ['voices', 'export', 'settings'];
 
@@ -145,6 +148,16 @@ const PmShell: React.FC<{
     }, WELCOME_SAVE_DELAY);
     return () => clearTimeout(timer);
   }, [isAndroid, booksLoaded, look, isDarkMode, _]);
+
+  // Audiobooks from archive.org added before covers came from the uploader's
+  // own picture get that picture now, once each (archiveCoverRefresh.ts).
+  useEffect(() => {
+    if (!appService || !booksLoaded) return;
+    const timer = setTimeout(() => {
+      void refreshArchiveCovers(appService);
+    }, COVER_REFRESH_DELAY);
+    return () => clearTimeout(timer);
+  }, [appService, booksLoaded]);
 
   // The update that was downloaded is installed by now; its file can go.
   useEffect(() => {

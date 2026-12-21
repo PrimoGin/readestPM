@@ -143,14 +143,16 @@ export const openOpdsAudiobookSession = async (input: {
   // Otherwise the bytes come through a headered fetch first (native only).
   const streamable = canStreamOpdsAudio(auth);
 
-  // readestPM: on Android a book with chapters downloaded for offline
-  // listening (src/pm/audioOffline.ts) plays through the native player, which
-  // reads those files and streams the rest by URL.
-  const offline =
-    streamable && isOfflineCapable()
-      ? await loadOffline(book.hash, data.title || book.title, data.tracks)
-      : new Set<number>();
-  const nativeClock = offline.size > 0;
+  // readestPM: on Android a book whose chapters can be downloaded for offline
+  // listening (src/pm/audioOffline.ts) always plays through the native player,
+  // which reads downloaded chapters from their files and streams the rest by
+  // URL. It asks for each chapter's address as it reaches it (resolveUrl
+  // below), so a chapter downloaded while the book plays is taken from the
+  // phone without reopening the book. The web page's player could not read
+  // those files, so choosing it while nothing was downloaded yet left a fresh
+  // download streaming until the book was opened again.
+  const nativeClock = streamable && isOfflineCapable();
+  if (nativeClock) await loadOffline(book.hash, data.title || book.title, data.tracks);
 
   // Durations come from each file's header (a few KB), so nothing has to be
   // downloaded to build the timeline. That is what lets the non-streamable
@@ -193,7 +195,8 @@ export const openOpdsAudiobookSession = async (input: {
     // Both clocks take the catalog href as-is: the streaming clock loads it
     // directly, the blob clock hands it to the loader below.
     // readestPM: a chapter downloaded for offline listening plays from its
-    // file, which only the native player can open on Android.
+    // file, which only the native player can open on Android. Looked up each
+    // time a chapter loads, so it includes chapters downloaded since opening.
     resolveUrl: (contentPath: string) => {
       const index = data.tracks.findIndex((track) => track.href === contentPath);
       const local = nativeClock && index >= 0 ? offlinePath(book.hash, index) : null;

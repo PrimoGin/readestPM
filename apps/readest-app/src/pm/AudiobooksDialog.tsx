@@ -37,6 +37,7 @@ import {
   trackStart,
 } from './archive';
 import { archiveCover, useArchiveCover } from './archiveCover';
+import { markArchiveCoverDone } from './archiveCoverRefresh';
 import './pm.css';
 
 const getJson = async (url: string): Promise<unknown> => {
@@ -305,6 +306,8 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
       } catch (coverError) {
         console.warn('archive.org cover not applied', coverError);
       }
+      // Its cover is already the best there is (archiveCoverRefresh.ts).
+      markArchiveCoverDone(chosen.id);
       next = [row, ...library.filter((b) => b.hash !== hash)];
     }
     const start = chapter === null ? null : trackStart(tracks, chapter);
