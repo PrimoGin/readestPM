@@ -64,7 +64,10 @@ const safe = (text: string, max: number) =>
     .slice(0, max)
     .trim() || '_';
 
-export const offlineFolder = (title: string) => `${OFFLINE_ROOT}/${safe(title, 80)}`;
+/** The name of a book's own folder under OFFLINE_ROOT. */
+export const offlineFolderName = (title: string) => safe(title, 80);
+
+export const offlineFolder = (title: string) => `${OFFLINE_ROOT}/${offlineFolderName(title)}`;
 
 const extension = (href: string) => {
   const found = href.replace(/[?#].*$/, '').match(/\.([a-z0-9]{1,5})$/i);
@@ -138,6 +141,26 @@ export const loadOffline = async (
   }
   update(hash, { done: new Set(book.saved.keys()) });
   return book.state.done;
+};
+
+/** What a book has downloaded: how many chapters, and how many bytes. */
+export interface DownloadedBook {
+  count: number;
+  size: number;
+}
+
+/**
+ * Every book with chapters on this device, by its folder's name
+ * (offlineFolderName). One look at the media store for all of them.
+ */
+export const listDownloadedBooks = async (): Promise<Map<string, DownloadedBook>> => {
+  const found = new Map<string, DownloadedBook>();
+  for (const file of await listFolder(OFFLINE_ROOT)) {
+    if (!file.book || file.book.includes('/') || chapterOfName(file.name) === null) continue;
+    const before = found.get(file.book) ?? { count: 0, size: 0 };
+    found.set(file.book, { count: before.count + 1, size: before.size + (file.size || 0) });
+  }
+  return found;
 };
 
 /** Looks the book's downloads up, unless that was done since the app started. */
