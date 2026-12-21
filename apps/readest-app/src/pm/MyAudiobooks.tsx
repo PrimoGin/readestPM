@@ -164,7 +164,7 @@ const MyAudiobooks: React.FC<Props> = ({ onOpen, onPlay, renderCover }) => {
                     )}
                     <MdChevronRight
                       aria-hidden='true'
-                      className='h-6 w-6 shrink-0'
+                      className='h-6 w-6 shrink-0 rtl:-scale-x-100'
                       style={{ color: 'var(--faint)' }}
                     />
                   </button>
