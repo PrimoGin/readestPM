@@ -69,7 +69,9 @@ wrap zerotts "$out/libzerotts.dylib"
 # folder $ort/onnxruntime.xcframework/ios-arm64. Each file is checked against
 # the SHA-256 that Hugging Face lists for it, and the sums are printed.
 # The static library is linked here into a dylib that keeps only
-# OrtGetApiBase visible, for ort to load at run time.
+# OrtGetApiBase visible, for ort to load at run time. Only the parts that
+# OrtGetApiBase reaches are linked: this copy lacks KleidiAI's kernels, which
+# a whole-archive link (-force_load) asks for.
 hf_repo=csukuangfj/ios-onnxruntime
 fetch_onnxruntime() {
   local dir="$ort/onnxruntime.xcframework/ios-arm64"
@@ -107,7 +109,7 @@ if [ ! -f "$out/libonnxruntime.dylib" ]; then
     else
       xcrun -sdk iphoneos clang++ -arch arm64 -miphoneos-version-min="$min" -dynamiclib \
         -o "$out/libonnxruntime.dylib" \
-        -Wl,-force_load,"$bin" -Wl,-exported_symbol,_OrtGetApiBase -Wl,-dead_strip \
+        -Wl,-u,_OrtGetApiBase "$bin" -Wl,-exported_symbol,_OrtGetApiBase -Wl,-dead_strip \
         -framework Foundation -framework CoreML -framework Accelerate -lc++ -lz
     fi
   else
