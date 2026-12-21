@@ -6,6 +6,7 @@ import { VIENEU_READERS } from '@/services/tts/providers/vieneu';
 import { useLibraryStore } from '@/store/libraryStore';
 import { eventDispatcher } from '@/utils/event';
 import { type ExportEntry, useExportQueue } from './exportQueue';
+import { filesPlace } from './filesPlace';
 import { type ExportSound, useLookStore } from './lookStore';
 import { modelLabel } from './modelNames';
 import { doneText, sayDuration, timeLabels } from './timeLeft';
@@ -26,7 +27,7 @@ const QueueList: React.FC = () => {
   const stateOf = (entry: ExportEntry) => {
     const { done, active, error, progress, folder, secondsLeft } = entry;
     const percent = Math.floor(progress * 100);
-    if (done) return doneText(_, entry, `Music/${folder}`);
+    if (done) return doneText(_, entry, filesPlace(folder));
     if (error) return _('Stopped: {{error}}', { error });
     if (active && running && secondsLeft !== null) {
       return _('Exporting, {{percent}}%, {{time}} left', {

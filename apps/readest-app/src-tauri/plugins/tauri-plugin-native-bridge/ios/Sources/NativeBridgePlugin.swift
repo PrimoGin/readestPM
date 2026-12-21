@@ -75,6 +75,21 @@ class SetExportSoundRequestArgs: Decodable {
   let sound: String
 }
 
+// readestPM: the app's audio files in Documents, see PmFiles.swift.
+class ListMusicFilesRequestArgs: Decodable {
+  let folder: String
+}
+
+class DeleteMusicFilesRequestArgs: Decodable {
+  let ids: [Int64]
+}
+
+class SaveAudioToMusicRequestArgs: Decodable {
+  let srcPath: String
+  let fileName: String
+  let folder: String
+}
+
 class SetScreenWakeLockRequestArgs: Decodable {
   let enabled: Bool
 }
@@ -1454,6 +1469,66 @@ class NativeBridgePlugin: Plugin {
     DispatchQueue.main.async {
       ExportKeeper.shared.choose(sound: args.sound)
       invoke.resolve()
+    }
+  }
+
+  // readestPM: the MP3 files and downloaded audiobook chapters in Documents,
+  // for the Storage page and the Mine tab.
+  @objc public func list_music_files(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(ListMusicFilesRequestArgs.self) else {
+      return invoke.reject("Failed to parse arguments")
+    }
+    DispatchQueue.global(qos: .userInitiated).async {
+      do {
+        let files = try PmFiles.list(args.folder).map { file -> [String: Any] in
+          [
+            "id": file.id, "name": file.name, "book": file.book, "size": file.size,
+            "path": file.url.path,
+          ]
+        }
+        invoke.resolve(["files": files])
+      } catch {
+        invoke.resolve(["files": [[String: Any]](), "error": error.localizedDescription])
+      }
+    }
+  }
+
+  @objc public func delete_music_files(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(DeleteMusicFilesRequestArgs.self) else {
+      return invoke.reject("Failed to parse arguments")
+    }
+    DispatchQueue.global(qos: .userInitiated).async {
+      let (deleted, failed) = PmFiles.delete(args.ids)
+      invoke.resolve(["deleted": deleted, "failed": failed])
+    }
+  }
+
+  // readestPM: a downloaded audiobook chapter, moved from the cache into Documents.
+  @objc public func save_audio_to_music(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(SaveAudioToMusicRequestArgs.self) else {
+      return invoke.reject("Failed to parse arguments")
+    }
+    DispatchQueue.global(qos: .userInitiated).async {
+      do {
+        try PmFiles.save(from: args.srcPath, name: args.fileName, folder: args.folder)
+        invoke.resolve(["success": true])
+      } catch {
+        invoke.resolve(["success": false, "error": error.localizedDescription])
+      }
+    }
+  }
+
+  // readestPM: the web view's cache, for the Storage page. Cookies, and so
+  // sign-ins, stay.
+  @objc public func clear_web_cache(_ invoke: Invoke) {
+    DispatchQueue.main.async {
+      let kinds: Set<String> = [
+        WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache,
+        WKWebsiteDataTypeFetchCache, WKWebsiteDataTypeOfflineWebApplicationCache,
+      ]
+      WKWebsiteDataStore.default().removeData(ofTypes: kinds, modifiedSince: .distantPast) {
+        invoke.resolve(["success": true])
+      }
     }
   }
 

@@ -2,7 +2,8 @@
 // from the Internet Archive) downloaded to listen without a connection.
 //
 // They land where the owner can reach them with a file manager, like the MP3
-// exports: `Music/readestPM/Sách nói/<book>/001 - <chapter>.mp3`. A chapter
+// exports: `Music/readestPM/Sách nói/<book>/001 - <chapter>.mp3`, or on the
+// iPhone the same folders in the Files app (the app's Documents). A chapter
 // is first fetched into the app's cache, then handed to the phone's media
 // store, so a file in the folder is a finished chapter; its number at the
 // start of its name says which. Downloads run one at a time, in the order
@@ -28,11 +29,14 @@ interface MusicFile {
   name: string;
   book: string;
   size: number;
+  /** The file's full path, given on iOS only. */
+  path?: string;
 }
 
 interface Saved {
   id: number | null;
   name: string;
+  path?: string;
 }
 
 interface Book {
@@ -133,7 +137,7 @@ export const loadOffline = async (
       if (file.book) continue;
       const index = chapterOfName(file.name);
       if (index !== null && index >= 0 && index < book.hrefs.length) {
-        book.saved.set(index, { id: file.id, name: file.name });
+        book.saved.set(index, { id: file.id, name: file.name, path: file.path });
       }
     }
   } catch (error) {
@@ -176,7 +180,8 @@ export const ensureOffline = (
 export const offlinePath = (hash: string, index: number): string | null => {
   const book = books.get(hash);
   const saved = book?.saved.get(index);
-  return book && saved ? `${PHONE_ROOT}/${offlineFolder(book.title)}/${saved.name}` : null;
+  if (!book || !saved) return null;
+  return saved.path ?? `${PHONE_ROOT}/${offlineFolder(book.title)}/${saved.name}`;
 };
 
 const run = async (appService: AppService, hash: string) => {
@@ -219,7 +224,10 @@ const run = async (appService: AppService, hash: string) => {
           const found = (await listFolder(offlineFolder(book.title)).catch(() => [])).find(
             (file) => !file.book && chapterOfName(file.name) === index,
           );
-          book.saved.set(index!, found ? { id: found.id, name: found.name } : { id: null, name });
+          book.saved.set(
+            index!,
+            found ? { id: found.id, name: found.name, path: found.path } : { id: null, name },
+          );
           update(hash, { done: new Set(book.saved.keys()) });
         }
       } catch (error) {

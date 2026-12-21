@@ -10,6 +10,7 @@ import { useLibraryStore } from '@/store/libraryStore';
 import type { Book } from '@/types/book';
 import { type DownloadedBook, listDownloadedBooks, OFFLINE_ROOT } from './audioOffline';
 import { type FavoriteAudiobook, toggleFavorite, useFavorites } from './audioFavorites';
+import { filesPlace } from './filesPlace';
 import { downloadedRows, listeningNow, megabytes } from './myAudiobookRows';
 import { sayTimeSpent } from './timeLeft';
 
@@ -174,8 +175,8 @@ const MyAudiobooks: React.FC<Props> = ({ onOpen, onPlay, renderCover }) => {
           )}
           {rows.length > 0 && (
             <small className='-mt-1 block px-1'>
-              {_('The files are in Music/{{folder}}, and play without a connection', {
-                folder: OFFLINE_ROOT,
+              {_('The files are in {{place}}, and play without a connection', {
+                place: filesPlace(OFFLINE_ROOT),
               })}
             </small>
           )}

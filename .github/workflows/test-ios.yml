@@ -93,8 +93,9 @@ jobs:
           ls src-tauri/gen/apple src-tauri/gen/apple/Readest_iOS
           bash scripts/ios-unsigned-prep.sh
 
+          # The phone's Settings › General › iPhone Storage shows this version.
           pnpm tauri ios build --no-sign --target aarch64 \
-            --config '{"identifier":"com.primogin.readest"}'
+            --config "{\"identifier\":\"com.primogin.readest\",\"version\":\"$PM_VERSION\"}"
           ipa=$(ls src-tauri/gen/apple/build/arm64/*.ipa | head -1)
           ls -l "$ipa"
           mkdir -p "$RUNNER_TEMP/check"
@@ -116,6 +117,7 @@ jobs:
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist"
           /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$app/Info.plist" || true
           /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$app/Info.plist" || true
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Info.plist" || true
           /usr/libexec/PlistBuddy -c "Print :BGTaskSchedulerPermittedIdentifiers" "$app/Info.plist"
           ls "$app/PlugIns" 2>/dev/null && echo "::warning::the app still carries extensions" || echo "no extensions"
           cp "$ipa" "$RUNNER_TEMP/readestPM-ios-test-unsigned.ipa"

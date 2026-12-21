@@ -143,7 +143,7 @@ export const openOpdsAudiobookSession = async (input: {
   // Otherwise the bytes come through a headered fetch first (native only).
   const streamable = canStreamOpdsAudio(auth);
 
-  // readestPM: on Android a book whose chapters can be downloaded for offline
+  // readestPM: on Android and iOS a book whose chapters can be downloaded for offline
   // listening (src/pm/audioOffline.ts) always plays through the native player,
   // which reads downloaded chapters from their files and streams the rest by
   // URL. It asks for each chapter's address as it reaches it (resolveUrl
@@ -262,6 +262,6 @@ const fileStem = (href: string): string => {
   }
 };
 
-/** readestPM: where chapters can be downloaded: the Android app. */
+/** readestPM: where chapters can be downloaded: the Android and iOS apps. */
 export const isOfflineCapable = (): boolean =>
-  isTauriAppPlatform() && getOSPlatform() === 'android';
+  isTauriAppPlatform() && ['android', 'ios'].includes(getOSPlatform());

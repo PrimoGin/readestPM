@@ -22,6 +22,7 @@ import { type BookText, openBookText } from './bookText';
 import { playableVoice, readerOf, useBookVoices, voiceForBook } from './bookVoices';
 import { ChapterField } from './ChapterField';
 import { type ExportChapter, loadSpeeds, useExportQueue } from './exportQueue';
+import { filesPlace } from './filesPlace';
 import { useLookStore } from './lookStore';
 import { paceOf, sayDuration, timeLabels, wordsOf } from './timeLeft';
 import { BigButton, CheckMark, Choices, SwitchRow } from './ui';
@@ -570,7 +571,7 @@ const ExportPanel: React.FC<{
               : _('Saved as')}
           </small>
           <b className='block truncate'>{files[0].fileName}</b>
-          <small className='block truncate'>{`Music/readestPM/${safeName(bookTitle)}`}</small>
+          <small className='block truncate'>{filesPlace(`readestPM/${safeName(bookTitle)}`)}</small>
         </div>
       )}
       {chosen.length > 0 && voice && (

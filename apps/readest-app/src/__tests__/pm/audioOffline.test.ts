@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const downloads: string[] = [];
-const music: { id: number; name: string; book: string; size: number }[] = [];
+const music: { id: number; name: string; book: string; size: number; path?: string }[] = [];
 const saved: { srcPath: string; fileName: string; folder: string }[] = [];
 
 vi.mock('@/libs/storage', () => ({
@@ -85,6 +85,18 @@ describe('offline chapters', () => {
     expect([...done]).toEqual([1]);
     expect(offlinePath('h', 1)).toBe('/storage/emulated/0/Music/readestPM/Sách nói/Book/002.ogg');
     expect(offlinePath('h', 0)).toBeNull();
+  });
+
+  it('plays a chapter from the path the phone gives, as on iOS', async () => {
+    music.push({
+      id: 9,
+      name: '001.mp3',
+      book: '',
+      size: 1,
+      path: '/Documents/Sách nói/Book/001.mp3',
+    });
+    await loadOffline('h', 'Book', tracks);
+    expect(offlinePath('h', 0)).toBe('/Documents/Sách nói/Book/001.mp3');
   });
 
   it('downloads chapters in turn into Music, skipping ones already there', async () => {

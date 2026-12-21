@@ -165,7 +165,7 @@ const SettingsTab: React.FC = () => {
           }
           onClick={() => setPage('names')}
         />
-        {appService?.isAndroidApp && (
+        {(appService?.isAndroidApp || appService?.isIOSApp) && (
           <LinkRow
             title={_('Storage Space')}
             detail={_('See what takes room and delete what you don’t need')}

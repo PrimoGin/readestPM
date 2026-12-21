@@ -53,7 +53,7 @@ Thứ tự anh thử: tải 1 chương → xem trong trình quản lý file → 
 - Máy làm việc của Claude không có Android SDK, nên Kotlin chỉ biên dịch trên CI.
 - `gh` chỉ dùng REST (GraphQL bị chặn).
 
-## iOS: tìm hiểu cách đưa readestPM lên iPhone (21/12/2026, chưa làm gì, chờ anh chọn)
+## iOS: đưa readestPM lên iPhone (21/12/2026, bản thử `test-ios` anh đã cài, đang mang thêm phần của bản Android)
 
 Anh Sơn hỏi 21/12 09:48. Anh không có Mac (dùng Windows), có iPhone/iPad (chưa rõ đời máy và bản iOS). Chỉ tìm hiểu, chưa code, chưa build, chưa tạo tài khoản hay mua gì.
 
@@ -133,6 +133,38 @@ Nguồn: developer.apple.com/support/enrollment (phí 99 USD/năm); developer.ap
 - **21/12 12:19 anh chọn cách 2:** `ios-engines.sh` lấy ONNX Runtime 1.22.0 từ Hugging Face `csukuangfj/ios-onnxruntime` (thư mục `1.22.0/onnxruntime.xcframework/ios-arm64`, bản dựng của tác giả sherpa-onnx), đối chiếu SHA-256 từng file với số Hugging Face công bố và in ra log, rồi nối thư viện tĩnh thành dylib như trước.
 - Lần 4–5 (run 50734407807, 50735440685): tải và khớp SHA-256 (`onnxruntime.a` 18540ae1…86e6), nhưng nối hỏng vì bản này gọi các hàm KleidiAI (`kai_*`, MLAS bật USE_KLEIDIAI) mà không kèm thư viện. Sửa: nối từ `OrtGetApiBase` (`-Wl,-u`, không `-force_load`) và tự build KleidiAI v1.4.0 (bản ONNX Runtime 1.22.0 ghim trong `cmake/deps.txt`) từ bản phát hành của ARM trên GitHub, kiểm SHA-1 22d3b57b…0244, ghép `libkleidiai.a` khi nối.
 - Lần 6 (run 50736443643) hỏng vì em đẩy nhầm (commit KleidiAI nằm lại trên `test/ios` cũ). **Lần 7 thành công (run 50737319707, `test/ios` 5a9d806):** pre-release `test-ios`, asset 914320883, 45.469.450 B. KleidiAI SHA-1 OK; trong ipa có đủ `audiocpp` (5,5 MB), `zerotts` (1,4 MB), `onnxruntime` (24,4 MB, phụ thuộc Foundation, CoreML, Accelerate, libc++, libz, libobjc). Chưa chạy thử trên máy thật.
+
+**21/12 22:48 anh cài bản `test-ios` (run 50737319707): "về cơ bản là ok". Anh nhờ mang những gì bản Android có sang (manga vẫn bỏ). Code xong 21/12, CHƯA build, trên `feat/manga`:**
+- Đã rà các chỗ chỉ bật cho Android (`isAndroidApp`, `getOSPlatform() === 'android'`).
+- **Đã mang sang:**
+  - Giới thiệu (About) của readestPM thay cho About của Readest 0.12.26 (`AboutWindow.tsx`, cờ `isPM`). Phiên bản iOS lấy `PM_VERSION`: app hiện "1.4.9-ios (0)". `test-ios.yml` truyền thêm `"version"` vào `--config` (Cài đặt › iPhone Storage hiện 1.4.9) và in `CFBundleShortVersionString` ra log.
+  - Trang Dung lượng (Storage) hiện trên iOS (`SettingsTab.tsx`).
+  - Tải chương sách nói để nghe không cần mạng, mục "Đã tải" trong tab Của tôi: `isOfflineCapable()` gồm iOS.
+    - Hệ quả: sách nói online (archive.org) trên iOS luôn phát qua trình phát gốc (AVPlayer trong `NativeTTSPlugin.swift`, phát cả URL http lẫn file). Cần thử nghe online trước.
+  - Bốn lệnh mà Android làm bằng MediaStore nay có bản iOS trong Swift: `list_music_files`, `delete_music_files`, `save_audio_to_music`, `clear_web_cache`.
+    - Code ở `ios/Sources/PmFiles.swift` và `NativeBridgePlugin.swift`; làm việc trên thư mục Documents (app Tệp › readestPM).
+    - id của file là FNV-1a 53 bit của đường dẫn dưới Documents, nên id giữ nguyên giữa các lần liệt kê. Xoá file xong thì xoá luôn thư mục sách nếu trống.
+    - Lệnh liệt kê trả thêm `path` (Rust `MusicFile.path`, chỉ có trên iOS), để `offlinePath()` phát file chương từ đúng chỗ.
+    - `clear_web_cache` xoá cache của WKWebView, giữ cookie.
+  - Bỏ lớp `readestPM` thừa trên iOS: app Tệp đã gọi thư mục Documents của app là readestPM. File MP3 xuất ra nằm ở Documents/<sách>, chương sách nói ở Documents/Sách nói/<sách> (`ios_folder()` trong `export_queue.rs` và `PmFiles.folder()`).
+    - File MP3 anh lỡ xuất bằng bản test trước nằm ở readestPM/readestPM/…; app Tệp vẫn thấy, trang Dung lượng thì không.
+  - Chữ chỉ chỗ để file: `pm/filesPlace.ts` trả "Music/readestPM/…" trên Android, "Files › readestPM › …" trên iOS. Dùng ở QueueList, ExportPanel, MyAudiobooks, StoragePage; ba chuỗi tiếng Việt đổi khoá sang `{{place}}`.
+- **Không làm trên iOS:**
+  - "Chạy nền" (pin Android).
+  - Nhật ký khởi động.
+  - Thẻ cập nhật và "Tìm bản mới": ipa cài ngoài không tự cập nhật được, phải cài lại bằng Sideloadly.
+  - Màn chào gốc và chọn app (manga).
+  - BootColor, HighRefresh.
+  - Tải truyện chữ chạy nền (`novel_fetch.rs`): trên iOS vẫn nhập được truyện chữ, nhưng chỉ tải khi app mở (giữ màn hình sáng), như bản web.
+  - Bộ chọn kiểu readestPM (`ThemedPickers`): iOS giữ bánh xe chọn của hệ thống.
+- **Chờ anh chọn:**
+  - Đổi icon app trên iPhone: cần thêm bộ icon thay thế (`CFBundleAlternateIcons`) và Swift `setAlternateIconName`, iOS hiện một hộp báo mỗi lần đổi.
+  - Giao diện mặc định tiếng Việt: hiện app theo ngôn ngữ máy, iPhone anh để tiếng Anh. Có thể đổi ngay trong app ở Settings › Language.
+- Kiểm tra:
+  - Test mới `files-place.test.ts` và thêm một ca trong `audioOffline.test.ts` đều qua. Test của `ios_folder` chạy riêng bằng rustc cũng qua.
+  - `format:check`, `lint` và `tsc` đều sạch.
+  - 5 file test trong `__tests__/pm` hỏng sẵn trong sandbox vì thiếu biến môi trường base64; trước khi sửa cũng hỏng như vậy.
+  - Swift chưa biên dịch được ở sandbox: lần build tới sẽ là lần biên dịch đầu.
 
 **21/12 11:13 chạy nền trên iOS (đã tìm hiểu, chờ anh chọn, chưa code):**
 - Đọc trực tiếp: app có chế độ nền "audio" (Info-ios.plist), đang phát tiếng thì iOS không tạm dừng app, nên đọc tiếp khi khoá máy. iOS có giới hạn CPU cho app chạy nền nhưng Apple không công bố con số (diễn đàn Apple, thread 729442), giọng offline tốn CPU nên phải thử thật.

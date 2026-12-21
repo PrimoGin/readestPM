@@ -159,12 +159,16 @@ impl<R: Runtime> Studio for AppStudio<R> {
 }
 
 /// `folder` as the export screen gives it ("readestPM/<book>"), kept inside
-/// Documents whatever it says.
+/// Documents whatever it says. The Files app already shows Documents as the
+/// app's own readestPM folder, so the leading "readestPM" is left out.
 #[cfg(any(target_os = "ios", test))]
 fn ios_folder(documents: &Path, folder: &str) -> PathBuf {
     let mut dir = documents.to_path_buf();
-    for part in folder.split(['/', '\\']) {
-        if !part.is_empty() && part != "." && part != ".." {
+    let parts = folder
+        .split(['/', '\\'])
+        .filter(|part| !part.is_empty() && *part != "." && *part != "..");
+    for (i, part) in parts.enumerate() {
+        if !(i == 0 && part == "readestPM") {
             dir.push(part);
         }
     }
@@ -265,7 +269,11 @@ mod tests {
         let documents = Path::new("/docs");
         assert_eq!(
             ios_folder(documents, "readestPM/Sách"),
-            Path::new("/docs/readestPM/Sách")
+            Path::new("/docs/Sách")
+        );
+        assert_eq!(
+            ios_folder(documents, "a/readestPM"),
+            Path::new("/docs/a/readestPM")
         );
         assert_eq!(ios_folder(documents, "../a/./b"), Path::new("/docs/a/b"));
     }
