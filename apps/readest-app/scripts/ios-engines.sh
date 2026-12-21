@@ -70,8 +70,7 @@ wrap zerotts "$out/libzerotts.dylib"
 # the SHA-256 that Hugging Face lists for it, and the sums are printed.
 # The static library is linked here into a dylib that keeps only
 # OrtGetApiBase visible, for ort to load at run time. Only the parts that
-# OrtGetApiBase reaches are linked: this copy lacks KleidiAI's kernels, which
-# a whole-archive link (-force_load) asks for.
+# OrtGetApiBase reaches are linked.
 hf_repo=csukuangfj/ios-onnxruntime
 fetch_onnxruntime() {
   local dir="$ort/onnxruntime.xcframework/ios-arm64"
@@ -99,8 +98,33 @@ LIST
   done < "$out/ort/files.txt"
 }
 
+# That ONNX Runtime calls KleidiAI's kernels (MLAS, USE_KLEIDIAI) without
+# carrying them: build the version ONNX Runtime 1.22.0 pins in cmake/deps.txt,
+# from ARM's own release, checked against the SHA-1 written there.
+kai_version=1.4.0
+kai_sha1=22d3b57b54a61c194ab256ff11b0353a3b220244
+build_kleidiai() {
+  local tar="$out/kleidiai-$kai_version.tar.gz"
+  curl -fsSL --retry 3 -o "$tar" \
+    "https://github.com/ARM-software/kleidiai/archive/refs/tags/v$kai_version.tar.gz" || return 1
+  echo "$kai_sha1  $tar" | shasum -a 1 -c - || return 1
+  rm -rf "$out/kleidiai-src" && mkdir -p "$out/kleidiai-src"
+  tar xzf "$tar" -C "$out/kleidiai-src" --strip-components 1
+  cmake -S "$out/kleidiai-src" -B "$out/build-kleidiai" -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_SYSTEM_NAME=iOS \
+    -DCMAKE_OSX_SYSROOT=iphoneos \
+    -DCMAKE_OSX_ARCHITECTURES=arm64 \
+    -DCMAKE_OSX_DEPLOYMENT_TARGET="$min" \
+    -DKLEIDIAI_BUILD_TESTS=OFF \
+    -DKLEIDIAI_BUILD_BENCHMARK=OFF || return 1
+  cmake --build "$out/build-kleidiai" --target kleidiai || return 1
+}
+
 if [ ! -f "$out/libonnxruntime.dylib" ]; then
-  if fetch_onnxruntime; then
+  if fetch_onnxruntime && build_kleidiai; then
+    kai=$(find "$out/build-kleidiai" -name 'libkleidiai.a' | head -1)
+    [ -n "$kai" ] || { echo "no libkleidiai.a" >&2; exit 1; }
     bin=$(find "$out/ort" -type f \( -name '*.a' -o -name onnxruntime \) -size +1M | head -1)
     [ -n "$bin" ] || { find "$out/ort"; echo "no ONNX Runtime library in $hf_repo/$ort" >&2; exit 1; }
     file "$bin"
@@ -109,7 +133,7 @@ if [ ! -f "$out/libonnxruntime.dylib" ]; then
     else
       xcrun -sdk iphoneos clang++ -arch arm64 -miphoneos-version-min="$min" -dynamiclib \
         -o "$out/libonnxruntime.dylib" \
-        -Wl,-u,_OrtGetApiBase "$bin" -Wl,-exported_symbol,_OrtGetApiBase -Wl,-dead_strip \
+        -Wl,-u,_OrtGetApiBase "$bin" "$kai" -Wl,-exported_symbol,_OrtGetApiBase -Wl,-dead_strip \
         -framework Foundation -framework CoreML -framework Accelerate -lc++ -lz
     fi
   else
