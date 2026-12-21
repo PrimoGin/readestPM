@@ -44,6 +44,7 @@ Thứ tự anh thử: tải 1 chương → xem trong trình quản lý file → 
 
 **Việc còn treo:**
 - Tab cá nhân kiểu Melo: đã có mô phỏng, chờ anh chọn (mục 8).
+- Đưa readestPM lên iOS: đã tìm hiểu 21/12, chờ anh chọn (mục "iOS" ngay dưới).
 - Các mục 1–7 trong "Việc còn mở" bên dưới: thử tải chương manga, gộp manga vào bản chính thức 1.5.0 (chỉ khi anh nói), icon, truyện Hàn, dọn tag/nhánh, .hap.
 
 **Ghi nhớ khi làm tiếp:**
@@ -51,6 +52,51 @@ Thứ tự anh thử: tải 1 chương → xem trong trình quản lý file → 
 - Đẩy code để hook husky pre-push chạy (khoảng 8 phút, `VITEST_MAX_WORKERS=2`, `CI=1`). Không bỏ qua hook.
 - Máy làm việc của Claude không có Android SDK, nên Kotlin chỉ biên dịch trên CI.
 - `gh` chỉ dùng REST (GraphQL bị chặn).
+
+## iOS: tìm hiểu cách đưa readestPM lên iPhone (21/12/2026, chưa làm gì, chờ anh chọn)
+
+Anh Sơn hỏi 21/12 09:48. Anh không có Mac (dùng Windows), có iPhone/iPad (chưa rõ đời máy và bản iOS). Chỉ tìm hiểu, chưa code, chưa build, chưa tạo tài khoản hay mua gì.
+
+**1. Phần nào mang sang iOS được**
+
+| Phần | Trên iOS | Ghi chú |
+|---|---|---|
+| Giao diện web (Next.js), đọc EPUB/PDF, thư viện, OPDS, phần lớn sách nói archive.org | Gần như nguyên | Readest gốc có sẵn iOS: repo vẫn còn `src-tauri/gen/apple` (dự án Xcode `Readest_iOS`, `ReadestWidget`, `ShareExtension`, `project.yml`) và thư mục `ios/` (Swift) trong `tauri-plugin-native-tts`, `tauri-plugin-native-bridge`. Phần Swift này là của bản gốc lúc tách nhánh, chưa ai thử với các thay đổi của readestPM. |
+| Giọng Việt offline (`crates/vieneu-tts`, Rust) | Mang được nhưng phải làm lại phần nạp thư viện | 3 bộ máy nạp thư viện động bằng `libloading`: `libaudiocpp.so` (Turbo), `libonnxruntime.so` (Nhẹ), `libzerotts.so` (ZeroTTS); `is_supported()` trong `service.rs` chỉ đúng với Android arm64. Trên iOS phải build audio.cpp và zerotts thành framework nhúng trong app (ký cùng app) hoặc liên kết tĩnh; onnxruntime có bản iOS chính thức (xcframework, CocoaPods `onnxruntime-c` / Swift Package). iOS cấm chạy mã tải về sau khi cài, nên thư viện phải nằm sẵn trong app; giọng (dữ liệu) vẫn tải về được. Cần kiểm chip của máy anh có dotprod/fp16 (Turbo đòi). |
+| Xuất MP3 (`export_queue.rs`, mp3lame) | Mang được, phải lo chạy nền | iOS tạm dừng app vài giây sau khi rời màn hình. Cách giữ chạy giống bản Android (âm thanh nền Mưa/Sóng biển, chế độ nền "audio"). Không có thư mục Music công khai: lưu vào thư mục app và cho hiện trong app Tệp (`UIFileSharingEnabled`, `LSSupportsOpeningDocumentsInPlace`). |
+| Phần Kotlin riêng của readestPM | Phải viết lại bằng Swift | Trình phát gốc sách nói `NativeAudiobookClock` (`NativeTTSPlugin.kt`, dùng AVPlayer bên iOS), lưu/liệt kê/xoá tệp trong Music (`save_audio_to_music`, `list_music_files`, `delete_music_files` trong `NativeBridgePlugin.kt`), `Hush.kt` (âm thanh nền), màn chào gốc `NativeWelcome.kt` + `WelcomeView.kt`, `BootColor.kt`, `StartupTimes.kt`. `HighRefresh.kt` không cần (iOS chỉ cần khoá `CADisableMinimumFrameDurationOnPhone` cho 120 Hz). Bước đầu có thể dùng trình phát web và màn chào web (`AppChooser`) cho nhanh. |
+| Manga readestPMG (Mihon) | Không mang được | Mihon viết bằng Kotlin cho Android, extension cũng là APK Android. Thay thế: **Aidoku** (mã nguồn mở GPLv3, Swift, nguồn truyện dạng WASM; cài bằng ipa trên GitHub, AltStore/SideStore, TestFlight qua Discord của họ; có sẵn kết nối Komga, Kavita, Suwayomi). Muốn dùng lại đúng extension Mihon: chạy **Suwayomi-Server** trên NAS OMV của anh (Suwayomi chạy extension Tachiyomi/Mihon) rồi đọc bằng Aidoku trên iPhone. Trên iOS bỏ màn chọn readestPM/readestPMG. |
+
+**2. Build khi không có Mac**
+
+- GitHub Actions có máy macOS; repo `readestPM` công khai nên chạy máy chuẩn không mất tiền (docs.github.com: "GitHub Actions usage is free for standard GitHub-hosted runners in public repositories").
+- Workflow mới (chưa viết): cài Rust target `aarch64-apple-ios`, pnpm build, `tauri ios build` hoặc `xcodebuild` với `CODE_SIGNING_ALLOWED=NO`, gói `Payload/*.app` thành `.ipa` không ký, đăng lên release (như tag `test`). Ký lại do công cụ trên Windows/iPhone làm (mục 3).
+- Khó nhất khi không có Mac: không có Xcode để xem log. Dựa vào nhật ký trong app (như Nhật ký khởi động) và log của Actions.
+
+**3. Các cách ký và cài lên iPhone ở Việt Nam**
+
+| Cách | Chi phí | Giới hạn | Rủi ro |
+|---|---|---|---|
+| Apple ID miễn phí + **Sideloadly** (Windows, cắm cáp) | 0 đ | App hết hạn sau 7 ngày, phải ký lại; tối đa 3 app ký kiểu này trên máy; 10 App ID/tuần; không có App Groups, push, iCloud nên phải bỏ Widget và Share Extension. | Thấp. Nên dùng Apple ID phụ vì phải nhập mật khẩu Apple ID vào công cụ bên thứ ba. |
+| Apple ID miễn phí + **SideStore** | 0 đ | Như trên, SideStore chiếm 1 trong 3 chỗ. Cài lần đầu cần máy tính (Windows: iTunes + iloader, cáp), sau đó tự gia hạn trên iPhone qua LocalDevVPN. Cần iOS 15 trở lên. | Thấp; thỉnh thoảng hỏng khi Apple đổi cách cấp chứng chỉ. |
+| AltStore cổ điển | 0 đ | Như trên nhưng gia hạn cần AltServer chạy trên máy tính cùng Wi-Fi. | Thấp. Kém tiện hơn SideStore. |
+| **Apple Developer Program** cá nhân | 99 USD/năm (có thể hiện theo tiền địa phương), gia hạn tự động | App sống 1 năm (ad-hoc, đăng mã máy, tối đa 100 máy/năm) hoặc qua **TestFlight** (mỗi bản dùng 90 ngày, cài và cập nhật bằng app TestFlight, không cần cáp). Giữ được Widget, Share Extension. Không bắt buộc lên App Store. | Đăng ký bằng tên thật, thẻ chính chủ. Có người ở Việt Nam bị kẹt khi đăng ký cá nhân (diễn đàn Apple, 8/2026), nên có thể mất 99 USD chờ đợi lâu. |
+| Lên App Store | 99 USD/năm | Phải qua duyệt. | Dễ bị từ chối vì gần giống Readest gốc đã có trên App Store. Không khuyên. |
+| Chứng chỉ mua lại / ký thuê (enterprise) | Rẻ | | Apple hay thu hồi, app ngừng mở bất cứ lúc nào. Không khuyên. |
+| Cửa hàng ngoài App Store (EU), TrollStore | | EU: chỉ áp dụng ở EU. TrollStore: chỉ một số bản iOS cũ (đến 17.0). | Không dùng được với máy anh. |
+
+Nguồn: developer.apple.com/support/enrollment (phí 99 USD/năm); developer.apple.com/support/compare-memberships (tài khoản miễn phí: 3 máy, 10 App ID, 3 app/máy, 7 ngày; TestFlight cần thành viên); gigazine.net 28/06/2026 (SideStore: iOS 15+, 3 app gồm SideStore, 10 lần cài/tuần, cài lần đầu bằng iloader trên Windows); developer.apple.com/forums/thread/842825 (đăng ký cá nhân ở Việt Nam bị chặn, 20/08/2026); README của Aidoku.
+
+**4. Công sức theo bước (ước chừng, chưa làm)**
+
+0. Thử đường ống: Actions build Readest (như hiện có trên `feat/manga`, đổi tên gói, bỏ Widget/Share) ra `.ipa` không ký; anh cài bằng Sideloadly với Apple ID phụ. Nhỏ. Cho biết ngay build iOS có chạy không, máy anh có cài được không.
+1. Bản iOS đọc sách + sách nói online (phần web), dùng giọng đọc của iOS. Nhỏ đến vừa.
+2. Giọng Việt offline: build 3 bộ máy cho iOS, sửa `service.rs`/`nano.rs`/`zero.rs`/`ffi.rs` để nạp thư viện nhúng. Vừa đến lớn, rủi ro nhất (bộ nhớ máy, tốc độ trên chip Apple).
+3. Xuất MP3 chạy nền + lưu vào app Tệp. Vừa.
+4. Trình phát gốc sách nói, tải chương offline, tab Của tôi bằng Swift. Vừa.
+- Manga: không làm trong app; dùng Aidoku (và Suwayomi trên NAS nếu muốn extension Mihon).
+
+**Đề xuất của em:** làm bước 0 với Apple ID miễn phí + Sideloadly (0 đồng). Chạy được thì làm bước 1 rồi 2. Chỉ khi anh dùng iPhone hằng ngày mà chán ký lại mỗi 7 ngày thì mới cân nhắc 99 USD/năm để dùng TestFlight. Cần anh cho biết: đời iPhone/iPad và bản iOS; có Apple ID phụ để ký không.
 
 ## Bắt đầu ở đây (19/12/2026)
 
