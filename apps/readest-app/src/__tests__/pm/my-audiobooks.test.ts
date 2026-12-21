@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { makeOpdsAudioFilePath } from '@/services/opds/audiobook';
 import type { Book } from '@/types/book';
-import { chapterAt, downloadedRows, listeningNow, megabytes } from '@/pm/myAudiobooks';
+import { chapterAt, downloadedRows, listeningNow, megabytes } from '@/pm/myAudiobookRows';
 import { isFavorite, resetFavoritesCache, toggleFavorite, useFavorites } from '@/pm/audioFavorites';
 
 // readestPM: the "Mine" tab of the online audiobooks dialog.

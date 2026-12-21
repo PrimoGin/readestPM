@@ -45,7 +45,7 @@ import { markArchiveCoverDone } from './archiveCoverRefresh';
 import { downloadChapters, ensureOffline, loadOffline, useOffline } from './audioOffline';
 import { toggleFavorite, useFavorites } from './audioFavorites';
 import MyAudiobooks from './MyAudiobooks';
-import { chapterAt } from './myAudiobooks';
+import { chapterAt } from './myAudiobookRows';
 import './pm.css';
 
 const getJson = async (url: string): Promise<unknown> => {

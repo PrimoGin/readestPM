@@ -10,7 +10,7 @@ import { useLibraryStore } from '@/store/libraryStore';
 import type { Book } from '@/types/book';
 import { type DownloadedBook, listDownloadedBooks, OFFLINE_ROOT } from './audioOffline';
 import { type FavoriteAudiobook, toggleFavorite, useFavorites } from './audioFavorites';
-import { downloadedRows, listeningNow, megabytes } from './myAudiobooks';
+import { downloadedRows, listeningNow, megabytes } from './myAudiobookRows';
 import { sayTimeSpent } from './timeLeft';
 
 interface Props {
