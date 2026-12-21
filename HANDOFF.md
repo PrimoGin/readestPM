@@ -10,20 +10,26 @@ Tóm tắt để phiên mới bắt tay ngay. Chi tiết từng bước nằm tr
 - `feat/manga` @ 5d1c200, `wip-1.4` @ d297c31; cả hai đã đẩy, bộ kiểm tra đầy đủ qua (19.467 bài).
 - `test/manga` @ d106a4e: đây là bản thử đang có trên pre-release `test` (run 50622889017, phát hành 20/12 19:24, asset 910560240).
 
-**Đã làm trên `feat/manga` nhưng CHƯA build:** 4 commit 05c9654, f4e72a2, f898917 (cộng các commit HANDOFF). Anh dặn gom tất cả vào **một** lần build.
+**Đã làm trên `feat/manga` nhưng CHƯA build:** các commit 05c9654, f4e72a2, f898917, a6256b0 (cộng các commit HANDOFF). Anh dặn gom tất cả vào **một** lần build.
 1. **Chọn chương trong trình phát:**
    - `openOpdsAudiobook.ts` dựng mỗi tệp thành một chương (`opdsTrackChapters`), nên trình phát hiện nút "Chương".
    - `PlayerView.tsx`: danh sách chương đánh số, hiện 2 dòng, tự cuộn tới chương đang nghe.
-2. **Bìa archive.org nét hơn:** lấy ảnh người đăng tải lên (lớn nhất ≤5 MB, `ArchiveBook.image` trong `archive.ts`), không dùng `services/img` nữa. Chỉ áp dụng cho sách thêm mới.
+2. **Bìa archive.org nét hơn:** lấy ảnh người đăng tải lên (lớn nhất ≤5 MB, `ArchiveBook.image` trong `archive.ts`), không dùng `services/img` nữa. Sách thêm trước đó được đổi tự động (mục 7 dưới).
 3. **Tải chương nghe offline** (anh chọn: chỉ trong trình phát, có nút "Tải 5 chương tiếp theo", không tải ngầm, lưu ra thư mục công khai):
    - `src/pm/audioOffline.ts`: tải về Cache `pm-audio/<hash>-<n>.part`, rồi `save_audio_to_music` lưu vào `Music/readestPM/Sách nói/<tên sách>/001 - <tên chương>.mp3`. Liệt kê và xoá bằng `list_music_files`/`delete_music_files`. Số ở đầu tên tệp cho biết là chương nào.
    - `src/pm/OfflineChapters.tsx`: nút ⬇ / % / ⏱ / ✓ cạnh mỗi chương; xoá có hỏi trước.
-   - Phát: sách có chương đã tải **lúc mở trình phát** thì chạy bằng trình phát gốc Android (`NativeAudiobookClock`). Trình phát này đọc tệp theo đường dẫn `/storage/emulated/0/Music/...` và phát online các chương còn lại. Chương tải trong lúc đang nghe chỉ phát từ máy sau khi mở lại sách.
+   - Phát: sách có chương đã tải **lúc mở trình phát** thì chạy bằng trình phát gốc Android (`NativeAudiobookClock`). Trình phát này đọc tệp theo đường dẫn `/storage/emulated/0/Music/...` và phát online các chương còn lại. Chương tải trong lúc đang nghe chỉ phát từ máy sau khi mở lại sách (đã sửa 21/12, xem mục 6 dưới).
    - Chỉ bật trên Android, chỉ với nguồn không cần đăng nhập.
 4. **Cài đặt › Bộ nhớ:**
    - Nhóm mới "Chương sách nói đã tải" (`storage.ts` nhóm `chapters`), tách khỏi "MP3 đã xuất".
    - Đo nhanh hơn: Cache/Temp trước đi qua readDir viết bằng JS, mỗi tệp một lần gọi (>10 s trong video của anh). Nay đọc theo đường dẫn đầy đủ, chạy WalkDir của Rust trong 1 lần gọi.
 5. Có sẵn từ trước, cũng chưa build: sách từng xoá khỏi Thư viện mà nghe lại thì được thêm lại; nút "Lưu vào Tủ sách" — hai mục này **đã** có trong bản d106a4e.
+
+**21/12 07:20 anh chọn tiếp (gom vào cùng lần build, chưa build):**
+6. **Chương vừa tải phát offline ngay** (a6256b0 trên `feat/manga`): trên Android, sách nói OPDS không cần đăng nhập (như archive.org) **luôn** chạy bằng trình phát gốc (`NativeAudiobookClock`), kể cả khi chưa tải chương nào. Trình phát hỏi địa chỉ từng chương lúc nạp chương đó (`resolveUrl` gọi `offlinePath` mỗi lần), nên chương vừa tải xong được phát từ máy khi tới lượt (hoặc khi bấm vào nó), không phải thoát ra mở lại. Hệ quả: phát online archive.org trên Android giờ **luôn** đi qua trình phát gốc, không còn trình phát của trang; nếu trình phát gốc không phát được online thì mọi sách nói archive.org trên Android hỏng (cách lùi: trả `nativeClock` về `offline.size > 0`). Test: `src/__tests__/pm/offline-chapter-plays-now.test.ts`.
+7. **Bìa nét cho sách nói archive.org đã thêm trước** (a6256b0): không cần nút. `src/pm/archiveCoverRefresh.ts`: 20 s sau khi tủ sách nạp (`PmShell.tsx`, `COVER_REFRESH_DELAY`), lần lượt từng sách archive.org chưa xét: đọc metadata, có ảnh người đăng thì `applyOPDSCover` (bìa mới, `coverHash` mới nên ảnh thu nhỏ làm lại), không có ảnh thì giữ bìa cũ. Mỗi sách chỉ xét một lần (localStorage `pmArchiveCoversDone`); sách thêm mới từ hộp thoại được đánh dấu luôn (`markArchiveCoverDone` trong `addToLibrary`). Không vào được archive.org thì dừng, lần mở app sau thử lại. Test: `src/__tests__/pm/archive-cover-refresh.test.ts`.
+8. **Tab cá nhân kiểu Melo:** chỉ mới vẽ mô phỏng (`/mnt/project-files/readestpm-giao-dien/tab-ca-nhan-melo.png`): tab "Khám phá | Của tôi" trong hộp thoại Sách nói online; "Của tôi" có Đang nghe dở (thẻ cuộn ngang, chương, thời gian còn lại, thanh tiến độ, nút phát), Đã tải về máy (số chương đã tải/tổng, dung lượng, mở trang sách), Yêu thích (lưới bìa có ♥); trang sách thêm nút ♥ Yêu thích cạnh "Trong Tủ sách" và "Tải 5 chương". Chưa code, chờ anh chọn.
+9. **Anh bỏ (21/12):** gộp 2 cài đặt ở Hàng chờ thành "Khi tắt màn hình" — không làm nữa; đổi bộ icon cho đồng bộ — không làm nữa.
 
 **Khi anh nói "build":** làm đúng quy trình 1 lần đẩy (mục "Cách build" bên dưới, ghi chú 20/12 14:54).
 
@@ -36,7 +42,7 @@ Tóm tắt để phiên mới bắt tay ngay. Chi tiết từng bước nằm tr
 Thứ tự anh thử: tải 1 chương → xem trong trình quản lý file → thoát rồi mở lại sách → tắt mạng → nghe chương đó.
 
 **Việc còn treo:**
-- Tab cá nhân kiểu Melo: chưa làm, chưa chốt.
+- Tab cá nhân kiểu Melo: đã có mô phỏng, chờ anh chọn (mục 8).
 - Các mục 1–7 trong "Việc còn mở" bên dưới: thử tải chương manga, gộp manga vào bản chính thức 1.5.0 (chỉ khi anh nói), icon, truyện Hàn, dọn tag/nhánh, .hap.
 
 **Ghi nhớ khi làm tiếp:**
@@ -123,8 +129,8 @@ Phần manga không chép mã Mihon vào repo: `apps/readest-app/src-tauri/manga
 2. **Chưa thử trên máy trong bản gộp:** đọc giọng trực tiếp và xuất MP3 (bộ công cụ build đã nâng lên Gradle 9/AGP 9/Kotlin 2.5 cho phần manga, mới chỉ qua biên dịch và test); màn chào và 2 nút chuyển readestPM/readestPMG; cài và chạy extension Mihon trong app gộp; chế độ sáng/tối (lớp App của Mihon làm Application cho cả app).
 3. **Truyện Hàn dạng cuộn dài hiện bé:** đã trả lời anh, chọn kiểu đọc "Cuộc dọc" (Mihon dịch sai, đúng là Cuộn dọc) ở readestPMG > Cài đặt > Trình đọc > Kiểu đọc mặc định, hoặc chỉnh riêng từng truyện. Chưa sửa code gì.
 4. **Gộp manga vào bản chính thức (ra khoảng 1.5.0): chỉ khi anh Sơn nói.** Khi làm: gộp `feat/manga` vào `wip-1.4`, thêm vào `build-apk.yml` các bước giống `test-manga.yml` (`manga/prepare.sh`, Java 21, NDK 29), nâng `PM_VERSION`, rồi chờ "build".
-5. **Đổi bộ icon cho đồng bộ** (anh dặn 18/12, để bản sau): hỏi anh phạm vi trước (icon app, nút sách mở, nút readestPM/readestPMG, hay cả thanh icon).
-6. Chờ anh quyết: xoá 3 tag test sót; xoá 4 release `mp3-v0.12.26-*`; xoá 5 nhánh cũ (`bench/voices`, `trial/zerotts`, `trial/zerotts-audio`, `voices-notes`, `feat/export-mp3`); gộp 2 cài đặt ở Hàng chờ thành "Khi tắt màn hình"; cho `vieneu-engine.yml` chỉ chạy khi bấm tay (mục "Đề xuất tinh gọn").
+5. ~~Đổi bộ icon cho đồng bộ~~: anh bỏ ngày 21/12, không làm.
+6. Chờ anh quyết: xoá 3 tag test sót; xoá 4 release `mp3-v0.12.26-*`; xoá 5 nhánh cũ (`bench/voices`, `trial/zerotts`, `trial/zerotts-audio`, `voices-notes`, `feat/export-mp3`); ~~gộp 2 cài đặt ở Hàng chờ thành "Khi tắt màn hình"~~ (anh bỏ 21/12); cho `vieneu-engine.yml` chỉ chạy khi bấm tay (mục "Đề xuất tinh gọn").
 7. **App .hap cho HarmonyOS: đang gác lại** đến khi anh nhắc (vướng tài khoản Huawei Developer; xem "Việc còn mở" mục 3).
 
 ## Chi tiết (đọc sau mục "Bắt đầu ở đây")
