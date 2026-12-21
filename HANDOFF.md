@@ -104,6 +104,8 @@ Nguồn: developer.apple.com/support/enrollment (phí 99 USD/năm); developer.ap
 - Bản này: đọc sách, thư viện, sách nói online. Không có giọng Việt offline (`is_supported()` chỉ đúng trên Android), không xuất MP3 chạy nền, không manga (màn chọn readestPMG chỉ hiện trên Android).
 - Build: `git checkout -B test/ios feat/manga && git commit --allow-empty -m "iOS test build: <nội dung> [test-ipa]" && git push -f origin test/ios`.
 - Lần build iOS đầu (run 50714657384) hỏng: `src/pm/myAudiobooks.ts` và `src/pm/MyAudiobooks.tsx` chỉ khác hoa thường, ổ đĩa máy Mac coi là một file. Đã đổi tên thành `myAudiobookRows.ts` trên `feat/manga` (bản Android không ảnh hưởng).
+- Lần 2 (run 50715675701) hỏng ở `OnDeviceLLM.swift` của Readest gốc (`LanguageModelError` chỉ có trong SDK iOS 27): workflow chạy trên máy `xcode-27` và chọn Xcode 27 mới nhất.
+- **Lần 3 thành công (21/12 10:1x, run 50717553134, từ `feat/manga` qua `test/ios`):** pre-release `test-ios`, asset 913760843 `readestPM-ios-test-unsigned.ipa` 35.298.013 B. Đã kiểm trong ipa: bundle id com.primogin.readest, tên readestPM, iOS tối thiểu 16.4, chạy nền "audio", `UIFileSharingEnabled`, không có PlugIns (không Share/Widget), có Sentry.framework, binary arm64. Chưa chạy thử trên máy thật. Số phiên bản trong ipa vẫn là 0.12.26 của Readest gốc (chưa sửa).
 - Anh cài: tải `.ipa` từ release `test-ios` về Windows, mở Sideloadly (cần iTunes bản tải từ apple.com), cắm cáp, đăng nhập Apple ID (nên là Apple ID phụ), bấm Start; trên iPhone vào Cài đặt > Cài đặt chung > Quản lý VPN & thiết bị để tin cậy Apple ID đó, và bật Chế độ nhà phát triển (Cài đặt > Quyền riêng tư & bảo mật) khi máy hỏi.
 
 ## Bắt đầu ở đây (19/12/2026)
