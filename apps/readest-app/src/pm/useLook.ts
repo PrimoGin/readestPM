@@ -83,7 +83,7 @@ export const useLook = () => {
 
   const icon = iconBirdOf(look);
   useEffect(() => {
-    if (!appService?.isAndroidApp) return;
+    if (!appService?.isAndroidApp && !appService?.isIOSApp) return;
     setAppIcon({ name: ICONS[icon] }).catch((error) => {
       console.warn('The launcher icon did not change', error);
     });

@@ -9,7 +9,9 @@
 #     Apple ID can't sign, and each would take one of its 3 app slots;
 #   - no entitlements (Sign in with Apple, iCloud, App Groups, CarPlay,
 #     associated domains all need a paid membership);
-#   - home screen name readestPM.
+#   - home screen name readestPM;
+#   - the kingfisher and swallow home screen icons, as alternate icons
+#     (data/icons/ios), which the app picks with the bird (set_app_icon).
 set -euo pipefail
 apple=src-tauri/gen/apple
 yml=$apple/project.yml
@@ -27,6 +29,10 @@ s = s.replace("com.bilingify.readest", "com.primogin.readest")
 s, n = re.subn(r"DEVELOPMENT_TEAM: \S+", 'DEVELOPMENT_TEAM: ""', s)
 if n == 0:
     sys.exit("project.yml: no DEVELOPMENT_TEAM to clear")
+app = "        INFOPLIST_FILE: Readest_iOS/Info.plist\n"
+if s.count(app) != 1:
+    sys.exit("project.yml: the app's INFOPLIST_FILE is not where it was")
+s = s.replace(app, app + '        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Kingfisher AppIcon-Swallow"\n')
 open(p, "w").write(s)
 PY
 
@@ -49,6 +55,20 @@ for plist in src-tauri/Info-ios.plist "$apple/Readest_iOS/Info.plist"; do
   /usr/libexec/PlistBuddy -c "Delete :BGTaskSchedulerPermittedIdentifiers" "$plist" 2>/dev/null || true
   /usr/libexec/PlistBuddy -c "Add :BGTaskSchedulerPermittedIdentifiers array" "$plist"
   /usr/libexec/PlistBuddy -c "Add :BGTaskSchedulerPermittedIdentifiers:0 string com.primogin.readest.export.*" "$plist"
+done
+
+for bird in Kingfisher Swallow; do
+  set_dir="$apple/Assets.xcassets/AppIcon-$bird.appiconset"
+  mkdir -p "$set_dir"
+  cp "../../data/icons/ios/AppIcon-$bird.png" "$set_dir/icon.png"
+  cat > "$set_dir/Contents.json" <<'JSON'
+{
+  "images": [
+    { "filename": "icon.png", "idiom": "universal", "platform": "ios", "size": "1024x1024" }
+  ],
+  "info": { "author": "xcode", "version": 1 }
+}
+JSON
 done
 
 # xcodegen expands ${VAR} from this shell: FORCE_COLOR must not be set.

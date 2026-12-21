@@ -162,9 +162,10 @@ Nguồn: developer.apple.com/support/enrollment (phí 99 USD/năm); developer.ap
   - "Về readestPM" đã là trang của readestPM từ lần sửa trước (cờ `isPM`).
   - Các phần readestPM tắt hay ẩn mà không chia theo nền tảng thì iOS đã có sẵn: không gửi thống kê (`PM_SENDS_NO_USAGE`), công tắc "Tài khoản Readest" ẩn Đăng nhập, giọng trực tuyến nằm sau công tắc.
   - Biểu tượng đám mây dưới bìa sách: có trên cả Android, vì Readest Cloud vẫn bật mặc định; công tắc "Tài khoản Readest" không ẩn được nó. Chưa đổi, chờ anh.
-- **Chờ anh chọn:**
-  - Đổi icon app trên iPhone: cần thêm bộ icon thay thế (`CFBundleAlternateIcons`) và Swift `setAlternateIconName`, iOS hiện một hộp báo mỗi lần đổi.
-  - Giao diện mặc định tiếng Việt: hiện app theo ngôn ngữ máy, iPhone anh để tiếng Anh. Có thể đổi ngay trong app ở Settings › Language.
+- **21/12 23:34 anh chọn "1 và build": icon đổi theo chim trên iPhone; không làm tiếng Việt mặc định, không ẩn đám mây dưới bìa.** Đã làm:
+  - Icon: `data/icons/ios/AppIcon-Kingfisher.png`, `AppIcon-Swallow.png` (1024, nền chuyển màu và chim lấy từ icon thích ứng Android `ic_bird_*`; Bunting là icon chính `readestpm.png`).
+  - `ios-unsigned-prep.sh` tạo `AppIcon-<chim>.appiconset` trong `Assets.xcassets` và thêm `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES` vào `project.yml`. Xcode tự ghi `CFBundleAlternateIcons`; `test-ios.yml` in ra và cảnh báo nếu thiếu.
+  - Swift `set_app_icon` dùng `setAlternateIconName` (Bunting thì về icon chính); bỏ qua khi icon đã đúng, để iOS không hiện thông báo mỗi lần mở app. `useLook.ts` gọi cả trên iOS.
 - Kiểm tra:
   - Test mới `files-place.test.ts` và thêm một ca trong `audioOffline.test.ts` đều qua. Test của `ios_folder` chạy riêng bằng rustc cũng qua.
   - `format:check`, `lint` và `tsc` đều sạch.

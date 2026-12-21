@@ -90,6 +90,11 @@ class SaveAudioToMusicRequestArgs: Decodable {
   let folder: String
 }
 
+// readestPM: the home screen icon, one per bird (useLook.ts).
+class SetAppIconRequestArgs: Decodable {
+  let name: String
+}
+
 class SetScreenWakeLockRequestArgs: Decodable {
   let enabled: Bool
 }
@@ -1514,6 +1519,33 @@ class NativeBridgePlugin: Plugin {
         invoke.resolve(["success": true])
       } catch {
         invoke.resolve(["success": false, "error": error.localizedDescription])
+      }
+    }
+  }
+
+  // readestPM: the home screen icon follows the bird, as on Android. Bunting is
+  // the app's own icon; the others are alternate icons in Assets.xcassets
+  // (AppIcon-Kingfisher, AppIcon-Swallow, added by ios-unsigned-prep.sh).
+  // iOS tells the user each time it changes, so an unchanged icon is left alone.
+  @objc public func set_app_icon(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(SetAppIconRequestArgs.self) else {
+      return invoke.reject("Failed to parse arguments")
+    }
+    DispatchQueue.main.async {
+      let app = UIApplication.shared
+      guard app.supportsAlternateIcons else {
+        return invoke.reject("This iPhone does not change app icons")
+      }
+      let wanted: String? = args.name == "Bunting" ? nil : "AppIcon-\(args.name)"
+      if app.alternateIconName == wanted {
+        return invoke.resolve()
+      }
+      app.setAlternateIconName(wanted) { error in
+        if let error = error {
+          invoke.reject(error.localizedDescription)
+        } else {
+          invoke.resolve()
+        }
       }
     }
   }
