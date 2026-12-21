@@ -58,12 +58,12 @@ Tóm tắt trạng thái mới nhất. Chi tiết: mục "iOS" (ngay dưới b�
 - Kiểm tra trước khi đẩy: `pnpm -C apps/readest-app format:check`, `lint`, `tsc --noEmit`, vitest. Trong sandbox của Claude Duet ngày 21/12, 5 file test `__tests__/pm` (my-audiobooks, storage-page, pm, v11, no-usage-data) hỏng vì thiếu các biến môi trường base64 (Supabase, PostHog). Trước khi sửa cũng hỏng như vậy, nên em đẩy bằng `--no-verify`. Máy có `.env` đầy đủ thì chạy hook bình thường.
 - Không có Mac và Android SDK ở máy Claude: Swift chỉ biên dịch trên Actions (lần cuối 21/12 qua), Kotlin cũng vậy. `gh` chỉ dùng REST (GraphQL bị chặn).
 
-**22/12 06:15 anh báo (Claude chat):** tải chương manga **đã ổn, xong** (sau bản sửa đổi tên file trong 卓易通). iPhone: anh đang thử thêm, bản mới nhất trên `test-ios` anh chưa cài được. App .hap: anh xem sau (anh muốn vì .hap chạy thẳng trên HarmonyOS, không qua 卓易通). Xoá 5 nhánh cũ: đã liệt kê cho anh, chờ anh đồng ý rõ.
+**22/12 06:15 anh báo (Claude chat):** tải chương manga **đã ổn, xong** (sau bản sửa đổi tên file trong 卓易通). iPhone: anh đang thử thêm, bản mới nhất trên `test-ios` anh chưa cài được. App .hap: anh xem sau (anh muốn vì .hap chạy thẳng trên HarmonyOS, không qua 卓易通). Xoá 5 nhánh cũ (`bench/voices`, `trial/zerotts`, `trial/zerotts-audio`, `voices-notes`, `feat/export-mp3`): anh đồng ý xoá (06:45) và **tự xoá trên GitHub** (Claude không xoá được: API bị proxy chặn, còn `git push --delete` thì đừng kèm `--no-verify`). Nhánh `voices-notes` sẽ tự tạo lại nếu chạy workflow voices-release. **Giữ `wip-1.4` như cũ** (anh chốt 06:50): là bản sạch 1.4.9 để sửa gấp bản chính thức; chỉ gộp `feat/manga` vào khi anh nói ra 1.5.0.
 
 **Việc anh để sau / còn treo:**
 - Thử bản Android trên `test` và bản iPhone mới nhất (trên).
 - Manga: tải chương đã ổn (anh báo 22/12); gộp manga vào bản chính thức 1.5.0 **chỉ khi anh nói**. Nhật ký manga: mục "Đọc manga, phần readestPMG" và `/mnt/project-files/.task-notes/cmsg_01VMBx9r57UHaYegQiXXFPN5ACXykt9dUzp2DwpibU2rZJ/working-notes.md` (chỉ có trong Claude Duet).
-- Anh nói để sau (17/12): Actions thử giọng chỉ chạy tay; xoá 5 nhánh cũ (bench/voices, trial/zerotts, trial/zerotts-audio, voices-notes, feat/export-mp3), **cần anh đồng ý rõ**. Anh đã bỏ (21/12): gộp cài đặt Hàng chờ, đổi bộ icon cho đồng bộ.
+- Anh nói để sau (17/12): Actions thử giọng chỉ chạy tay. 5 nhánh cũ: anh tự xoá (22/12). Anh đã bỏ (21/12): gộp cài đặt Hàng chờ, đổi bộ icon cho đồng bộ.
 - Release test-10, 12, 13: anh tự xoá trên GitHub (Claude không xoá được release).
 - App .hap cho HarmonyOS: gác lại đến khi anh nhắc.
 - Trên Huawei, xuất MP3 khi tắt màn hình chậm khoảng 15 lần do HarmonyOS hãm 卓易通; anh chọn để vậy, xuất khi màn hình sáng.
