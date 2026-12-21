@@ -21,7 +21,8 @@ concurrency:
 jobs:
   ipa:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[test-ipa]')
-    runs-on: macos-latest
+    # OnDeviceLLM.swift (upstream) needs the iOS 27 SDK, so Xcode 27.
+    runs-on: xcode-27
     timeout-minutes: 150
     env:
       PM_VERSION: '1.4.9'
@@ -52,7 +53,11 @@ jobs:
       - name: tools
         run: |
           brew install xcodegen
+          ls -d /Applications/Xcode*.app || true
+          newest=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$newest" ] && sudo xcode-select -s "$newest"
           xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos
           xcodegen --version
 
       - name: build
