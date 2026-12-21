@@ -166,6 +166,10 @@ Nguồn: developer.apple.com/support/enrollment (phí 99 USD/năm); developer.ap
   - Icon: `data/icons/ios/AppIcon-Kingfisher.png`, `AppIcon-Swallow.png` (1024, nền chuyển màu và chim lấy từ icon thích ứng Android `ic_bird_*`; Bunting là icon chính `readestpm.png`).
   - `ios-unsigned-prep.sh` tạo `AppIcon-<chim>.appiconset` trong `Assets.xcassets` và thêm `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES` vào `project.yml`. Xcode tự ghi `CFBundleAlternateIcons`; `test-ios.yml` in ra và cảnh báo nếu thiếu.
   - Swift `set_app_icon` dùng `setAlternateIconName` (Bunting thì về icon chính); bỏ qua khi icon đã đúng, để iOS không hiện thông báo mỗi lần mở app. `useLook.ts` gọi cả trên iOS.
+  - **Build thành công (run 50848011762, `test/ios` 88822eb4b = `feat/manga` 1269c0313 + commit rỗng `[test-ipa]`):**
+    - Pre-release `test-ios` phát hành 21/12 17:16 UTC; asset 916983538, 46.004.628 B. Đây là lần đầu biên dịch Swift mới (PmFiles, set_app_icon), và đã qua.
+    - Info.plist: com.primogin.readest, readestPM, iOS 16.4, `CFBundleShortVersionString` 1.4.9, `CFBundleAlternateIcons` có AppIcon-Kingfisher và AppIcon-Swallow, không còn extension.
+    - Chờ anh cài và thử. Thử nghe sách nói online trước, vì giờ nó phát qua trình phát gốc. Sau đó thử tải chương, trang Dung lượng, đổi chim cùng icon, Về readestPM.
 - Kiểm tra:
   - Test mới `files-place.test.ts` và thêm một ca trong `audioOffline.test.ts` đều qua. Test của `ios_folder` chạy riêng bằng rustc cũng qua.
   - `format:check`, `lint` và `tsc` đều sạch.
