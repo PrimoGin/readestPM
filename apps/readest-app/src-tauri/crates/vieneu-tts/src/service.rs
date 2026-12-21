@@ -337,7 +337,10 @@ fn saved_threads(file: &Path) -> Option<usize> {
 /// Frameworks folder (test-ios.yml puts it there).
 fn library(name: &str) -> String {
     #[cfg(target_os = "ios")]
-    if let Some(app) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_path_buf)) {
+    if let Some(app) = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(Path::to_path_buf))
+    {
         return app
             .join("Frameworks")
             .join(format!("{name}.framework"))

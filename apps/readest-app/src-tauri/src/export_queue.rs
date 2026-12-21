@@ -101,7 +101,8 @@ impl<R: Runtime> Studio for AppStudio<R> {
 
     #[cfg(target_os = "ios")]
     fn publish(&self, file: &Path, name: &str, folder: &str) -> Result<(), String> {
-        let dir = ios_folder(&self.app.path().document_dir().map_err(|e| e.to_string())?, folder);
+        let documents = self.app.path().document_dir().map_err(|e| e.to_string())?;
+        let dir = ios_folder(&documents, folder);
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let dest = dir.join(name);
         // A rename when both are on the same disk, a copy otherwise.
@@ -265,7 +266,10 @@ mod tests {
     #[test]
     fn keeps_ios_files_in_documents() {
         let documents = Path::new("/docs");
-        assert_eq!(ios_folder(documents, "readestPM/Sách"), Path::new("/docs/readestPM/Sách"));
+        assert_eq!(
+            ios_folder(documents, "readestPM/Sách"),
+            Path::new("/docs/readestPM/Sách")
+        );
         assert_eq!(ios_folder(documents, "../a/./b"), Path::new("/docs/a/b"));
     }
 
