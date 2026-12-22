@@ -348,6 +348,13 @@ class WelcomeView(
             setOnClickListener { if (entered && !leaving) onChoose(choice) }
         }
 
+        // While the card fades in (alpha below 1), Android draws it into a layer
+        // of its own first; on the owner's phone that layer was drawn without
+        // the round corners, outline or clipPath alike, so the card showed square
+        // until the fade ended (1.5.1 still did). Without the layer, each part
+        // fades on its own and keeps the clip.
+        override fun hasOverlappingRendering() = false
+
         override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
             super.onSizeChanged(w, h, oldw, oldh)
             // linear-gradient(135deg, …): along the diagonal through the centre.
