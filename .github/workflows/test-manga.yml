@@ -25,7 +25,6 @@ jobs:
     env:
       PUBLISH: ${{ contains(github.event.head_commit.message, '[test-apk]') }}
       SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
-      PM_VERSION: '1.4.9'
       ONNXRUNTIME: '1.22.0'
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
     steps:
@@ -129,7 +128,9 @@ jobs:
             | sed -n 's/^readestpm-v[0-9.]*-\([0-9]*\)$/\1/p' | sort -n | tail -1)
           echo "counts as build $build"
           printf 'NEXT_PUBLIC_APP_PLATFORM=tauri\nNEXT_PUBLIC_DISABLE_UPDATER=true\n' > .env.local
-          printf 'NEXT_PUBLIC_PM_VERSION=%s\nNEXT_PUBLIC_PM_BUILD=%s\n' "$PM_VERSION-manga" "$build" >> .env.local
+          # The release's own version, so a test build shows what it is built on.
+          version=$(sed -n "s/^ *PM_VERSION: '\(.*\)'/\1/p" "$GITHUB_WORKSPACE/.github/workflows/build-apk.yml")
+          printf 'NEXT_PUBLIC_PM_VERSION=%s\nNEXT_PUBLIC_PM_BUILD=%s\n' "$version-manga" "$build" >> .env.local
 
           rm -rf src-tauri/gen/android
           pnpm tauri android init

@@ -155,7 +155,13 @@ class WelcomeView(
         }
         parts.forEach { (v, delay) ->
             v.animate().alpha(1f).translationY(0f).setDuration(500).setStartDelay(delay)
-                .setInterpolator(ease).start()
+                .setInterpolator(ease)
+                // The owner's recordings: a card showed square from its first
+                // frame until it was first drawn again (when the glows start to
+                // drift), whatever clipped it. Drawn again each frame of its
+                // entrance, it is round from the start.
+                .setUpdateListener { if (v is Card) v.invalidate() }
+                .start()
         }
         postDelayed({
             if (leaving) return@postDelayed
@@ -304,10 +310,12 @@ class WelcomeView(
             color = Color.argb(20, 255, 255, 255)
         }
         private val radius = dp(24).toFloat()
-        // The card's own round corners: the outline clip was dropped while the
-        // card faded and slid in (a layer of its own then), so it showed square
-        // until the entrance ended. The outline stays for the shadow.
-        private val corners = Path()
+        // Everything the card paints is a round rectangle with a shader, so its
+        // corners are round by their shape, not by a clip: on the owner's phone
+        // neither the outline clip nor clipPath held while the card faded in,
+        // and it showed square until the fade ended (1.5.1 and the test after).
+        // The outline stays for the shadow.
+        private val box = RectF()
         private val button = GoButton(go, if (book) 0xFF2A1F8F.toInt() else 0xFF9C2448.toInt())
         private var drift = 0f
         private var drifter: ValueAnimator? = null
@@ -348,13 +356,6 @@ class WelcomeView(
             setOnClickListener { if (entered && !leaving) onChoose(choice) }
         }
 
-        // While the card fades in (alpha below 1), Android draws it into a layer
-        // of its own first; on the owner's phone that layer was drawn without
-        // the round corners, outline or clipPath alike, so the card showed square
-        // until the fade ended (1.5.1 still did). Without the layer, each part
-        // fades on its own and keeps the clip.
-        override fun hasOverlappingRendering() = false
-
         override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
             super.onSizeChanged(w, h, oldw, oldh)
             // linear-gradient(135deg, …): along the diagonal through the centre.
@@ -365,16 +366,13 @@ class WelcomeView(
             fill.shader = LinearGradient(
                 cx - d, cy - d, cx + d, cy + d, colors, floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP,
             )
-            corners.reset()
-            corners.addRoundRect(0f, 0f, w.toFloat(), h.toFloat(), radius, radius, Path.Direction.CW)
+            box.set(0f, 0f, w.toFloat(), h.toFloat())
         }
 
         override fun onDraw(canvas: Canvas) {
             val w = width.toFloat()
             val h = height.toFloat()
-            canvas.save()
-            canvas.clipPath(corners)
-            canvas.drawRect(0f, 0f, w, h, fill)
+            canvas.drawRoundRect(box, radius, radius, fill)
             // The two glows, drifting after the entrance (pmc-drift).
             val t = drift
             blob(canvas, dp(40) + dp(30) * wave(t), dp(20) + dp(18) * wave(t), dp(118).toFloat() * (1f + 0.1f * wave(t)), blob1)
@@ -386,12 +384,11 @@ class WelcomeView(
                     intArrayOf(Color.argb((82 * glow).toInt(), 255, 255, 255), Color.TRANSPARENT),
                     floatArrayOf(0f, 0.7f), Shader.TileMode.CLAMP,
                 )
-                canvas.drawRect(0f, 0f, w, h, paint)
+                canvas.drawRoundRect(box, radius, radius, paint)
             }
             // The light from above, and the thin edge.
             paint.shader = LinearGradient(0f, 0f, 0f, h * 0.4f, Color.argb(31, 255, 255, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP)
-            canvas.drawRect(0f, 0f, w, h, paint)
-            canvas.restore()
+            canvas.drawRoundRect(box, radius, radius, paint)
             val half = rim.strokeWidth / 2
             canvas.drawRoundRect(RectF(half, half, w - half, h - half), radius, radius, rim)
         }
@@ -399,8 +396,10 @@ class WelcomeView(
         private fun wave(t: Float) = (if (t < 0.5f) t * 2 else 2 - t * 2).let { it * it * (3 - 2 * it) }
 
         private fun blob(canvas: Canvas, x: Float, y: Float, r: Float, color: Int) {
+            // The glow outside its circle is transparent (CLAMP), so the card's
+            // round rectangle can carry it.
             paint.shader = RadialGradient(x, y, r, intArrayOf(color, color, Color.TRANSPARENT), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
-            canvas.drawCircle(x, y, r, paint)
+            canvas.drawRoundRect(box, radius, radius, paint)
         }
 
         @SuppressLint("ClickableViewAccessibility")
