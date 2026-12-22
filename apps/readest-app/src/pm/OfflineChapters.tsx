@@ -75,7 +75,7 @@ export const DownloadNextButton = ({
   return (
     <button
       type='button'
-      className='btn btn-sm eink-bordered mb-2 self-start'
+      className='btn btn-sm eink-bordered'
       disabled={next.length === 0}
       onClick={() => download(next)}
     >

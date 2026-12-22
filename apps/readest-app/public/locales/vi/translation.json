@@ -3518,5 +3518,9 @@
   "Downloading, {{count}} left_other": "Đang tải, còn {{count}} chương",
   "Downloading, {{count}} left_one": "Đang tải, còn {{count}} chương",
   "Download {{count}} chapters_other": "Tải {{count}} chương",
-  "On this phone": "Đã có trên máy"
+  "On this phone": "Đã có trên máy",
+  "Downloaded on this phone": "Đã tải trên máy",
+  "Playing online": "Đang nghe online",
+  "{{count}} chapters downloaded_other": "{{count}} chương đã tải",
+  "No chapters downloaded yet. Download them in Chapters.": "Chưa có chương nào tải về máy. Tải trong mục Chương."
 }
