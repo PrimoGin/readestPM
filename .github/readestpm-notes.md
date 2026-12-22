@@ -1,3 +1,8 @@
+- 1.5.0: đọc truyện tranh (readestPMG, dựa trên Mihon) ngay trong app: màn chào chọn Đọc sách hoặc Đọc truyện, nút chuyển qua lại, giao diện và tiếng Việt theo readestPM, tải chương về máy
+- Màn chào mở ngay khi bấm app, không còn chớp đen
+- Sách nói online từ Internet Archive (archive.org, ghi rõ nguồn): tìm, gợi ý sách Việt, danh sách chương, lưu vào Tủ sách, tab Của tôi (Đang nghe dở, Đã tải, Yêu thích)
+- Trình phát sách nói: chọn chương, tải chương nghe offline vào Music/readestPM/Sách nói, nút Đã tải như playlist
+- Cài đặt › Bộ nhớ đo nhanh hơn, có dòng Chương sách nói đã tải
 - 1.4.9: mục Cho chạy nền trong Cài đặt: cho biết máy có đang làm chậm app khi tắt màn hình không, chạm để mở hộp thoại của máy
 - Lần đầu đọc sách bằng giọng nói, app hỏi cho chạy nền nếu máy chưa cho
 - Thanh icon dưới màn đọc: cùng một kiểu icon, có tên dưới mỗi icon, mục đang mở tô nền nhạt theo màu của app
