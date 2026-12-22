@@ -155,17 +155,15 @@ class WelcomeView(
         }
         parts.forEach { (v, delay) ->
             v.animate().alpha(1f).translationY(0f).setDuration(500).setStartDelay(delay)
-                .setInterpolator(ease)
-                // The owner's recordings: a card showed square from its first
-                // frame until it was first drawn again (when the glows start to
-                // drift), whatever clipped it. Drawn again each frame of its
-                // entrance, it is round from the start.
-                .setUpdateListener { if (v is Card) v.invalidate() }
-                .start()
+                .setInterpolator(ease).start()
         }
+        // The glows drift and the buttons shine from the start: on the owner's
+        // phone the cards turned round exactly when this began (1.5.1 and three
+        // test builds; redrawing them each frame did not do it), and showed
+        // square until then.
+        cards.forEach { it.settle() }
         postDelayed({
             if (leaving) return@postDelayed
-            cards.forEach { it.settle() }
             onSettled()
         }, 620L + 500L)
     }
