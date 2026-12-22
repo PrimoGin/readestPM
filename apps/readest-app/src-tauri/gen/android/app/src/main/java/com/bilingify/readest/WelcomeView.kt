@@ -350,18 +350,11 @@ class WelcomeView(
             setWillNotDraw(false)
             minimumHeight = dp(176)
             setPadding(dp(18), dp(20), dp(18), dp(20))
-            // A/B test (owner's choice, 22/12 23:01): the card is rounded the way
-            // the white buttons are, which stay round on his phone: a background
-            // drawable with a corner radius, and its outline. readestPM's has a
-            // gradient, readestPMG's a plain colour; the card draws nothing else.
-            background = (
-                if (book) GradientDrawable(GradientDrawable.Orientation.TL_BR, colors)
-                else GradientDrawable().apply { setColor(0xFFEE6A3C.toInt()) }
-            ).apply {
-                cornerRadius = radius
-                alpha = 0
-            }
             clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) =
+                    outline.setRoundRect(0, 0, view.width, view.height, radius)
+            }
             // The shadow comes once the card has faded in (appearIn).
             elevation = 0f
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -408,7 +401,6 @@ class WelcomeView(
                 interpolator = ease
                 addUpdateListener {
                     appear = it.animatedValue as Float
-                    background?.alpha = (255 * appear).toInt()
                     inner.alpha = appear
                     inner.translationY = (1f - appear) * rise
                     invalidate()
@@ -422,11 +414,7 @@ class WelcomeView(
             }
         }
 
-        // A/B test: nothing drawn over the background, which is the card.
-        override fun onDraw(canvas: Canvas) = Unit
-
-        @Suppress("unused")
-        private fun drawCard(canvas: Canvas) {
+        override fun onDraw(canvas: Canvas) {
             if (appear <= 0f) return
             val w = width.toFloat()
             val h = height.toFloat()
