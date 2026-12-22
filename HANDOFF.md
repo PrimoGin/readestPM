@@ -16,7 +16,7 @@ Tóm tắt trạng thái mới nhất. Chi tiết: mục "iOS" (ngay dưới b�
 - Cập nhật file này sau mỗi thay đổi.
 - `packages/foliate-js` có bản vá cục bộ: **không commit**.
 
-**22/12 12:23 anh báo (video iPhone):** màn chào web (`AppChooser`, iPhone không có màn chào gốc) hiện 2 thẻ readestPM/readestPMG vuông góc lúc hiện ra rồi mới bo tròn. **Đã sửa (chưa build):** màu, quầng sáng và vệt sáng của thẻ nằm trong lớp `.pmc-bg` cắt bằng `clip-path: inset(0 round 24px)` thay vì nhờ `overflow` của thẻ (WebKit bỏ phần cắt đó khi thẻ đang chạy hiệu ứng). Cần bản thử iOS (`test-ios`) để xem; Android dùng màn chào gốc nên không ảnh hưởng.
+**22/12 12:23 anh báo (video, máy Android, bản 1.5.0):** màn chào gốc Android (`WelcomeView.kt`) hiện 2 thẻ readestPM/readestPMG vuông góc lúc mờ dần và trượt lên, xong hiệu ứng mới bo tròn. (Em tưởng nhầm là iPhone và sửa màn chào web, đã hoàn lại ở 5ba7d86; bản iOS không có màn chào.) **Đã sửa (chưa build):** `Card.onDraw` tự cắt phần vẽ theo góc bo (`clipPath`), không còn chỉ nhờ `clipToOutline` (bị bỏ qua khi thẻ đang mờ dần); outline giữ cho bóng đổ. Kotlin chỉ biên dịch trên CI.
 
 **1.5.0 (22/12) ĐÃ PHÁT HÀNH (`readestpm-v1.5.0-17`):** từ nay `wip-1.4` đã có manga, sách nói online, iOS (bằng `feat/manga`); bản chính thức build manga luôn. Sau khi 1.5.0 ra, làm tiếp trên `feat/manga` hay `wip-1.4` đều được, nhưng giữ hai nhánh bằng nhau.
 
