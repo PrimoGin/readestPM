@@ -168,11 +168,9 @@ const AppChooser: React.FC<{ onDone: () => void }> = ({ onDone }) => {
             onPointerMove={follow}
             onClick={openBooks}
           >
-            <span className='pmc-bg' aria-hidden='true'>
-              <i className='b b1' />
-              <i className='b b2' />
-              <span className='pmc-gl' />
-            </span>
+            <i className='b b1' aria-hidden='true' />
+            <i className='b b2' aria-hidden='true' />
+            <span className='pmc-gl' aria-hidden='true' />
             <span>
               <b className='pmc-t'>readestPM</b>
               <small>{_('Books and novels, read aloud and MP3 export')}</small>
@@ -190,11 +188,9 @@ const AppChooser: React.FC<{ onDone: () => void }> = ({ onDone }) => {
             onPointerMove={follow}
             onClick={openMangaPart}
           >
-            <span className='pmc-bg' aria-hidden='true'>
-              <i className='b b1' />
-              <i className='b b2' />
-              <span className='pmc-gl' />
-            </span>
+            <i className='b b1' aria-hidden='true' />
+            <i className='b b2' aria-hidden='true' />
+            <span className='pmc-gl' aria-hidden='true' />
             <span>
               <b className='pmc-t'>readestPMG</b>
               <small>{_('Comics and manga, from your files or online sources')}</small>
