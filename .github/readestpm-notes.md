@@ -1,3 +1,4 @@
+- 1.5.1: màn chào trên Android: hai thẻ readestPM và readestPMG bo tròn ngay khi hiện ra, không còn vuông góc lúc đầu
 - 1.5.0: đọc truyện tranh (readestPMG, dựa trên Mihon) ngay trong app: màn chào chọn Đọc sách hoặc Đọc truyện, nút chuyển qua lại, giao diện và tiếng Việt theo readestPM, tải chương về máy
 - Màn chào mở ngay khi bấm app, không còn chớp đen
 - Sách nói online từ Internet Archive (archive.org, ghi rõ nguồn): tìm, gợi ý sách Việt, danh sách chương, lưu vào Tủ sách, tab Của tôi (Đang nghe dở, Đã tải, Yêu thích)
