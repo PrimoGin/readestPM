@@ -16,8 +16,8 @@ Tóm tắt trạng thái mới nhất. Chi tiết: mục "iOS" (ngay dưới b�
 - Cập nhật file này sau mỗi thay đổi.
 - `packages/foliate-js` có bản vá cục bộ: **không commit**.
 
-**ĐÃ SỬA HẾT danh sách rà code (23/12, anh nói "Sửa đi em"), CHƯA BUILD, chờ anh nói "build"** (bản thử trên `test/manga` trước, ổn thì phát hành 1.5.2: tăng `PM_VERSION` và thêm ghi chú 1.5.2). Cách sửa, theo số ở danh sách dưới:
-1. `MainActivity.hideNavigationBar()` ẩn thanh điều hướng trước `NativeWelcome.show`; bỏ `Card.cover()` và `backdropAt`. **Chưa thử trên máy, Kotlin chưa biên dịch.** Anh cần xem: thẻ tròn từ đầu, dòng ghi chú cuối không nhảy.
+**ĐÃ SỬA HẾT danh sách rà code (23/12, anh nói "Sửa đi em"); anh nói "Build" 05:40: bản thử xong** — run 51191100480 (số 37), commit 6eb6404, phát hành 06:11, asset 924470608; gói, chứng chỉ đã kiểm, `onCreate` có lệnh ẩn thanh điều hướng, `Card.cover` đã bỏ. **Chờ anh thử** (thẻ màn chào, chọn chương sách nói đang mở, chương đã tải còn đủ, nút Back). Ổn thì phát hành 1.5.2 khi anh nói: tăng `PM_VERSION`, thêm ghi chú 1.5.2. Cách sửa, theo số ở danh sách dưới:
+1. `MainActivity.hideNavigationBar()` ẩn thanh điều hướng trước `NativeWelcome.show`; bỏ `Card.cover()` và `backdropAt`. **Kotlin đã biên dịch được, chưa thử trên máy.** Anh cần xem: thẻ tròn từ đầu, dòng ghi chú cuối không nhảy.
 2. `resetOffline()` giữ cuốn đang tải và cho nó tìm lại file; `StoragePage` gọi cả khi chỉ xoá được một phần.
 3. `playChapterIfOpen()` (`openOpdsAudiobook.ts`): cuốn đang mở thì nhảy tới chương vừa chọn.
 4. Mỗi cuốn một thư mục, nhớ ở localStorage `pmAudioFolders` (hash -> tên thư mục). Cuốn thứ hai trùng tên dùng `<tên> (<6 ký tự hash>)`. Thư mục tải từ trước nhận theo tên file (`areChaptersOf`), nên chương anh đã tải vẫn còn.
