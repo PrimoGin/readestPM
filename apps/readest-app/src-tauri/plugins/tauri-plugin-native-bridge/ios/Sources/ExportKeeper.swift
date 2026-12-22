@@ -55,6 +55,8 @@ final class ExportKeeper {
       finish(success: true)
       return takeCancel()
     }
+    // Cancelled since the last call: say so, and start nothing again.
+    if takeCancel() { return true }
     self.title = title
     self.text = text
     self.percent = max(0, min(100, percent))

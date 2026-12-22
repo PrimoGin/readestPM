@@ -202,12 +202,12 @@ const StoragePage: React.FC = () => {
       try {
         await item.remove();
         freed += item.bytes ?? 0;
-        // The player looks its downloads up again.
-        if (item.group === 'chapters') resetOffline();
       } catch (error) {
         if (error instanceof StorageRemoveError) kept += error.failed;
         else failed++;
       }
+      // The player looks its downloads up again, also when only some went.
+      if (item.group === 'chapters') resetOffline();
     }
     setResult(
       [

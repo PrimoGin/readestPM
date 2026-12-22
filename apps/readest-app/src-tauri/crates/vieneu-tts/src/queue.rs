@@ -7,7 +7,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
@@ -92,6 +92,27 @@ struct Progress {
     seconds: f64,
 }
 
+impl Progress {
+    /// The unfinished file is not there. When all of it was read it had been
+    /// published; otherwise it is read again from its first chapter.
+    fn lost_audio(&mut self, job: &Job) {
+        let name = job.file_of(self.chapter);
+        let read = job
+            .chapters
+            .get(self.chapter)
+            .is_none_or(|c| self.text >= c.texts.len());
+        if read && job.file_of(self.chapter + 1) != name {
+            self.chapter += 1;
+        } else {
+            while self.chapter > 0 && job.file_of(self.chapter - 1) == name {
+                self.chapter -= 1;
+            }
+        }
+        self.text = 0;
+        self.bytes = 0;
+    }
+}
+
 /// What a list of jobs shows.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -151,6 +172,34 @@ pub struct Queue {
     /// The pace of the job being read, since it was last started: steadier
     /// for its own time left than what earlier exports left behind.
     run_pace: Mutex<Option<(String, Pace)>>,
+    /// The highest number given to a job since the app started. A number is
+    /// not given twice: the reader may still hold the job that had it.
+    last_id: Mutex<u64>,
+    /// What `list` shows of each job without its text, which for a whole
+    /// novel takes long to read and count and never changes.
+    outlines: Mutex<HashMap<String, Arc<Outline>>>,
+}
+
+/// A job without its text: the words of each piece instead, by chapter.
+struct Outline {
+    job: Job,
+    words: Vec<Vec<usize>>,
+}
+
+impl Outline {
+    fn of(mut job: Job) -> Self {
+        let words = job
+            .chapters
+            .iter_mut()
+            .map(|c| {
+                std::mem::take(&mut c.texts)
+                    .iter()
+                    .map(|t| count_words(t))
+                    .collect()
+            })
+            .collect();
+        Self { job, words }
+    }
 }
 
 /// Words read and the seconds they took, of the latest stretch of reading.
@@ -210,6 +259,8 @@ impl Queue {
             active: Mutex::new(None),
             paces: Mutex::new(paces),
             run_pace: Mutex::new(None),
+            last_id: Mutex::new(0),
+            outlines: Mutex::default(),
         }
     }
 
@@ -239,8 +290,12 @@ impl Queue {
             return Err("no text to read".into());
         }
         // Names sort in the order the jobs came.
-        let last = self.ids().last().and_then(|id| id.parse::<u64>().ok());
-        let id = format!("{:08}", last.unwrap_or(0) + 1);
+        let id = {
+            let mut last = self.last_id.lock().unwrap_or_else(PoisonError::into_inner);
+            let listed = self.ids().last().and_then(|id| id.parse::<u64>().ok());
+            *last = listed.unwrap_or(0).max(*last) + 1;
+            format!("{:08}", *last)
+        };
         // Complete before it shows up under its name.
         let draft = self.dir.join(format!("{id}.new"));
         let _ = fs::remove_dir_all(&draft);
@@ -260,6 +315,7 @@ impl Queue {
         if !self.ids().iter().any(|known| known == id) {
             return Ok(());
         }
+        self.outline_slot().remove(id);
         // The reader notices the missing folder after its piece of text.
         fs::remove_dir_all(self.dir.join(id)).map_err(text)
     }
@@ -272,17 +328,12 @@ impl Queue {
             .into_iter()
             .filter_map(|id| {
                 let dir = self.dir.join(&id);
-                let job: Job = read_json(&dir.join(JOB))?;
+                let outline = self.outline(&id)?;
+                let Outline { job, words } = &*outline;
                 let progress: Progress = read_json(&dir.join(PROGRESS)).unwrap_or_default();
-                let total_words: usize = job
-                    .chapters
-                    .iter()
-                    .flat_map(|c| &c.texts)
-                    .map(|t| count_words(t))
-                    .sum();
+                let total_words: usize = words.iter().flatten().sum();
                 let done = progress.chapter >= job.chapters.len();
-                let words_left: usize = job
-                    .chapters
+                let words_left: usize = words
                     .iter()
                     .enumerate()
                     .skip(progress.chapter)
@@ -292,9 +343,8 @@ impl Queue {
                         } else {
                             0
                         };
-                        c.texts.iter().skip(from)
+                        c.iter().skip(from)
                     })
-                    .map(|t| count_words(t))
                     .sum();
                 let own = run_pace
                     .as_ref()
@@ -302,16 +352,16 @@ impl Queue {
                     .and_then(|(_, pace)| pace.words_per_second());
                 let seconds_left = own
                     .or_else(|| speeds.get(&job.model).copied())
-                    .map(|speed| words_left as f64 / speed * time_share(&job));
+                    .map(|speed| words_left as f64 / speed * time_share(job));
                 let words_read = total_words.saturating_sub(words_left);
                 Some(Entry {
                     active: active.as_ref() == Some(&id) && !done,
                     id,
-                    book_hash: job.book_hash,
-                    title: job.title,
-                    folder: job.folder,
+                    book_hash: job.book_hash.clone(),
+                    title: job.title.clone(),
+                    folder: job.folder.clone(),
                     model: job.model,
-                    voice: job.voice,
+                    voice: job.voice.clone(),
                     chapters: job.chapters.len(),
                     first_number: job.chapters.first().map_or(0, |c| c.number),
                     last_number: job.chapters.last().map_or(0, |c| c.number),
@@ -330,6 +380,16 @@ impl Queue {
                 })
             })
             .collect()
+    }
+
+    fn outline(&self, id: &str) -> Option<Arc<Outline>> {
+        if let Some(known) = self.outline_slot().get(id) {
+            return Some(known.clone());
+        }
+        let job: Job = read_json(&self.dir.join(id).join(JOB))?;
+        let outline = Arc::new(Outline::of(job));
+        self.outline_slot().insert(id.into(), outline.clone());
+        Some(outline)
     }
 
     /// Stops after the piece of text being read.
@@ -410,6 +470,12 @@ impl Queue {
         let mut progress: Progress = read_json(&dir.join(PROGRESS)).unwrap_or_default();
         progress.error = None;
         let audio = dir.join(AUDIO);
+        // Finished files leave this folder. The app was closed right after one
+        // did, or its audio is gone: that file is not here any more.
+        if progress.bytes > 0 && !audio.is_file() {
+            progress.lost_audio(&job);
+            write_json(&dir.join(PROGRESS), &progress)?;
+        }
         // The first piece also pays for loading the model.
         let mut warm = false;
         let id = dir.file_name().map(|n| n.to_string_lossy().into_owned());
@@ -452,14 +518,18 @@ impl Queue {
             }
             let name = job.file_of(progress.chapter).unwrap_or(&chapter.file_name);
             let last = job.file_of(progress.chapter + 1) != Some(name);
-            if progress.bytes > 0 && last {
+            let published = progress.bytes > 0 && last;
+            if published {
                 studio.publish(&audio, name, &job.folder)?;
-                let _ = fs::remove_file(&audio);
                 progress.bytes = 0;
             }
             progress.chapter += 1;
             progress.text = 0;
             write_json(&dir.join(PROGRESS), &progress)?;
+            // Only once it is noted as published: the app may be closed here.
+            if published {
+                let _ = fs::remove_file(&audio);
+            }
             studio.changed();
         }
         Ok(())
@@ -475,6 +545,10 @@ impl Queue {
             .collect();
         ids.sort();
         ids
+    }
+
+    fn outline_slot(&self) -> MutexGuard<'_, HashMap<String, Arc<Outline>>> {
+        self.outlines.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn active(&self) -> MutexGuard<'_, Option<String>> {
@@ -793,6 +867,67 @@ mod tests {
         assert_eq!(*fake.spoken.lock().unwrap(), ["2", "3"]);
         // Finished: nothing to go on with.
         assert!(!Queue::new(queue.dir.clone()).was_cut_off());
+    }
+
+    #[test]
+    fn a_removed_job_does_not_run_as_the_next_one() {
+        /// Removes the job being read and adds another, as a quick reader does.
+        struct Swap<'a>(&'a Queue, Mutex<Vec<String>>);
+        impl Studio for Swap<'_> {
+            fn speak(
+                &self,
+                _: Model,
+                _: &str,
+                text: &str,
+                _: f32,
+                _: bool,
+            ) -> Result<Vec<u8>, String> {
+                if text == "old" {
+                    self.0.remove(&self.0.list()[0].id).unwrap();
+                    self.0.add(&job("New", &[&["n1"], &["n2"]]), None).unwrap();
+                }
+                Ok(text.into())
+            }
+            fn publish(&self, file: &Path, _: &str, folder: &str) -> Result<(), String> {
+                let text = fs::read_to_string(file).unwrap();
+                self.1.lock().unwrap().push(format!("{folder}={text}"));
+                Ok(())
+            }
+            fn changed(&self) {}
+        }
+        let queue = queue("swap");
+        queue
+            .add(&job("Old", &[&["old", "old2"], &["old3"]]), None)
+            .unwrap();
+        let studio = Swap(&queue, Mutex::default());
+        assert!(queue.begin());
+        queue.run(&studio);
+        assert_eq!(
+            *studio.1.lock().unwrap(),
+            ["readestPM/New=n1", "readestPM/New=n2"]
+        );
+    }
+
+    #[test]
+    fn goes_on_when_a_finished_file_already_left() {
+        let queue = queue("left");
+        let mut job = job("A", &[&["1"], &["2"], &["3", "4"], &["5"]]);
+        for (i, chapter) in job.chapters.iter_mut().enumerate() {
+            chapter.file_name = format!("{}.mp3", i / 2);
+        }
+        queue.add(&job, None).unwrap();
+        let progress = queue.dir.join("00000001").join(PROGRESS);
+        // Closed after the first file was taken away and before that was noted.
+        fs::write(&progress, r#"{"chapter":1,"text":1,"bytes":2}"#).unwrap();
+        let fake = Fake::default();
+        run(&queue, &fake);
+        assert_eq!(*fake.spoken.lock().unwrap(), ["3", "4", "5"]);
+        assert_eq!(fake.published.lock().unwrap()[0].2, b"345");
+        // Its audio is gone in the middle: the whole file is read again.
+        fs::write(&progress, r#"{"chapter":3,"text":0,"bytes":2}"#).unwrap();
+        let fake = Fake::default();
+        run(&queue, &fake);
+        assert_eq!(fake.published.lock().unwrap()[0].2, b"345");
     }
 
     #[test]

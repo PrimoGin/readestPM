@@ -33,6 +33,11 @@ interface MusicFile {
   path?: string;
 }
 
+interface Track {
+  href: string;
+  title?: string;
+}
+
 interface Saved {
   id: number | null;
   name: string;
@@ -41,6 +46,9 @@ interface Saved {
 
 interface Book {
   title: string;
+  tracks: Track[];
+  /** Its own folder's name under OFFLINE_ROOT. */
+  folder: string;
   hrefs: string[];
   titles: string[];
   saved: Map<number, Saved>;
@@ -68,10 +76,71 @@ const safe = (text: string, max: number) =>
     .slice(0, max)
     .trim() || '_';
 
-/** The name of a book's own folder under OFFLINE_ROOT. */
+/** The name of a book's folder under OFFLINE_ROOT, unless another book of that title has it. */
 export const offlineFolderName = (title: string) => safe(title, 80);
 
-export const offlineFolder = (title: string) => `${OFFLINE_ROOT}/${offlineFolderName(title)}`;
+// Which folder is whose, by the book's hash. Two uploads of "Truyện Kiều" are
+// two books: the second gets a folder of its own, or it would play the first
+// one's chapters.
+const FOLDERS_KEY = 'pmAudioFolders';
+
+const readFolders = (): Record<string, string> => {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(FOLDERS_KEY) ?? '{}');
+    return stored && typeof stored === 'object' ? (stored as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+};
+
+const keepFolder = (hash: string, name: string) => {
+  const folders = readFolders();
+  if (folders[hash] === name) return;
+  try {
+    localStorage.setItem(FOLDERS_KEY, JSON.stringify({ ...folders, [hash]: name }));
+  } catch {
+    // Worked out again from the files next time.
+  }
+};
+
+const ownFolderName = (hash: string, title: string) => `${safe(title, 70)} (${hash.slice(0, 6)})`;
+
+/** The folder kept for this book, or null when it has none yet. */
+const knownFolder = (hash: string, title: string): string | null => {
+  const folders = readFolders();
+  if (folders[hash]) return folders[hash]!;
+  return Object.values(folders).includes(offlineFolderName(title))
+    ? ownFolderName(hash, title)
+    : null;
+};
+
+/** The name of the folder that holds this book's chapters. */
+export const offlineFolderOf = (hash: string, title: string) =>
+  knownFolder(hash, title) ?? offlineFolderName(title);
+
+/** Whether the book's folder is settled, so what is in it is the book's. */
+export const hasOwnFolder = (hash: string) => !!readFolders()[hash];
+
+const letters = (text: string) =>
+  text
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '');
+
+/**
+ * Whether files in a folder nobody has claimed (from before folders were kept,
+ * or before the app was reinstalled) are this book's chapters: one of them is
+ * named after its chapter, or after its number alone as the first ones were.
+ */
+export const areChaptersOf = (names: string[], tracks: Track[]): boolean =>
+  names.some((name) => {
+    const index = chapterOfName(name);
+    const track = index === null ? undefined : tracks[index];
+    if (!track) return false;
+    if (/^\d+(\s*\(\d+\))?(\.[a-z0-9]+)+$/i.test(name)) return true;
+    const title = letters(safe(track.title ?? '', 90));
+    return title !== '' && letters(name.replace(/^\d+/, '')).startsWith(title);
+  });
 
 const extension = (href: string) => {
   const found = href.replace(/[?#].*$/, '').match(/\.([a-z0-9]{1,5})$/i);
@@ -92,6 +161,8 @@ const entry = (hash: string): Book => {
   if (!book) {
     book = {
       title: '',
+      tracks: [],
+      folder: '',
       hrefs: [],
       titles: [],
       saved: new Map(),
@@ -110,6 +181,8 @@ const update = (hash: string, next: Partial<OfflineState>) => {
   for (const listener of listeners) listener();
 };
 
+const folderOf = (book: Book) => `${OFFLINE_ROOT}/${book.folder}`;
+
 const listFolder = async (folder: string): Promise<MusicFile[]> =>
   (
     await invoke<{ files: MusicFile[] }>('plugin:native-bridge|list_music_files', {
@@ -124,17 +197,29 @@ const listFolder = async (folder: string): Promise<MusicFile[]> =>
 export const loadOffline = async (
   hash: string,
   title: string,
-  tracks: { href: string; title?: string }[],
+  tracks: Track[],
 ): Promise<ReadonlySet<number>> => {
   const book = entry(hash);
   book.title = title;
+  book.tracks = tracks;
+  book.folder = offlineFolderOf(hash, title);
   book.hrefs = tracks.map((track) => track.href);
   book.titles = tracks.map((track) => track.title ?? '');
   book.saved = new Map();
   try {
-    for (const file of await listFolder(offlineFolder(title))) {
-      // Only the book's own folder, not one below it.
-      if (file.book) continue;
+    // Only the book's own folder, not one below it.
+    const list = async () => (await listFolder(folderOf(book))).filter((file) => !file.book);
+    let files = await list();
+    if (files.length > 0 && !knownFolder(hash, title)) {
+      const names = files.map((file) => file.name);
+      if (!areChaptersOf(names, tracks)) {
+        // Another book of the same title.
+        book.folder = ownFolderName(hash, title);
+        files = await list();
+      }
+      keepFolder(hash, book.folder);
+    }
+    for (const file of files) {
       const index = chapterOfName(file.name);
       if (index !== null && index >= 0 && index < book.hrefs.length) {
         book.saved.set(index, { id: file.id, name: file.name, path: file.path });
@@ -151,28 +236,30 @@ export const loadOffline = async (
 export interface DownloadedBook {
   count: number;
   size: number;
+  /** The files' names. */
+  names: string[];
 }
 
 /**
  * Every book with chapters on this device, by its folder's name
- * (offlineFolderName). One look at the media store for all of them.
+ * (offlineFolderOf). One look at the media store for all of them.
  */
 export const listDownloadedBooks = async (): Promise<Map<string, DownloadedBook>> => {
   const found = new Map<string, DownloadedBook>();
   for (const file of await listFolder(OFFLINE_ROOT)) {
     if (!file.book || file.book.includes('/') || chapterOfName(file.name) === null) continue;
-    const before = found.get(file.book) ?? { count: 0, size: 0 };
-    found.set(file.book, { count: before.count + 1, size: before.size + (file.size || 0) });
+    const before = found.get(file.book) ?? { count: 0, size: 0, names: [] };
+    found.set(file.book, {
+      count: before.count + 1,
+      size: before.size + (file.size || 0),
+      names: [...before.names, file.name],
+    });
   }
   return found;
 };
 
 /** Looks the book's downloads up, unless that was done since the app started. */
-export const ensureOffline = (
-  hash: string,
-  title: string,
-  tracks: { href: string; title?: string }[],
-) => {
+export const ensureOffline = (hash: string, title: string, tracks: Track[]) => {
   if (!books.has(hash)) void loadOffline(hash, title, tracks);
 };
 
@@ -181,7 +268,7 @@ export const offlinePath = (hash: string, index: number): string | null => {
   const book = books.get(hash);
   const saved = book?.saved.get(index);
   if (!book || !saved) return null;
-  return saved.path ?? `${PHONE_ROOT}/${offlineFolder(book.title)}/${saved.name}`;
+  return saved.path ?? `${PHONE_ROOT}/${folderOf(book)}/${saved.name}`;
 };
 
 // Waits before fetching a chapter again after its connection dropped.
@@ -236,14 +323,15 @@ const run = async (appService: AppService, hash: string) => {
         // The downloader cannot be stopped part-way: a chapter cancelled while
         // it ran is thrown away once it lands.
         if (!book.cancelled.has(index!)) {
+          keepFolder(hash, book.folder);
           const saved = await saveAudioToMusic({
             srcPath: dst,
             fileName: name,
-            folder: offlineFolder(book.title),
+            folder: folderOf(book),
           });
           if (!saved.success) throw new Error(saved.error ?? 'not saved to Music');
           // The media store may rename a file whose name is taken: look it up.
-          const found = (await listFolder(offlineFolder(book.title)).catch(() => [])).find(
+          const found = (await listFolder(folderOf(book)).catch(() => [])).find(
             (file) => !file.book && chapterOfName(file.name) === index,
           );
           book.saved.set(
@@ -309,8 +397,7 @@ export const removeChapter = async (hash: string, index: number) => {
   const saved = book.saved.get(index);
   if (!saved) return;
   const id =
-    saved.id ??
-    (await listFolder(offlineFolder(book.title))).find((file) => file.name === saved.name)?.id;
+    saved.id ?? (await listFolder(folderOf(book))).find((file) => file.name === saved.name)?.id;
   if (id !== undefined) {
     const { deleted } = await invoke<{ deleted: number; failed: number }>(
       'plugin:native-bridge|delete_music_files',
@@ -336,9 +423,14 @@ export const useOffline = (hash: string | null): OfflineState =>
 
 /**
  * Forgets what is known of the downloads, as after the Storage page deleted
- * some; each book looks again when it next plays.
+ * some; each book looks again when it next plays. A book that is downloading
+ * looks again at once: its download goes on with what it knows, and without it
+ * would fetch the same chapter over and over.
  */
 export const resetOffline = () => {
-  books.clear();
+  for (const [hash, book] of [...books]) {
+    if (book.running) void loadOffline(hash, book.title, book.tracks);
+    else books.delete(hash);
+  }
   for (const listener of listeners) listener();
 };

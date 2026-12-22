@@ -47,10 +47,11 @@ vi.mock('@tauri-apps/api/core', () => ({
 }));
 
 import {
+  areChaptersOf,
   chapterOfName,
   downloadChapters,
   loadOffline,
-  offlineFolder,
+  offlineFolderOf,
   offlineName,
   offlinePath,
   removeChapter,
@@ -73,6 +74,7 @@ const app = {
 
 describe('offline chapters', () => {
   beforeEach(() => {
+    localStorage.clear();
     resetOffline();
     downloads.length = 0;
     threading.length = 0;
@@ -88,7 +90,7 @@ describe('offline chapters', () => {
     expect(offlineName(2, 'x.mp3', 'a/b: c?')).toBe('003 - a b c.mp3');
     expect(chapterOfName('012 - Tập 12 (1).mp3')).toBe(11);
     expect(chapterOfName('cover.jpg')).toBeNull();
-    expect(offlineFolder('Tiên Nghịch | x.com')).toBe('readestPM/Sách nói/Tiên Nghịch x.com');
+    expect(offlineFolderOf('h', 'Tiên Nghịch | x.com')).toBe('Tiên Nghịch x.com');
   });
 
   it('finds the chapters in the book’s Music folder, and where they are', async () => {
@@ -156,6 +158,48 @@ describe('offline chapters', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('ends its downloads when the Storage page resets them half-way', async () => {
+    await loadOffline('h', 'Book', tracks);
+    let asked = 0;
+    vi.mocked(app.createDir).mockImplementation(async () => {
+      if (++asked === 1) resetOffline();
+      if (asked > 5) throw new Error('fetching the same chapters again');
+    });
+    try {
+      await downloadChapters(app, 'h', [0, 1]);
+    } finally {
+      vi.mocked(app.createDir).mockImplementation(async () => {});
+    }
+    expect(downloads).toEqual([tracks[0]!.href, tracks[1]!.href]);
+    expect(offlinePath('h', 1)).not.toBeNull();
+  });
+
+  it('keeps two books of one title apart', async () => {
+    const other = [{ href: 'https://a/d/y/1.mp3', title: 'Hồi thứ nhất' }];
+    await loadOffline('first1', 'Truyện Kiều', tracks);
+    await downloadChapters(app, 'first1', [0]);
+    // In the test every folder lists the same files; only the first owns them.
+    const files = music.splice(0);
+    await loadOffline('second2', 'Truyện Kiều', other);
+    expect(offlinePath('second2', 0)).toBeNull();
+    await downloadChapters(app, 'second2', [0]);
+    expect(saved.map(({ folder }) => folder)).toEqual([
+      'readestPM/Sách nói/Truyện Kiều',
+      'readestPM/Sách nói/Truyện Kiều (second)',
+    ]);
+    music.splice(0, music.length, ...files);
+    await loadOffline('first1', 'Truyện Kiều', tracks);
+    expect(offlinePath('first1', 0)).toContain('/Truyện Kiều/001 - Tập 1.mp3');
+  });
+
+  it('leaves chapters from before to the book they are named after', () => {
+    expect(areChaptersOf(['001 - Tập 1.mp3'], tracks)).toBe(true);
+    expect(areChaptersOf(['001 - Tập 1 (1).mp3'], tracks)).toBe(true);
+    // The first ones had only a number.
+    expect(areChaptersOf(['002.ogg.mp3'], tracks)).toBe(true);
+    expect(areChaptersOf(['001 - Hồi thứ nhất.mp3', '900 - Tập 1.mp3'], tracks)).toBe(false);
   });
 
   it('deletes a downloaded chapter from Music', async () => {

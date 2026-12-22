@@ -5,6 +5,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MdCheck } from 'react-icons/md';
 import { useTranslation } from '@/hooks/useTranslation';
+import { useDeviceControlStore } from '@/store/deviceStore';
+import { eventDispatcher } from '@/utils/event';
 import { getOSPlatform } from '@/utils/misc';
 import { setAskInApp } from './askInApp';
 import './pm.css';
@@ -103,7 +105,14 @@ const ThemedPickers: React.FC<{ force?: boolean }> = ({ force = false }) => {
     };
     document.addEventListener('click', onClick, true);
     setAskInApp(
-      (message) => new Promise<boolean>((resolve) => setSheet({ kind: 'ask', message, resolve })),
+      (message) =>
+        new Promise<boolean>((resolve) =>
+          setSheet((open) => {
+            // One question at a time; the one it takes the place of is a no.
+            if (open?.kind === 'ask') open.resolve(false);
+            return { kind: 'ask', message, resolve };
+          }),
+        ),
     );
     return () => {
       root.classList.remove(ACTIVE_CLASS);
@@ -130,6 +139,26 @@ const ThemedPickers: React.FC<{ force?: boolean }> = ({ force = false }) => {
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
   }, [sheet, close]);
+
+  // Android's Back closes the sheet, not the screen behind it. Asked last, so
+  // it is told first (dispatchSync).
+  const isOpen = sheet !== null;
+  useEffect(() => {
+    if (!isOpen || getOSPlatform() !== 'android') return;
+    const { acquireBackKeyInterception, releaseBackKeyInterception } =
+      useDeviceControlStore.getState();
+    const onBack = (event: CustomEvent) => {
+      if (event.detail.keyName !== 'Back') return false;
+      close();
+      return true;
+    };
+    acquireBackKeyInterception();
+    eventDispatcher.onSync('native-key-down', onBack);
+    return () => {
+      eventDispatcher.offSync('native-key-down', onBack);
+      releaseBackKeyInterception();
+    };
+  }, [isOpen, close]);
 
   if (!sheet) return null;
 

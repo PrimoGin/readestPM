@@ -199,11 +199,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
-          Bản thử: readestPM 1.4.9 có thêm phần đọc manga readestPMG (từ Mihon).
+          Bản thử của readestPM, có phần đọc manga readestPMG (từ Mihon).
           Cùng gói và khoá ký, cài đè lên readestPM đang có. Không phải bản chính thức.
           Nút readestPMG ở thanh trên của Thư viện.
           NOTES
           echo "Lần build thử số $GITHUB_RUN_NUMBER, commit ${GITHUB_SHA:0:9}." >> "$RUNNER_TEMP/notes.md"
+          version=$(sed -n "s/^ *PM_VERSION: '\(.*\)'/\1/p" .github/workflows/build-apk.yml)
           # One test release, replaced each time (Sơn's choice, 18/12/2026): the
           # tag "test" and its pre-release are deleted, then made again on this
           # commit. The app's update check skips it (pre-release, and the tag is
@@ -212,5 +213,5 @@ jobs:
           gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/test" 2>/dev/null || true
           gh release create test "$RUNNER_TEMP/readestPM-manga-test-arm64.apk" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "readestPM 1.4.9 + manga, bản thử" \
+            --title "readestPM $version + manga, bản thử" \
             --notes-file "$RUNNER_TEMP/notes.md"

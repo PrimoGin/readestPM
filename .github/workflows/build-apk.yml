@@ -144,11 +144,9 @@ jobs:
             base64 -d <<< "${SIGNING_KEY#*:}" > "$keystore"
             keytool -list -keystore "$keystore" -storepass "$KEY_PASSWORD" -alias readest > /dev/null
           else
-            echo "::warning::No ANDROID_SIGNING_KEY secret: this APK is signed with a one-off key, so a later build cannot update it in place."
-            KEY_PASSWORD=$(openssl rand -hex 16)
-            echo "::add-mask::$KEY_PASSWORD"
-            keytool -genkeypair -keystore "$keystore" -storepass "$KEY_PASSWORD" -keypass "$KEY_PASSWORD" \
-              -alias readest -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=readestPM"
+            # Signed with any other key it could not install over the app.
+            echo "::error::No ANDROID_SIGNING_KEY secret: not releasing an APK that cannot update readestPM"
+            exit 1
           fi
           printf 'keyAlias=readest\npassword=%s\nstoreFile=%s\n' "$KEY_PASSWORD" "$keystore" \
             > src-tauri/gen/android/keystore.properties

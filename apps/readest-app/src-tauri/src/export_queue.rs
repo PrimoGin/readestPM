@@ -129,7 +129,9 @@ impl<R: Runtime> Studio for AppStudio<R> {
 
     fn changed(&self) {
         let now = snapshot(&self.queue);
-        if let Some(entry) = now.entries.iter().find(|entry| entry.active) {
+        // Not after a pause: it would ask the phone to keep the app running anew.
+        let active = now.entries.iter().find(|entry| entry.active);
+        if let Some(entry) = active.filter(|_| now.running) {
             let percent = (entry.progress * 100.0) as u32;
             let mut text = format!("{}/{} · {percent}%", entry.done_chapters, entry.chapters);
             if let (Some(seconds), Some(labels)) = (entry.seconds_left, &self.labels) {

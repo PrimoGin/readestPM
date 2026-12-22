@@ -243,7 +243,7 @@ const trackNumber = (file: ArchiveFile) => parseInt(file.track ?? '', 10);
 /**
  * The MP3 files of an item, in reading order: the uploaded ones when there
  * are any, so archive.org's smaller copies of the same files are left out;
- * by track number when every file has one, else by name, counting numbers as
+ * by track number when every file has one of its own, else by name, counting numbers as
  * numbers ("2" before "10").
  */
 const AUDIO: Record<ArchiveFormat, RegExp> = {
@@ -265,7 +265,9 @@ export const parseArchiveBook = (
     format === 'all' && mp3Only ? audio.filter((f) => /\.mp3$/i.test(f.name ?? '')) : audio;
   const originals = mp3s.filter((f) => f.source === 'original');
   const files = originals.length > 0 ? originals : mp3s;
-  const byTrack = files.length > 0 && files.every((f) => Number.isFinite(trackNumber(f)));
+  // Several discs count from 1 each: their numbers alone would mix them up.
+  const numbers = new Set(files.map(trackNumber).filter(Number.isFinite));
+  const byTrack = files.length > 0 && numbers.size === files.length;
   const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
   const sorted = [...files].sort((a, b) =>
     byTrack ? trackNumber(a) - trackNumber(b) : collator.compare(a.name ?? '', b.name ?? ''),

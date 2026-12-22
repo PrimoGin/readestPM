@@ -18,7 +18,7 @@ serde_json = "1"
 reqwest = { version = "0.12", default-features = false, features = ["stream"] }
 futures-util = { version = "0.3", default-features = false }
 sha2 = "0.10"
-tokio = { version = "1", features = ["fs", "io-util", "rt", "time"] }
+tokio = { version = "1", features = ["fs", "io-util", "rt", "sync", "time"] }
 serde = { version = "1", features = ["derive"] }
 # ZeroTTS's BPE, read from its tokenizer.json; the pure-Rust regex keeps it free of C.
 tokenizers = { version = "0.22", default-features = false, features = ["fancy-regex"] }

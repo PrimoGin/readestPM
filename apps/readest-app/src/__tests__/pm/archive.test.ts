@@ -171,4 +171,22 @@ describe('archive.org cover picture', () => {
       undefined,
     );
   });
+
+  it('keeps the discs of a book apart when each counts from 1', () => {
+    const file = (name: string, track: string) => ({ name, track, source: 'original' });
+    const { tracks } = parseArchiveBook('x', {
+      files: [
+        file('cd2-01.mp3', '1'),
+        file('cd1-02.mp3', '2'),
+        file('cd1-01.mp3', '1'),
+        file('cd2-02.mp3', '2'),
+      ],
+    });
+    expect(tracks.map(({ href }) => href.split('/').pop())).toEqual([
+      'cd1-01.mp3',
+      'cd1-02.mp3',
+      'cd2-01.mp3',
+      'cd2-02.mp3',
+    ]);
+  });
 });

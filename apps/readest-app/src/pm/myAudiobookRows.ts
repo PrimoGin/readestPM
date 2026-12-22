@@ -4,7 +4,7 @@
 import { parseOpdsAudioFilePath } from '@/services/opds/audiobook';
 import type { Book } from '@/types/book';
 import { archiveIdOf } from './archive';
-import { type DownloadedBook, offlineFolderName } from './audioOffline';
+import { areChaptersOf, type DownloadedBook, hasOwnFolder, offlineFolderOf } from './audioOffline';
 
 export interface ListeningBook {
   book: Book;
@@ -71,8 +71,9 @@ export const downloadedRows = (
   downloaded: ReadonlyMap<string, DownloadedBook>,
 ): DownloadedRow[] =>
   archiveBooks(library).flatMap(({ book, id, data }) => {
-    const found = downloaded.get(offlineFolderName(data.title || book.title));
-    return found
+    const found = downloaded.get(offlineFolderOf(book.hash, data.title || book.title));
+    // A folder of that name may be another upload's.
+    return found && (hasOwnFolder(book.hash) || areChaptersOf(found.names, data.tracks))
       ? [{ book, id, count: found.count, chapters: data.tracks.length, size: found.size }]
       : [];
   });

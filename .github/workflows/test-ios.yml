@@ -25,10 +25,15 @@ jobs:
     # OnDeviceLLM.swift (upstream) needs the iOS 27 SDK, so Xcode 27.
     runs-on: xcode-27
     timeout-minutes: 150
-    env:
-      PM_VERSION: '1.4.9'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The same version as the Android app's.
+      - name: version
+        run: |
+          version=$(sed -n "s/^ *PM_VERSION: '\(.*\)'/\1/p" .github/workflows/build-apk.yml)
+          test -n "$version"
+          echo "PM_VERSION=$version" >> "$GITHUB_ENV"
 
       - name: submodules
         run: |

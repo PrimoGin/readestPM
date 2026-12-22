@@ -110,6 +110,22 @@ const makeProgressSaver = (appService: AppService, bookHash: string, duration: n
   };
 };
 
+/**
+ * readestPM: a book that is already open in the player goes on from its own
+ * place whatever is asked of it, so choosing a chapter moves it there.
+ * Returns whether the book was open.
+ */
+export const playChapterIfOpen = async (bookHash: string, chapter: number): Promise<boolean> => {
+  const live = ttsSessionManager.getSessionByHash(bookHash);
+  if (live?.controller.kind !== 'audiobook' || live.controller.terminated) return false;
+  const controller = live.controller as AudiobookController;
+  // A book of one file has no chapter list.
+  if (chapter === 0) await controller.seekToTime(0);
+  else await controller.seekToChapter(chapter);
+  if (controller.state !== 'playing') await controller.start();
+  return true;
+};
+
 export const openOpdsAudiobookSession = async (input: {
   appService: AppService;
   book: Book;

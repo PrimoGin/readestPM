@@ -52,7 +52,11 @@ describe('the Mine tab', () => {
 
   it('matches downloads to books by the folder the player saves them in', () => {
     const library = [archiveBook('a', 'Số đỏ'), archiveBook('b', 'Tắt đèn')];
-    const rows = downloadedRows(library, new Map([['Số đỏ', { count: 2, size: 40_000_000 }]]));
+    const names = ['001.mp3', '002.mp3'];
+    const rows = downloadedRows(
+      library,
+      new Map([['Số đỏ', { count: 2, size: 40_000_000, names }]]),
+    );
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ id: 'a', count: 2, chapters: 3, size: 40_000_000 });
     expect(megabytes(40_000_000)).toBe('40 MB');

@@ -6,12 +6,14 @@ use std::fs::File;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use futures_util::StreamExt;
 use reqwest::header::RANGE;
 use reqwest::{Client, StatusCode};
 use sha2::{Digest, Sha256};
 use tokio::io::AsyncWriteExt;
+use tokio::sync::{Mutex, MutexGuard};
 
 use crate::nano;
 use crate::voices;
@@ -277,6 +279,12 @@ pub async fn install(
     let mut finished = 0;
     for asset in assets {
         let path = asset.in_dir(dir);
+        // Two models downloading at once must not write the file they share
+        // together: the second waits, and finds it there.
+        let _turn = match asset.shared {
+            true => Some(shared_turn(cancelled).await?),
+            false => None,
+        };
         if !path.is_file() {
             let counted = asset.check.is_some();
             let mut failed = None;
@@ -305,6 +313,19 @@ pub async fn install(
         on_bytes(finished);
     }
     Ok(())
+}
+
+async fn shared_turn(cancelled: &AtomicBool) -> Result<MutexGuard<'static, ()>, String> {
+    static SHARED: Mutex<()> = Mutex::const_new(());
+    loop {
+        if let Ok(turn) = SHARED.try_lock() {
+            return Ok(turn);
+        }
+        if cancelled.load(Ordering::Relaxed) {
+            return Err(CANCELLED.into());
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
 }
 
 async fn fetch(
@@ -485,6 +506,25 @@ mod tests {
         install(&Client::new(), &dir, &assets, &go, |_| {})
             .await
             .unwrap();
+        assert_eq!(seen.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn models_at_once_fetch_the_shared_file_once() {
+        let (url, seen) = server().await;
+        let root = folder("together");
+        let mut assets = asset(&url, BODY_SHA256);
+        assets[0].path = "shared.bin".into();
+        assets[0].shared = true;
+        let go = AtomicBool::new(false);
+        let client = Client::new();
+        let (a, b) = (root.join("a"), root.join("b"));
+        let both = tokio::join!(
+            install(&client, &a, &assets, &go, |_| {}),
+            install(&client, &b, &assets, &go, |_| {}),
+        );
+        assert_eq!(both, (Ok(()), Ok(())));
+        assert_eq!(std::fs::read(root.join("shared.bin")).unwrap(), BODY);
         assert_eq!(seen.lock().unwrap().len(), 1);
     }
 

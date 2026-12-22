@@ -16,6 +16,9 @@ import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.OnBackPressedCallback
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -343,6 +346,7 @@ class MainActivity : TauriActivity(), KeyDownInterceptor {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (!isEinkDevice()) BootColor.paintWindow(this)
+        hideNavigationBar()
         NativeWelcome.show(this, savedInstanceState)
         HighRefresh.start(this)
 
@@ -392,6 +396,18 @@ class MainActivity : TauriActivity(), KeyDownInterceptor {
                 }
             }
         )
+    }
+
+    // The page hides the navigation bar once it has loaded (useTheme.ts,
+    // set_system_ui_visibility). Hidden from the start, the welcome screen does
+    // not have to be laid out again half-way: its note jumped down then, and on
+    // the owner's phone (HarmonyOS, 卓易通) its cards showed square corners for
+    // as long as the bar was there, in all nine recordings.
+    private fun hideNavigationBar() {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.navigationBars())
+        }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

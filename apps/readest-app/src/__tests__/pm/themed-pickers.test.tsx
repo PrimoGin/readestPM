@@ -4,8 +4,19 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (text: string) => text }));
 
+const os = vi.hoisted(() => ({ name: 'linux' }));
+vi.mock('@/utils/misc', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/misc')>()),
+  getOSPlatform: () => os.name,
+}));
+vi.mock('@/utils/bridge', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/bridge')>()),
+  interceptKeys: vi.fn(async () => {}),
+}));
+
 import ThemedPickers from '@/pm/ThemedPickers';
 import { askInApp } from '@/pm/askInApp';
+import { eventDispatcher } from '@/utils/event';
 
 afterEach(cleanup);
 
@@ -54,4 +65,48 @@ test('a question is asked in the app’s own sheet', async () => {
 test('off the phone, the system draws them as before', () => {
   render(<ThemedPickers />);
   expect(askInApp('?')).toBeNull();
+});
+
+test('Android’s Back closes the sheet and not what is behind it', () => {
+  os.name = 'android';
+  const behind = vi.fn(() => true);
+  eventDispatcher.onSync('native-key-down', behind);
+  const back = () => {
+    let used = false;
+    act(() => {
+      used = eventDispatcher.dispatchSync('native-key-down', { keyName: 'Back' });
+    });
+    return used;
+  };
+  try {
+    render(
+      <>
+        <ThemedPickers />
+        <Book />
+      </>,
+    );
+    fireEvent.click(screen.getByLabelText('Book'));
+    expect(screen.getByRole('dialog', { name: 'Book' })).toBeTruthy();
+    expect(back()).toBe(true);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(behind).not.toHaveBeenCalled();
+    back();
+    expect(behind).toHaveBeenCalledTimes(1);
+  } finally {
+    eventDispatcher.offSync('native-key-down', behind);
+    os.name = 'linux';
+  }
+});
+
+test('a question that takes the place of another answers it with no', async () => {
+  render(<ThemedPickers force />);
+  let first: Promise<boolean> | null = null;
+  act(() => {
+    first = askInApp('First?');
+  });
+  act(() => {
+    void askInApp('Second?');
+  });
+  await expect(first).resolves.toBe(false);
+  expect(screen.getByText('Second?')).toBeTruthy();
 });

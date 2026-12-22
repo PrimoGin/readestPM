@@ -157,10 +157,7 @@ class WelcomeView(
         }
         cards[0].appearIn(460L)
         cards[1].appearIn(540L)
-        // The glows drift and the buttons shine from the start: on the owner's
-        // phone the cards turned round exactly when this began (1.5.1 and three
-        // test builds; redrawing them each frame did not do it), and showed
-        // square until then.
+        // The glows drift and the buttons shine from the start.
         cards.forEach { it.settle() }
         postDelayed({
             if (leaving) return@postDelayed
@@ -207,24 +204,6 @@ class WelcomeView(
     override fun onDraw(canvas: Canvas) {
         canvas.drawColor(look.page or 0xFF000000.toInt())
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
-    }
-
-    /** The colour this view paints at (x, y): the page, with the accent glow from the top. */
-    fun backdropAt(x: Float, y: Float): Int {
-        val page = look.page or 0xFF000000.toInt()
-        val rx = 1.2f * width
-        val ry = 0.55f * height
-        if (rx <= 0f || ry <= 0f) return page
-        val dx = (x - width / 2f) / rx
-        val dy = y / ry
-        val t = kotlin.math.sqrt(dx * dx + dy * dy) / 0.6f
-        val a = 0.14f * (Color.alpha(look.accent) / 255f) * (1f - t).coerceIn(0f, 1f)
-        fun mix(p: Int, q: Int) = (p + (q - p) * a).toInt()
-        return Color.rgb(
-            mix(Color.red(page), Color.red(look.accent)),
-            mix(Color.green(page), Color.green(look.accent)),
-            mix(Color.blue(page), Color.blue(look.accent)),
-        )
     }
 
     // ---- parts ----
@@ -327,15 +306,9 @@ class WelcomeView(
         }
         private val radius = dp(24).toFloat()
         // Everything the card paints is a round rectangle with a shader, so its
-        // corners are round by their shape, not by a clip: on the owner's phone
-        // neither the outline clip nor clipPath held while the card faded in,
-        // and it showed square until the fade ended (1.5.1 and the test after).
-        // The outline stays for the shadow.
+        // corners are round by their shape; the outline is for the shadow.
         private val box = RectF()
-        // The card fades in by itself, not by its view's alpha and translation:
-        // on the owner's phone a card whose alpha or translation was animating
-        // was drawn square, whatever drew or clipped it (1.5.1 and four test
-        // builds), and round as soon as they stood still.
+        // The card fades in by itself, its shadow coming last (appearIn).
         private var appear = 0f
         private val rise = dp(14).toFloat()
         private val inner = LinearLayout(context)
@@ -441,44 +414,6 @@ class WelcomeView(
             canvas.drawRoundRect(box, radius, radius, paint)
             val half = rim.strokeWidth / 2
             canvas.drawRoundRect(RectF(half, half, w - half, h - half), radius, radius, rim)
-            cover(canvas, w, h)
-        }
-
-        // The corners are covered in the colour of the page behind them, in
-        // plain colour. On the owner's phone the card's round rectangles, which
-        // carry gradients, came out square until the window was drawn anew (back
-        // from the recent apps), whatever drew or clipped them (1.5.1 and five
-        // test builds), while the plain white buttons stayed round.
-        private val corner = Path()
-        private val cornerPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val here = IntArray(2)
-        private val there = IntArray(2)
-
-        private fun cover(canvas: Canvas, w: Float, h: Float) {
-            getLocationInWindow(here)
-            this@WelcomeView.getLocationInWindow(there)
-            val ox = (here[0] - there[0]).toFloat()
-            val oy = (here[1] - there[1]).toFloat()
-            for ((cx, cy) in listOf(0f to 0f, w to 0f, 0f to h, w to h)) {
-                val sx = if (cx == 0f) 1f else -1f
-                val sy = if (cy == 0f) 1f else -1f
-                corner.reset()
-                corner.moveTo(cx, cy)
-                corner.lineTo(cx + sx * radius, cy)
-                // The quarter circle of the round corner, back to the edge.
-                corner.arcTo(
-                    RectF(
-                        if (sx > 0) cx else cx - 2 * radius, if (sy > 0) cy else cy - 2 * radius,
-                        if (sx > 0) cx + 2 * radius else cx, if (sy > 0) cy + 2 * radius else cy,
-                    ),
-                    if (sy > 0) 270f else 90f,
-                    if (sx * sy > 0) -90f else 90f,
-                )
-                corner.lineTo(cx, cy + sy * radius)
-                corner.close()
-                cornerPaint.color = backdropAt(ox + cx, oy + cy)
-                canvas.drawPath(corner, cornerPaint)
-            }
         }
 
         private fun wave(t: Float) = (if (t < 0.5f) t * 2 else 2 - t * 2).let { it * it * (3 - 2 * it) }
