@@ -31,7 +31,12 @@
         android:theme="@style/Theme.readest"
         android:hardwareAccelerated="true"
         android:requestLegacyExternalStorage="true"
-        android:usesCleartextTraffic="${usesCleartextTraffic}">
+        android:usesCleartextTraffic="${usesCleartextTraffic}"
+        android:networkSecurityConfig="@xml/network_security_config">
+
+        <!-- networkSecurityConfig: the manga part's file (from Mihon, in :manga).
+             It allows plain http, which some manga sources and image hosts
+             still use, and trusts certificates the user installed. -->
 
         <!-- requestLegacyExternalStorage: Android 10 has no All Files Access,
              so without it scoped storage hides shared-storage files from the

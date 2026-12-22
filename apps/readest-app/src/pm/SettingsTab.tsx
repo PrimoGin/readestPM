@@ -11,6 +11,9 @@ import { useLookStore } from './lookStore';
 import NamesPage from './NamesPage';
 import { useBackgroundAllowed } from './runInBackground';
 import StoragePage from './StoragePage';
+import { startupLogs } from './startupLog';
+import { writeTextToClipboard } from '@/utils/clipboard';
+import { eventDispatcher } from '@/utils/event';
 import { BigButton, StrokeIcon, SubPage, SwitchRow } from './ui';
 import { iconBirdOf } from './useLook';
 
@@ -162,7 +165,7 @@ const SettingsTab: React.FC = () => {
           }
           onClick={() => setPage('names')}
         />
-        {appService?.isAndroidApp && (
+        {(appService?.isAndroidApp || appService?.isIOSApp) && (
           <LinkRow
             title={_('Storage Space')}
             detail={_('See what takes room and delete what you don’t need')}
@@ -178,6 +181,24 @@ const SettingsTab: React.FC = () => {
                 : _('Off, the phone slows reading and exporting with the screen off')
             }
             onClick={() => void background.ask()}
+          />
+        )}
+        {(appService?.isAndroidApp || appService?.isIOSApp) && (
+          <LinkRow
+            title={_('Startup Log')}
+            detail={_('Copy how the last starts went, to send for checking')}
+            onClick={() => {
+              const logs = startupLogs();
+              void writeTextToClipboard(logs.join('\n\n') || 'No startup recorded yet').then(
+                (done) =>
+                  eventDispatcher.dispatch('toast', {
+                    type: done ? 'info' : 'error',
+                    message: done
+                      ? _('Copied {{count}} starts', { count: logs.length })
+                      : _('Could not copy'),
+                  }),
+              );
+            }}
           />
         )}
         <LinkRow

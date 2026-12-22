@@ -1252,6 +1252,9 @@ pub struct MusicFile {
     /// The folder under `folder`, e.g. the book's.
     pub book: String,
     pub size: u64,
+    /// readestPM: the file's full path, on iOS (Documents) only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize, Serialize)]

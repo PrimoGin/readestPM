@@ -11,7 +11,9 @@ import { useReaderStore } from '@/store/readerStore';
 import { useVieneuStore } from '@/store/vieneuStore';
 import { markBookDeleted } from '@/utils/book';
 import { askInApp } from './askInApp';
+import { resetOffline } from './audioOffline';
 import { useExportQueue } from './exportQueue';
+import { filesPlace } from './filesPlace';
 import {
   formatBytes,
   LASTING_GROUPS,
@@ -105,15 +107,19 @@ const StoragePage: React.FC = () => {
     update: _('Downloaded app updates'),
     temp: _('Temporary files'),
     exports: _('Finished MP3 exports in the list'),
+    chapters: _('Downloaded audiobook chapters'),
     voices: _('Offline voices'),
     books: _('Downloaded books and novels'),
-    music: _('Exported MP3s in Music/readestPM'),
+    music: _('Exported MP3s in {{place}}', { place: filesPlace('readestPM') }),
   };
   const groupDetail: Record<StorageGroup, string> = {
     tts: _('Made again when you listen'),
     update: _('No longer needed once installed'),
     temp: _('Shared and imported files, covers, translations, the browser’s cache'),
     exports: _('Only the list; the MP3 files stay'),
+    chapters: _('In {{place}}, for each book; they stream again', {
+      place: filesPlace('readestPM/Sách nói'),
+    }),
     voices: _('Download again to use them; back them up first in Voices'),
     books: _('Leave the library with their notes and progress'),
     music: _('The files themselves, for each book'),
@@ -196,6 +202,8 @@ const StoragePage: React.FC = () => {
       try {
         await item.remove();
         freed += item.bytes ?? 0;
+        // The player looks its downloads up again.
+        if (item.group === 'chapters') resetOffline();
       } catch (error) {
         if (error instanceof StorageRemoveError) kept += error.failed;
         else failed++;

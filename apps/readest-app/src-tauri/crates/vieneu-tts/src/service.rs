@@ -13,9 +13,9 @@ use crate::nano::Nano;
 use crate::zero::Zero;
 use crate::{encode, Engine, Speech, Voice};
 
-const TURBO_LIBRARY: &str = "libaudiocpp.so";
-const NANO_LIBRARY: &str = "libonnxruntime.so";
-const ZERO_LIBRARY: &str = "libzerotts.so";
+const TURBO_LIBRARY: &str = "audiocpp";
+const NANO_LIBRARY: &str = "onnxruntime";
+const ZERO_LIBRARY: &str = "zerotts";
 const DEFAULT_THREADS: usize = 4;
 /// What the speed test tries, up to the phone's number of cores.
 const MEASURED_THREADS: [usize; 5] = [2, 4, 6, 8, 10];
@@ -281,16 +281,22 @@ impl Service {
         let dictionary = install::dictionary_path(&self.dir);
         match self.model {
             Model::Turbo => Engine::open(
-                TURBO_LIBRARY.as_ref(),
+                library(TURBO_LIBRARY).as_ref(),
                 &install::model_path(&self.dir),
                 &dictionary,
                 threads,
             )
             .map(Loaded::Turbo),
-            Model::Nano => Nano::open(NANO_LIBRARY, &self.dir, &dictionary, threads)
+            Model::Nano => Nano::open(&library(NANO_LIBRARY), &self.dir, &dictionary, threads)
                 .map(|nano| Loaded::Nano(Box::new(nano))),
-            Model::Zero => Zero::open(ZERO_LIBRARY, NANO_LIBRARY, &self.dir, &dictionary, threads)
-                .map(|zero| Loaded::Zero(Box::new(zero))),
+            Model::Zero => Zero::open(
+                &library(ZERO_LIBRARY),
+                &library(NANO_LIBRARY),
+                &self.dir,
+                &dictionary,
+                threads,
+            )
+            .map(|zero| Loaded::Zero(Box::new(zero))),
         }
     }
 
@@ -326,14 +332,33 @@ fn saved_threads(file: &Path) -> Option<usize> {
     (1..=16).contains(&threads).then_some(threads)
 }
 
+/// Where an engine library is: Android finds `lib<name>.so` in the APK's own
+/// folder of libraries; on iOS it is `<name>.framework` in the app's
+/// Frameworks folder (test-ios.yml puts it there).
+fn library(name: &str) -> String {
+    #[cfg(target_os = "ios")]
+    if let Some(app) = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(Path::to_path_buf))
+    {
+        return app
+            .join("Frameworks")
+            .join(format!("{name}.framework"))
+            .join(name)
+            .to_string_lossy()
+            .into_owned();
+    }
+    format!("lib{name}.so")
+}
+
 /// The library is built for these; without them it would crash the app.
 fn is_supported() -> bool {
-    #[cfg(all(target_arch = "aarch64", target_os = "android"))]
+    #[cfg(all(target_arch = "aarch64", any(target_os = "android", target_os = "ios")))]
     {
         std::arch::is_aarch64_feature_detected!("dotprod")
             && std::arch::is_aarch64_feature_detected!("fp16")
     }
-    #[cfg(not(all(target_arch = "aarch64", target_os = "android")))]
+    #[cfg(not(all(target_arch = "aarch64", any(target_os = "android", target_os = "ios"))))]
     false
 }
 

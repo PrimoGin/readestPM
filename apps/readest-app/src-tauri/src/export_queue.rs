@@ -1,6 +1,9 @@
 // Books the reader queued to become MP3 files with the offline voices. The
 // queue itself is in crates/vieneu-tts; this runs it on a thread of its own,
-// with an Android service that keeps the app awake while it works.
+// with an Android service that keeps the app awake while it works. On iOS
+// the files go to the app's Documents folder (the Files app shows it as
+// readestPM), and ExportKeeper.swift keeps the app running while the phone
+// is locked (iOS 26's continued processing task, or the export sound).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -8,7 +11,9 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
-use tauri_plugin_native_bridge::{ExportServiceRequest, NativeBridgeExt, SaveAudioToMusicRequest};
+#[cfg(target_os = "android")]
+use tauri_plugin_native_bridge::SaveAudioToMusicRequest;
+use tauri_plugin_native_bridge::{ExportServiceRequest, NativeBridgeExt};
 use vieneu_tts::install::Model;
 use vieneu_tts::queue::{Entry, Job, Queue, Studio};
 use vieneu_tts::service::Format;
@@ -91,6 +96,21 @@ impl<R: Runtime> Studio for AppStudio<R> {
             .synthesize_at(text, voice, Format::Mp3, speed, fast)
     }
 
+    #[cfg(target_os = "ios")]
+    fn publish(&self, file: &Path, name: &str, folder: &str) -> Result<(), String> {
+        let documents = self.app.path().document_dir().map_err(|e| e.to_string())?;
+        let dir = ios_folder(&documents, folder);
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let dest = dir.join(name);
+        // A rename when both are on the same disk, a copy otherwise.
+        if std::fs::rename(file, &dest).is_err() {
+            std::fs::copy(file, &dest).map_err(|e| e.to_string())?;
+            let _ = std::fs::remove_file(file);
+        }
+        Ok(())
+    }
+
+    #[cfg(target_os = "android")]
     fn publish(&self, file: &Path, name: &str, folder: &str) -> Result<(), String> {
         let saved = self
             .app
@@ -126,13 +146,33 @@ impl<R: Runtime> Studio for AppStudio<R> {
                     percent,
                     ..Default::default()
                 });
-            // The work goes on without it as long as the app is open.
-            if let Err(error) = shown {
-                log::warn!("No export notification: {error}");
+            match shown {
+                // Cancelled from iOS's Live Activity: the reader's pause.
+                Ok(answer) if answer.paused => self.queue.pause(),
+                Ok(_) => {}
+                // The work goes on without it as long as the app is open.
+                Err(error) => log::warn!("No export notification: {error}"),
             }
         }
         let _ = self.app.emit(CHANGED, now);
     }
+}
+
+/// `folder` as the export screen gives it ("readestPM/<book>"), kept inside
+/// Documents whatever it says. The Files app already shows Documents as the
+/// app's own readestPM folder, so the leading "readestPM" is left out.
+#[cfg(any(target_os = "ios", test))]
+fn ios_folder(documents: &Path, folder: &str) -> PathBuf {
+    let mut dir = documents.to_path_buf();
+    let parts = folder
+        .split(['/', '\\'])
+        .filter(|part| !part.is_empty() && *part != "." && *part != "..");
+    for (i, part) in parts.enumerate() {
+        if !(i == 0 && part == "readestPM") {
+            dir.push(part);
+        }
+    }
+    dir
 }
 
 #[tauri::command]
@@ -223,6 +263,20 @@ fn start<R: Runtime>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keeps_ios_files_in_documents() {
+        let documents = Path::new("/docs");
+        assert_eq!(
+            ios_folder(documents, "readestPM/Sách"),
+            Path::new("/docs/Sách")
+        );
+        assert_eq!(
+            ios_folder(documents, "a/readestPM"),
+            Path::new("/docs/a/readestPM")
+        );
+        assert_eq!(ios_folder(documents, "../a/./b"), Path::new("/docs/a/b"));
+    }
 
     #[test]
     fn says_the_time_left_roughly() {

@@ -137,10 +137,13 @@ import ImportFromFolderDialog, {
 import WebSourcesDialog from './components/WebSourcesDialog';
 import ImportNovelDialog, { type NovelStart } from './components/ImportNovelDialog';
 import NovelSitesDialog from './components/NovelSitesDialog';
+import AudiobooksDialog, { takeAudiobooksReturn } from '@/pm/AudiobooksDialog';
 import ImportPastedTextDialog from './components/ImportPastedTextDialog';
 import { moveBookVoice } from '@/pm/bookVoices';
 import NovelBar from '@/pm/NovelBar';
 import PmShell from '@/pm/PmShell';
+import { useShelfGate } from '@/pm/shelfGate';
+import { markStartup } from '@/pm/startupLog';
 import { looksLikeNovel } from '@/services/novel/chapterList';
 import { novelSourceOf } from '@/services/novel/novelRecord';
 import NowPlayingBar from './components/NowPlayingBar';
@@ -320,6 +323,8 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   const [showImportNovel, setShowImportNovel] = useState(false);
   const [novelStart, setNovelStart] = useState<NovelStart | null>(null);
   const [showNovelSites, setShowNovelSites] = useState(false);
+  // Back from the player to the online audiobook it was opened from.
+  const [showAudiobooks, setShowAudiobooks] = useState(takeAudiobooksReturn);
   const [showImportPastedText, setShowImportPastedText] = useState(false);
   const [importMenuAnchor, setImportMenuAnchor] = useState<HTMLElement | null>(null);
   const [loading, setLoading] = useState(false);
@@ -328,6 +333,8 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   // immediately. This prevents `showBookshelf` from briefly being false on
   // remount, which used to flash a placeholder before `initLibrary` finished.
   const [libraryLoaded, setLibraryLoaded] = useState(() => libraryBooks.length > 0);
+  // The bookshelf is built once the welcome screen has played, see pm/shelfGate.ts.
+  const shelfHeld = useShelfGate((state) => state.held);
   const [isSelectMode, setIsSelectMode] = useState(false);
   const [isSelectAll, setIsSelectAll] = useState(false);
   const [isSelectNone, setIsSelectNone] = useState(false);
@@ -811,6 +818,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     const initLibrary = async () => {
       const appService = await envConfig.getAppService();
       const settings = await appService.loadSettings();
+      markStartup('library: settings read');
       setSettings(settings);
 
       // Re-grant fs_scope / asset_protocol_scope for every external
@@ -830,6 +838,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
 
       // Reuse the library from the store when we return from the reader
       let library = hasCachedLibrary ? libraryBooks : await appService.loadLibraryBooks();
+      markStartup(`library: ${library.length} books read`);
       try {
         library = await recoverBookshelfGroupChanges(envConfig, library);
       } catch (error) {
@@ -863,6 +872,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
       // do we commit it.
       if (!hasCachedLibrary || library !== libraryBooks) {
         setLibrary(library);
+        markStartup('library: shelves grouped');
       }
       setLibraryLoaded(true);
       if (loadingTimeout) clearTimeout(loadingTimeout);
@@ -2084,7 +2094,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     return <div className={clsx('full-height bg-base-200', isWebPwa && 'fixed inset-0')} />;
   }
 
-  const showBookshelf = libraryLoaded || libraryBooks.length > 0;
+  const showBookshelf = !shelfHeld && (libraryLoaded || libraryBooks.length > 0);
 
   const isDetailsPinned = !!settings.libraryBookDetailsPinned && canPinDetails;
   const handleToggleDetailsPin = (keep?: Book) => {
@@ -2170,6 +2180,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
                 isTauriAppPlatform() ? () => setShowImportNovel(true) : undefined
               }
               onOpenNovelSites={isTauriAppPlatform() ? () => setShowNovelSites(true) : undefined}
+              onOpenAudiobooks={isTauriAppPlatform() ? () => setShowAudiobooks(true) : undefined}
               onOpenCatalogManager={handleShowOPDSDialog}
               onOpenFeeds={handleShowFeeds}
               onToggleSelectMode={() => handleSetSelectMode(!isSelectMode)}
@@ -2321,6 +2332,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
             isTauriAppPlatform() ? () => setShowImportNovel(true) : undefined
           }
           onOpenNovelSites={isTauriAppPlatform() ? () => setShowNovelSites(true) : undefined}
+          onOpenAudiobooks={isTauriAppPlatform() ? () => setShowAudiobooks(true) : undefined}
           onOpenCatalogManager={handleShowOPDSDialog}
           onOpenFeeds={handleShowFeeds}
         />
@@ -2436,6 +2448,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
         onClose={() => setShowNovelSites(false)}
         onPick={(page) => openNovelDialog({ url: page.url, page })}
       />
+      <AudiobooksDialog isOpen={showAudiobooks} onClose={() => setShowAudiobooks(false)} />
       <ImportPastedTextDialog
         isOpen={showImportPastedText}
         onClose={() => setShowImportPastedText(false)}

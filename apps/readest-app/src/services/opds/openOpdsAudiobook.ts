@@ -7,14 +7,18 @@
 // that are already source-agnostic: AudiobookController, AudiobookTimeline via
 // ABSTrack, and the TTS session manager.
 import { BlobAudioClock, HtmlAudioClock } from '@/services/audiobook/AudiobookClock';
+import { NativeAudiobookClock } from '@/services/audiobook/NativeAudiobookClock';
+import { isTauriAppPlatform } from '@/services/environment';
+import { loadOffline, offlinePath } from '@/pm/audioOffline';
+import { getOSPlatform, uniqueId } from '@/utils/misc';
 import { AudiobookController } from '@/services/audiobook/AudiobookController';
 import type { AudiobookSource } from '@/services/audiobook/AudiobookController';
 import { ttsSessionManager } from '@/services/tts/TTSSessionManager';
 import type { TTSMediaBridgeMeta } from '@/services/tts/ttsMediaBridge';
 import { useLibraryStore } from '@/store/libraryStore';
+import type { ABSChapter, ABSTrack } from '@/types/audiobookshelf';
 import type { Book } from '@/types/book';
 import type { AppService } from '@/types/system';
-import { uniqueId } from '@/utils/misc';
 import { buildOpdsAudioTracks, parseOpdsAudioFilePath } from './audiobook';
 import {
   buildOpdsAudioUrl,
@@ -139,15 +143,32 @@ export const openOpdsAudiobookSession = async (input: {
   // Otherwise the bytes come through a headered fetch first (native only).
   const streamable = canStreamOpdsAudio(auth);
 
+  // readestPM: on Android and iOS a book whose chapters can be downloaded for offline
+  // listening (src/pm/audioOffline.ts) always plays through the native player,
+  // which reads downloaded chapters from their files and streams the rest by
+  // URL. It asks for each chapter's address as it reaches it (resolveUrl
+  // below), so a chapter downloaded while the book plays is taken from the
+  // phone without reopening the book. The web page's player could not read
+  // those files, so choosing it while nothing was downloaded yet left a fresh
+  // download streaming until the book was opened again.
+  const nativeClock = streamable && isOfflineCapable();
+  if (nativeClock) await loadOffline(book.hash, data.title || book.title, data.tracks);
+
   // Durations come from each file's header (a few KB), so nothing has to be
   // downloaded to build the timeline. That is what lets the non-streamable
   // path stay lazy: BlobAudioClock fetches a track when it is actually played
   // and releases the previous one, instead of pulling the whole book up front.
   const playUrls = data.tracks.map((track) => buildOpdsAudioUrl(track.href));
-  const durations = await probeAudioDurations(
-    playUrls,
-    data.tracks.map((track) => ({ href: track.href, auth })),
-  );
+  // readestPM: a source that already knows every length (the Internet
+  // Archive, src/pm/archive.ts) skips the probe, which for a book of hundreds
+  // of files would keep the player waiting.
+  const known = data.tracks.map((track) => track.duration ?? 0);
+  const durations = known.every((d) => d > 0)
+    ? known
+    : await probeAudioDurations(
+        playUrls,
+        data.tracks.map((track) => ({ href: track.href, auth })),
+      );
   const tracks = buildOpdsAudioTracks(data.tracks, durations);
   if (tracks.length === 0) return null;
   // A track whose duration could not be read is dropped by the layout above,
@@ -168,10 +189,19 @@ export const openOpdsAudiobookSession = async (input: {
     // OPDS carries no chapter metadata. With none supplied the timeline falls
     // back to track boundaries, which for a per-chapter-file audiobook (the
     // common shape) is the same thing.
-    chapters: [],
+    // readestPM: no chapter list hid the player's Chapters button, so a book of
+    // many files offers each file as a chapter to jump to.
+    chapters: tracks.length > 1 ? opdsTrackChapters(tracks) : [],
     // Both clocks take the catalog href as-is: the streaming clock loads it
     // directly, the blob clock hands it to the loader below.
-    resolveUrl: (contentPath: string) => contentPath,
+    // readestPM: a chapter downloaded for offline listening plays from its
+    // file, which only the native player can open on Android. Looked up each
+    // time a chapter loads, so it includes chapters downloaded since opening.
+    resolveUrl: (contentPath: string) => {
+      const index = data.tracks.findIndex((track) => track.href === contentPath);
+      const local = nativeClock && index >= 0 ? offlinePath(book.hash, index) : null;
+      return local ?? contentPath;
+    },
     startAt: readLocalPosition(book, totalDuration),
   };
 
@@ -181,11 +211,13 @@ export const openOpdsAudiobookSession = async (input: {
   // No CORS mode here: a catalog that plays on the web app today does so
   // through a Cross-Origin-Resource-Policy header, which a CORS request would
   // not satisfy.
-  const clock = streamable
-    ? new HtmlAudioClock({ cors: false })
-    : new BlobAudioClock((href) =>
-        fetchOpdsAudioBlob(href, auth, mimeByHref.get(href) ?? 'audio/mpeg'),
-      );
+  const clock = nativeClock
+    ? new NativeAudiobookClock()
+    : streamable
+      ? new HtmlAudioClock({ cors: false })
+      : new BlobAudioClock((href) =>
+          fetchOpdsAudioBlob(href, auth, mimeByHref.get(href) ?? 'audio/mpeg'),
+        );
 
   const controller = new AudiobookController(source, clock, {
     onTick: (position) => saveProgress(position, false),
@@ -203,10 +235,33 @@ export const openOpdsAudiobookSession = async (input: {
     metadataMode: 'chapter',
     // HtmlAudioClock plays through the WebView media element, which requests
     // Android audio focus itself; the media service must not also claim it.
-    ownsAudioFocus: false,
+    // The native player (downloaded chapters) is the media service's own.
+    ownsAudioFocus: nativeClock,
     getSectionLabel: () => controller.getCurrentChapter()?.title,
   };
   ttsSessionManager.claim(bookKey, controller, meta);
 
   return { bookKey, controller };
 };
+
+/** One chapter per file: its title, or its file name, and where it starts. */
+export const opdsTrackChapters = (tracks: ABSTrack[]): ABSChapter[] =>
+  tracks.map((track) => ({
+    id: track.index,
+    start: track.startOffset,
+    end: track.startOffset + track.duration,
+    title: track.title || fileStem(track.contentUrl),
+  }));
+
+const fileStem = (href: string): string => {
+  const name = href.replace(/[?#].*$/, '').replace(/^.*\//, '');
+  try {
+    return decodeURIComponent(name).replace(/\.[a-z0-9]+$/i, '');
+  } catch {
+    return name;
+  }
+};
+
+/** readestPM: where chapters can be downloaded: the Android and iOS apps. */
+export const isOfflineCapable = (): boolean =>
+  isTauriAppPlatform() && ['android', 'ios'].includes(getOSPlatform());

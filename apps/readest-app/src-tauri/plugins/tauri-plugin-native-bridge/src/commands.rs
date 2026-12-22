@@ -69,6 +69,11 @@ pub(crate) async fn background_work_allowed<R: Runtime>(
 }
 
 #[command]
+pub(crate) async fn open_manga<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    app.native_bridge().open_manga()
+}
+
+#[command]
 pub(crate) async fn set_app_icon<R: Runtime>(
     app: AppHandle<R>,
     payload: SetAppIconRequest,

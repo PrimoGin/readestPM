@@ -1,0 +1,5 @@
+# The Mihon source that readestPMG is built from (Apache-2.0).
+# prepare.sh clones this commit into manga/mihon and applies the changes in this folder.
+repo=https://github.com/mihonapp/mihon.git
+commit=e432937015fd6a8ba91f9cfec4e1692e6a265c3c
+version=0.21.3

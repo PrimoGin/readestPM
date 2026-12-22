@@ -1,0 +1,125 @@
+// readestPM: Tauri's settings plus readestPMG, the manga part built from
+// Mihon (src-tauri/manga; manga/prepare.sh fetches it before a build).
+// Committed so that it replaces the file `tauri android init` writes.
+pluginManagement {
+    includeBuild('../../manga/mihon/gradle/build-logic')
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+        maven { url = 'https://www.jitpack.io' }
+    }
+}
+
+dependencyResolutionManagement {
+    versionCatalogs {
+        libs {
+            from(files('../../manga/mihon/gradle/libs.versions.toml'))
+        }
+        mihonx {
+            from(files('../../manga/mihon/gradle/mihon.versions.toml'))
+        }
+    }
+    repositories {
+        google()
+        mavenCentral()
+        maven { url = 'https://www.jitpack.io' }
+    }
+}
+
+enableFeaturePreview('TYPESAFE_PROJECT_ACCESSORS')
+
+include ':app'
+
+apply from: 'tauri.settings.gradle'
+
+def mihonDir = new File(settingsDir, '../../manga/mihon').canonicalFile
+if (!new File(mihonDir, 'app/build.gradle.kts').exists()) {
+    throw new GradleException("readestPMG is missing: run src-tauri/manga/prepare.sh first")
+}
+
+// Mihon's app module is :manga here; its other modules keep their own paths.
+include ':manga'
+project(':manga').projectDir = new File(mihonDir, 'app')
+[
+    ':core-metadata', ':core:archive', ':core:common', ':core:metro', ':core:navigation',
+    ':data', ':domain', ':i18n',
+    ':icons:custom-material-symbols', ':icons:material-symbols', ':icons:simple-icons',
+    ':presentation-core', ':presentation-widget', ':source-api', ':source-local', ':telemetry'
+].each { path ->
+    include path
+    project(path).projectDir = new File(mihonDir, path.substring(1).replace(':', '/'))
+}
+project(':core').projectDir = new File(mihonDir, 'core')
+project(':icons').projectDir = new File(mihonDir, 'icons')
+
+// Mihon is built with Android's built-in Kotlin (AGP 9), which refuses modules
+// that still apply the separate Kotlin plugin, as Tauri's own and its plugins'
+// Android modules do. Before those modules are read, take that plugin and its
+// kotlinOptions block out of their build files (they then compile with the
+// built-in Kotlin, at the Java version they already set). Safe to run again.
+def kotlinPluginLine = ~/(?m)^[ \t]*(id\("org\.jetbrains\.kotlin\.android"\)|id\("kotlin-android"\)|kotlin\("android"\))[^\n]*\n/
+def kotlinOptionsBlock = ~/(?s)\n[ \t]*kotlinOptions[ \t]*\{[^{}]*\}/
+rootProject.children.each { p ->
+    def dir = p.projectDir.canonicalFile
+    if (dir.path.startsWith(mihonDir.path)) return
+    def f = new File(dir, 'build.gradle.kts')
+    if (!f.exists()) return
+    def text = f.getText('UTF-8')
+    def patched = text.replaceAll(kotlinPluginLine, '').replaceAll(kotlinOptionsBlock, '')
+    // AGP 9 also checks each library against :tauri-android, which needs
+    // compileSdk 36 or later (tauri-plugin-sharekit says 35, sign-in-with-apple 34).
+    patched = patched.replaceAll(/(?m)^([ \t]*compileSdk[ \t]*=[ \t]*)(\d+)/) { all, lead, n ->
+        n.toInteger() < 36 ? "${lead}36" : all
+    }
+    if (patched != text) {
+        f.setText(patched, 'UTF-8')
+        println "readestPM: adapted ${p.path} to Android Gradle 9 (built-in Kotlin, compileSdk 36)"
+    }
+    // AGP 9 fails on a consumer rules file that is named but missing (as in
+    // tauri-plugin-device-info); an empty one means the same as none.
+    (text =~ /consumerProguardFiles\(\s*"([^"]+)"\s*\)/).each { m ->
+        def rules = new File(dir, m[1])
+        if (!rules.exists()) {
+            rules.text = ''
+            println "readestPM: added empty ${m[1]} to ${p.path}"
+        }
+    }
+}
+
+// tauri-plugin-webview-upgrade generates a source folder that more tasks read
+// under AGP 9 than it declares (extractReleaseAnnotations and others): make
+// every task in that module wait for the generator.
+rootProject.children.each { p ->
+    if (p.name != 'tauri-plugin-webview-upgrade') return
+    def f = new File(p.projectDir, 'build.gradle.kts')
+    def text = f.getText('UTF-8')
+    if (!text.contains('generateWebViewUpgradeConfig') || text.contains('readestPM: AGP 9')) return
+    f.append('''
+
+// readestPM: AGP 9 needs every reader of the generated folder to wait for it.
+tasks.configureEach {
+    if (name != "generateWebViewUpgradeConfig" && name != "clean") {
+        dependsOn(generateWebViewUpgradeConfig)
+    }
+}
+''', 'UTF-8')
+    println "readestPM: tasks of ${p.path} now wait for its generated config"
+}
+
+// Gradle 9 dropped Project.exec, which Tauri's generated BuildTask still uses
+// to call the Tauri CLI. Give the task Gradle's ExecOperations instead.
+new File(settingsDir, 'buildSrc/src').eachFileRecurse { f ->
+    if (f.name != 'BuildTask.kt') return
+    def text = f.getText('UTF-8')
+    if (!text.contains('project.exec {')) return
+    def patched = text
+        .replace('open class BuildTask : DefaultTask()',
+                 'open class BuildTask @javax.inject.Inject constructor(\n    private val execOperations: org.gradle.process.ExecOperations,\n) : DefaultTask()')
+        .replace('project.exec {', 'execOperations.exec {')
+    if (!patched.contains('execOperations.exec {') || patched.contains('open class BuildTask : DefaultTask()')) {
+        throw new GradleException("readestPM: could not adapt ${f} to Gradle 9")
+    }
+    f.setText(patched, 'UTF-8')
+    println "readestPM: BuildTask now runs the Tauri CLI through ExecOperations"
+}

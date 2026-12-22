@@ -10,7 +10,7 @@ import { setAskInApp } from './askInApp';
 import './pm.css';
 
 // readestPM: Android draws a <select>'s options and the app's yes/no questions
-// in its own grey dialogs. This puts both in a sheet in the app's colors
+// in its own grey dialogs (iOS in its own wheel and alerts). This puts both in a sheet in the app's colors
 // instead, for every <select> in the app, without changing each one.
 
 const ACTIVE_CLASS = 'pm-own-pickers';
@@ -75,7 +75,8 @@ const ThemedPickers: React.FC<{ force?: boolean }> = ({ force = false }) => {
   const [active, setActive] = useState(force);
 
   useEffect(() => {
-    if (!force && getOSPlatform() === 'android') setActive(true);
+    // On iPhone too, so the two apps look the same.
+    if (!force && ['android', 'ios'].includes(getOSPlatform())) setActive(true);
   }, [force]);
 
   useEffect(() => {

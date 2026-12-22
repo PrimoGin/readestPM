@@ -195,5 +195,7 @@
   "Next {{count}} Chapters_one": "Next Chapter",
   "Next {{count}} Chapters_other": "Next {{count}} Chapters",
   "{{count}} more_one": "{{count}} more",
-  "{{count}} more_other": "{{count}} more"
+  "{{count}} more_other": "{{count}} more",
+  "Copied {{count}} starts_one": "Copied {{count}} start",
+  "Copied {{count}} starts_other": "Copied {{count}} starts"
 }

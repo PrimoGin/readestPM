@@ -47,7 +47,7 @@ mod discord_rpc;
 #[cfg(any(target_os = "android", test))]
 mod eink_identity;
 mod epub_parser;
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", target_os = "ios"))]
 mod export_queue;
 #[cfg(target_os = "android")]
 mod novel_fetch;
@@ -71,7 +71,7 @@ mod sentry_config;
 mod spawn_fresh_browser;
 mod transfer_file;
 mod tts_pack;
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", target_os = "ios"))]
 mod vieneu;
 mod web_browser;
 #[cfg(desktop)]
@@ -700,37 +700,37 @@ pub fn run() {
             dir_scanner::read_dir,
             backup_zip::write_backup_zip,
             tts_pack::tts_write_pack,
-            #[cfg(target_os = "android")]
+            #[cfg(any(target_os = "android", target_os = "ios"))]
             vieneu::vieneu_status,
-            #[cfg(target_os = "android")]
+            #[cfg(any(target_os = "android", target_os = "ios"))]
             vieneu::vieneu_install,
-            #[cfg(target_os = "android")]
+            #[cfg(any(target_os = "android", target_os = "ios"))]
             vieneu::vieneu_cancel_install,
-            #[cfg(target_os = "android")]
+            #[cfg(any(target_os = "android", target_os = "ios"))]
             vieneu::vieneu_remove,
-            #[cfg(target_os = "android")]
+            #[cfg(any(target_os = "android", target_os = "ios"))]
             vieneu::vieneu_unload,
-            #[cfg(target_os = "android")]
+            #[cfg(any(target_os = "android", target_os = "ios"))]
             vieneu::vieneu_synthesize,
-            #[cfg(target_os = "android")]
+            #[cfg(any(target_os = "android", target_os = "ios"))]
             vieneu::vieneu_measure,
-            #[cfg(target_os = "android")]
+            #[cfg(any(target_os = "android", target_os = "ios"))]
             vieneu::vieneu_export,
-            #[cfg(target_os = "android")]
+            #[cfg(any(target_os = "android", target_os = "ios"))]
             vieneu::vieneu_import,
-            #[cfg(target_os = "android")]
+            #[cfg(any(target_os = "android", target_os = "ios"))]
             export_queue::export_list,
-            #[cfg(target_os = "android")]
+            #[cfg(any(target_os = "android", target_os = "ios"))]
             export_queue::export_speeds,
-            #[cfg(target_os = "android")]
+            #[cfg(any(target_os = "android", target_os = "ios"))]
             export_queue::export_add,
-            #[cfg(target_os = "android")]
+            #[cfg(any(target_os = "android", target_os = "ios"))]
             export_queue::export_remove,
-            #[cfg(target_os = "android")]
+            #[cfg(any(target_os = "android", target_os = "ios"))]
             export_queue::export_pause,
-            #[cfg(target_os = "android")]
+            #[cfg(any(target_os = "android", target_os = "ios"))]
             export_queue::export_start,
-            #[cfg(target_os = "android")]
+            #[cfg(any(target_os = "android", target_os = "ios"))]
             export_queue::export_resume,
             #[cfg(target_os = "android")]
             novel_fetch::novel_fetch_start,
@@ -901,9 +901,9 @@ pub fn run() {
                 app.manage(discord_client);
             }
             app.manage(localsend::LocalSendState::default());
-            #[cfg(target_os = "android")]
+            #[cfg(any(target_os = "android", target_os = "ios"))]
             vieneu::init(app.handle())?;
-            #[cfg(target_os = "android")]
+            #[cfg(any(target_os = "android", target_os = "ios"))]
             export_queue::init(app.handle())?;
             #[cfg(target_os = "android")]
             novel_fetch::init(app.handle())?;

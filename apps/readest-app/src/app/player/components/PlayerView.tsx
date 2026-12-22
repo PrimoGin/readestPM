@@ -4,6 +4,7 @@ import {
   MdAlarm,
   MdCheck,
   MdChevronRight,
+  MdDownloadDone,
   MdGraphicEq,
   MdMenuBook,
   MdOutlinePause,
@@ -33,8 +34,10 @@ import Dialog from '@/components/Dialog';
 import Spinner from '@/components/Spinner';
 import EpisodesView from './EpisodesView';
 import PlayerHeader from './PlayerHeader';
+import { DownloadNextButton, OfflineChapterButton, useCanDownload } from '@/pm/OfflineChapters';
+import { useOffline } from '@/pm/audioOffline';
 
-type PlayerSubView = 'main' | 'speed' | 'timer' | 'chapters' | 'episodes';
+type PlayerSubView = 'main' | 'speed' | 'timer' | 'chapters' | 'episodes' | 'downloaded';
 
 interface PlayerViewProps {
   book: Book;
@@ -225,6 +228,21 @@ const PlayerView = ({
   };
 
   const chapters = controller.getChapters();
+  const canDownload = useCanDownload(book);
+  // readestPM: the chapters on this device, for the Downloaded list, the
+  // filter in Chapters and the line under the chapter's title.
+  const { done: downloaded } = useOffline(canDownload ? book.hash : null);
+  const [chapterFilter, setChapterFilter] = useState<'all' | 'downloaded'>('all');
+  const currentIndex = currentChapter ? chapters.indexOf(currentChapter) : -1;
+
+  // readestPM: a book of hundreds of chapters opens its list at the one playing.
+  useEffect(() => {
+    if (view !== 'chapters' && view !== 'downloaded') return;
+    const frame = requestAnimationFrame(() => {
+      document.querySelector('[data-active-chapter]')?.scrollIntoView({ block: 'center' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [view, chapterFilter]);
   const episodeId = controller.getEpisodeId();
   // A podcast episode's title lives on the controller's source, not on
   // `book` (the show); falls back to the show for a plain audiobook.
@@ -250,9 +268,11 @@ const PlayerView = ({
       ? _('Speed')
       : view === 'chapters'
         ? _('Chapters')
-        : view === 'episodes'
-          ? _('Episodes')
-          : _('Set Timeout');
+        : view === 'downloaded'
+          ? _('Downloaded')
+          : view === 'episodes'
+            ? _('Episodes')
+            : _('Set Timeout');
 
   return (
     <div className='bg-base-100 flex h-full w-full flex-col overflow-hidden'>
@@ -278,6 +298,25 @@ const PlayerView = ({
             <span className='text-base-content/60 line-clamp-1 text-sm'>
               {currentChapter.title}
             </span>
+          )}
+          {canDownload && currentIndex >= 0 && (
+            // readestPM: whether this chapter plays from the phone, and how many do.
+            <button
+              type='button'
+              className='text-base-content/60 mt-1 flex items-center gap-1 text-xs'
+              onClick={() => downloaded.size > 0 && setView('downloaded')}
+            >
+              {downloaded.has(currentIndex) ? (
+                <>
+                  <MdCheck className='text-primary' aria-hidden='true' />
+                  {_('Downloaded on this phone')}
+                </>
+              ) : (
+                _('Playing online')
+              )}
+              {downloaded.size > 0 &&
+                ` · ${_('{{count}} chapters downloaded', { count: downloaded.size })}`}
+            </button>
           )}
         </div>
         <div className='w-full max-w-md'>
@@ -370,6 +409,22 @@ const PlayerView = ({
               </span>
             </button>
           )}
+          {canDownload && (
+            <button
+              type='button'
+              aria-label={_('Downloaded')}
+              onClick={() => setView('downloaded')}
+              className='not-eink:bg-base-200 eink-bordered flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl'
+            >
+              <span className='flex items-center gap-1 text-sm font-semibold tabular-nums'>
+                <MdDownloadDone size={iconSize18} aria-hidden='true' />
+                {downloaded.size}
+              </span>
+              <span className='text-base-content/60 max-w-full truncate px-1 text-xs'>
+                {_('Downloaded')}
+              </span>
+            </button>
+          )}
           {episodeId && (
             <button
               type='button'
@@ -414,14 +469,56 @@ const PlayerView = ({
             ))}
           </div>
         )}
-        {view === 'chapters' && (
+        {(view === 'chapters' || view === 'downloaded') && (
           <div className='flex w-full max-w-md flex-col'>
+            {view === 'chapters' && canDownload && (
+              <div className='mb-2 flex flex-wrap items-center gap-2'>
+                <div className='flex gap-1' role='tablist'>
+                  {(['all', 'downloaded'] as const).map((filter) => (
+                    <button
+                      key={filter}
+                      type='button'
+                      role='tab'
+                      aria-selected={chapterFilter === filter}
+                      onClick={() => setChapterFilter(filter)}
+                      className={clsx(
+                        'eink-bordered rounded-full px-3 py-1 text-sm',
+                        chapterFilter === filter
+                          ? 'bg-base-content text-base-100'
+                          : 'not-eink:bg-base-200',
+                      )}
+                    >
+                      {filter === 'all' ? _('All') : `${_('Downloaded')} (${downloaded.size})`}
+                    </button>
+                  ))}
+                </div>
+                {chapterFilter === 'all' && (
+                  <DownloadNextButton
+                    hash={book.hash}
+                    from={Math.max(0, currentIndex)}
+                    total={chapters.length}
+                  />
+                )}
+              </div>
+            )}
+            {(view === 'downloaded' || chapterFilter === 'downloaded') && downloaded.size === 0 && (
+              <p className='text-base-content/60 px-2 py-6 text-center text-sm'>
+                {_('No chapters downloaded yet. Download them in Chapters.')}
+              </p>
+            )}
             {chapters.map((chapter, index) => {
+              if (
+                (view === 'downloaded' || chapterFilter === 'downloaded') &&
+                !downloaded.has(index)
+              ) {
+                return null;
+              }
               const isActive = chapter === currentChapter;
-              return (
+              const row = (
                 <button
                   key={chapter.id}
                   type='button'
+                  data-active-chapter={isActive || undefined}
                   onClick={() => handleSelectChapter(index)}
                   className={clsx(
                     'flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-start',
@@ -436,16 +533,28 @@ const PlayerView = ({
                   )}
                   <span
                     className={clsx(
-                      'line-clamp-1 min-w-0 flex-1 text-sm',
+                      // readestPM: two lines, broken anywhere, and numbered: chapters named
+                      // after their files all begin alike.
+                      'line-clamp-2 min-w-0 flex-1 break-all text-sm',
                       isActive && 'font-semibold',
                     )}
                   >
+                    <span className='text-base-content/60 tabular-nums'>{index + 1}. </span>
                     {chapter.title}
                   </span>
                   <span className='text-base-content/60 shrink-0 text-xs tabular-nums'>
                     {formatPlaybackTime(chapter.start)}
                   </span>
                 </button>
+              );
+              // readestPM: a download button beside each chapter of a streamed book.
+              return canDownload ? (
+                <div key={chapter.id} className='flex items-center gap-1'>
+                  <div className='min-w-0 flex-1'>{row}</div>
+                  <OfflineChapterButton hash={book.hash} index={index} />
+                </div>
+              ) : (
+                row
               );
             })}
           </div>

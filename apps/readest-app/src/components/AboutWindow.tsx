@@ -132,6 +132,8 @@ export const AboutWindow = () => {
     setUpdateStatus(null);
   };
 
+  // readestPM: the Android and iOS apps show their own About.
+  const isPM = !!(appService?.isAndroidApp || appService?.isIOSApp);
   const versionInfo = `${_('Version {{version}}', { version: getAppVersion() })} (${browserInfo})`;
 
   // Mobile users can't select the version string to paste it into a bug
@@ -154,14 +156,12 @@ export const AboutWindow = () => {
     <Dialog
       id='about_window'
       isOpen={isOpen}
-      title={appService?.isAndroidApp ? _('About readestPM') : _('About Readest')}
+      title={isPM ? _('About readestPM') : _('About Readest')}
       onClose={handleClose}
       boxClassName='sm:w-[480px]! sm:max-w-(--breakpoint-sm)! sm:h-auto'
     >
-      {isOpen && appService?.isAndroidApp && (
-        <About webview={browserInfo} onCopy={handleCopyVersion} />
-      )}
-      {isOpen && !appService?.isAndroidApp && (
+      {isOpen && isPM && <About webview={browserInfo} onCopy={handleCopyVersion} />}
+      {isOpen && !isPM && (
         <div className='about-content flex flex-col items-center justify-center gap-4 pb-10 sm:pb-0'>
           <div className='flex flex-1 flex-col items-center justify-end gap-2 px-8 py-2'>
             <div className='mb-2 mt-6'>

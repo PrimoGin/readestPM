@@ -188,3 +188,31 @@ describe('incomplete timeline', () => {
     );
   });
 });
+
+describe('opdsTrackChapters', () => {
+  it('makes one chapter per file, named by its title or file name', async () => {
+    const { opdsTrackChapters } = await import('@/services/opds/openOpdsAudiobook');
+    expect(
+      opdsTrackChapters([
+        {
+          index: 0,
+          startOffset: 0,
+          duration: 10,
+          contentUrl: 'https://h/a/T%E1%BA%ADp%201.mp3',
+          mimeType: 'audio/mpeg',
+        },
+        {
+          index: 1,
+          startOffset: 10,
+          duration: 5,
+          contentUrl: 'https://h/a/2.mp3',
+          mimeType: 'audio/mpeg',
+          title: 'Two',
+        },
+      ]),
+    ).toEqual([
+      { id: 0, start: 0, end: 10, title: 'Tập 1' },
+      { id: 1, start: 10, end: 15, title: 'Two' },
+    ]);
+  });
+});

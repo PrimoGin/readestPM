@@ -62,6 +62,39 @@ class LockScreenOrientationRequestArgs: Decodable {
   let orientation: String?
 }
 
+// readestPM: the MP3 export, see ExportKeeper.swift.
+class ExportServiceRequestArgs: Decodable {
+  let work: String?
+  let running: Bool?
+  let title: String?
+  let text: String?
+  let percent: Int?
+}
+
+class SetExportSoundRequestArgs: Decodable {
+  let sound: String
+}
+
+// readestPM: the app's audio files in Documents, see PmFiles.swift.
+class ListMusicFilesRequestArgs: Decodable {
+  let folder: String
+}
+
+class DeleteMusicFilesRequestArgs: Decodable {
+  let ids: [Int64]
+}
+
+class SaveAudioToMusicRequestArgs: Decodable {
+  let srcPath: String
+  let fileName: String
+  let folder: String
+}
+
+// readestPM: the home screen icon, one per bird (useLook.ts).
+class SetAppIconRequestArgs: Decodable {
+  let name: String
+}
+
 class SetScreenWakeLockRequestArgs: Decodable {
   let enabled: Bool
 }
@@ -1411,6 +1444,123 @@ class NativeBridgePlugin: Plugin {
   @objc public func get_system_color_scheme(_ invoke: Invoke) {
     DispatchQueue.main.async { [weak self] in
       invoke.resolve(["colorScheme": self?.systemColorScheme() ?? "light"])
+    }
+  }
+
+  // readestPM: called by export_queue.rs while MP3 files are exported.
+  @objc public func export_service(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(ExportServiceRequestArgs.self) else {
+      return invoke.reject("Failed to parse arguments")
+    }
+    DispatchQueue.main.async {
+      var paused = false
+      if (args.work ?? "mp3") == "mp3" {
+        paused = ExportKeeper.shared.update(
+          running: args.running ?? false,
+          title: args.title ?? "",
+          text: args.text ?? "",
+          percent: args.percent ?? 0
+        )
+      }
+      invoke.resolve(["paused": paused])
+    }
+  }
+
+  // readestPM: the sound played while MP3 files are exported on older iOS.
+  @objc public func set_export_sound(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(SetExportSoundRequestArgs.self) else {
+      return invoke.reject("Failed to parse arguments")
+    }
+    DispatchQueue.main.async {
+      ExportKeeper.shared.choose(sound: args.sound)
+      invoke.resolve()
+    }
+  }
+
+  // readestPM: the MP3 files and downloaded audiobook chapters in Documents,
+  // for the Storage page and the Mine tab.
+  @objc public func list_music_files(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(ListMusicFilesRequestArgs.self) else {
+      return invoke.reject("Failed to parse arguments")
+    }
+    DispatchQueue.global(qos: .userInitiated).async {
+      do {
+        let files = try PmFiles.list(args.folder).map { file -> [String: Any] in
+          [
+            "id": file.id, "name": file.name, "book": file.book, "size": file.size,
+            "path": file.url.path,
+          ]
+        }
+        invoke.resolve(["files": files])
+      } catch {
+        invoke.resolve(["files": [[String: Any]](), "error": error.localizedDescription])
+      }
+    }
+  }
+
+  @objc public func delete_music_files(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(DeleteMusicFilesRequestArgs.self) else {
+      return invoke.reject("Failed to parse arguments")
+    }
+    DispatchQueue.global(qos: .userInitiated).async {
+      let (deleted, failed) = PmFiles.delete(args.ids)
+      invoke.resolve(["deleted": deleted, "failed": failed])
+    }
+  }
+
+  // readestPM: a downloaded audiobook chapter, moved from the cache into Documents.
+  @objc public func save_audio_to_music(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(SaveAudioToMusicRequestArgs.self) else {
+      return invoke.reject("Failed to parse arguments")
+    }
+    DispatchQueue.global(qos: .userInitiated).async {
+      do {
+        try PmFiles.save(from: args.srcPath, name: args.fileName, folder: args.folder)
+        invoke.resolve(["success": true])
+      } catch {
+        invoke.resolve(["success": false, "error": error.localizedDescription])
+      }
+    }
+  }
+
+  // readestPM: the home screen icon follows the bird, as on Android. Bunting is
+  // the app's own icon; the others are alternate icons in Assets.xcassets
+  // (AppIcon-Kingfisher, AppIcon-Swallow, added by ios-unsigned-prep.sh).
+  // iOS tells the user each time it changes, so an unchanged icon is left alone.
+  @objc public func set_app_icon(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(SetAppIconRequestArgs.self) else {
+      return invoke.reject("Failed to parse arguments")
+    }
+    DispatchQueue.main.async {
+      let app = UIApplication.shared
+      guard app.supportsAlternateIcons else {
+        return invoke.reject("This iPhone does not change app icons")
+      }
+      let wanted: String? = args.name == "Bunting" ? nil : "AppIcon-\(args.name)"
+      if app.alternateIconName == wanted {
+        return invoke.resolve()
+      }
+      app.setAlternateIconName(wanted) { error in
+        if let error = error {
+          invoke.reject(error.localizedDescription)
+        } else {
+          invoke.resolve()
+        }
+      }
+    }
+  }
+
+  // readestPM: the web view's cache, for the Storage page. Cookies, and so
+  // sign-ins, stay.
+  @objc public func clear_web_cache(_ invoke: Invoke) {
+    DispatchQueue.main.async {
+      let kinds: Set<String> = [
+        WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache,
+        WKWebsiteDataTypeFetchCache, WKWebsiteDataTypeOfflineWebApplicationCache,
+      ]
+      WKWebsiteDataStore.default().removeData(ofTypes: kinds, modifiedSince: .distantPast) {
+        invoke.resolve(["success": true])
+      }
     }
   }
 

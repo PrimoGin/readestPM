@@ -1,5 +1,5 @@
 // The offline Vietnamese voices: VieNeu-TTS v3 and ZeroTTS, downloaded to the
-// phone once and run there by src-tauri/src/vieneu.rs. Android only. Turbo
+// phone once and run there by src-tauri/src/vieneu.rs. Android and iOS. Turbo
 // sounds best; Nano is smaller and quicker; ZeroTTS has eight voices of its own.
 
 import { Channel, invoke } from '@tauri-apps/api/core';
@@ -56,7 +56,8 @@ const UNSUPPORTED: VieneuStatus = {
 export const VIENEU_INSTALL_CANCELLED = 'cancelled';
 
 export const getVieneuStatus = async (model: VieneuModel): Promise<VieneuStatus> => {
-  if (!isTauriAppPlatform() || getOSPlatform() !== 'android') return UNSUPPORTED;
+  const os = getOSPlatform();
+  if (!isTauriAppPlatform() || (os !== 'android' && os !== 'ios')) return UNSUPPORTED;
   try {
     return await invoke<VieneuStatus>('vieneu_status', { model });
   } catch (error) {

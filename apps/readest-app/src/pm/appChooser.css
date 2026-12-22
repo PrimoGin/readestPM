@@ -1,0 +1,350 @@
+/* Lucian UX/UI Prompt #216 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#216 */
+/* Lucian UX/UI Prompt #425 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#425 */
+/* The welcome screen that asks which app to open: readestPM (books) or
+   readestPMG (manga). The entrance is #216 (staggered hero entrance), the two
+   choices are #425 (CTA card). The --ux-* tokens point at readestPM's own
+   colors (pm.css), so the screen follows the chosen look and dark mode. */
+@layer components {
+  .pmc {
+    --ux-page: var(--page);
+    --ux-surface: var(--surface);
+    --ux-surface-2: var(--control);
+    --ux-ink: var(--ink);
+    --ux-ink-2: var(--soft);
+    --ux-ink-3: var(--faint);
+    --ux-line: var(--line);
+    --ux-accent: var(--accent);
+    --ux-accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+    --ux-mint: #119c72;
+    --ux-shadow-strong: rgba(40, 30, 80, 0.3);
+    --ux-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    overflow-y: auto;
+    background:
+      radial-gradient(120% 55% at 50% 0%, var(--ux-accent-soft), transparent 60%), var(--ux-page);
+    color: var(--ux-ink);
+    -webkit-tap-highlight-color: transparent;
+    transition: opacity 0.25s var(--ux-ease);
+  }
+  .pmc,
+  .pmc *,
+  .pmc *::before,
+  .pmc *::after {
+    box-sizing: border-box;
+  }
+  .pmc.is-out {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .pmc-in {
+    display: flex;
+    min-height: 100%;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    max-width: 26rem;
+    margin-inline: auto;
+    padding: 28px 20px 24px;
+  }
+
+  /* #216: badge, headline words, subline */
+  .pmc-bd {
+    display: flex;
+    justify-content: center;
+    margin-top: 8px;
+  }
+  .pmc-bd span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px 4px 4px;
+    border-radius: 999px;
+    background: var(--ux-surface);
+    box-shadow: inset 0 0 0 1px var(--ux-line);
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--ux-ink-2);
+  }
+  .pmc-bd img {
+    width: 26px;
+    height: 26px;
+    object-fit: contain;
+  }
+  .pmc-bd span i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--ux-mint);
+  }
+  .pmc-h {
+    margin: 4px 0 0;
+    text-align: center;
+    font-size: 30px;
+    line-height: 1.18;
+    font-weight: 900;
+    letter-spacing: -0.04em;
+  }
+  .pmc-ln {
+    display: block;
+  }
+  .pmc-w {
+    display: inline-block;
+    overflow: hidden;
+    vertical-align: top;
+    padding: 0 0.08em;
+  }
+  .pmc-w > span {
+    display: inline-block;
+  }
+  .pmc-p {
+    margin: 0;
+    text-align: center;
+    font-size: 15px;
+    line-height: 1.5;
+    font-weight: 600;
+    color: var(--ux-ink-2);
+  }
+
+  /* About a second in all (ENTRANCE_LENGTH in AppChooser.tsx). Only opacity
+     and transforms move, which the phone's graphics chip does on its own. */
+  .pmc [data-s] {
+    opacity: 0;
+    transform: translateY(14px);
+    transition:
+      opacity 0.45s var(--ux-ease),
+      transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition-delay: calc(var(--d) * 1ms);
+  }
+  .pmc .pmc-w > span {
+    transform: translateY(105%);
+    transition: transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition-delay: calc(var(--d) * 1ms);
+  }
+  .pmc.is-in [data-s] {
+    opacity: 1;
+    transform: none;
+  }
+  .pmc.is-in .pmc-w > span {
+    transform: none;
+  }
+
+  /* #425: the two choices, each a whole card that can be pressed */
+  .pmc-cards {
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 6px;
+  }
+  .pmc-cd {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    width: 100%;
+    min-height: 176px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 20px 18px;
+    border: 0;
+    border-radius: 24px;
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+      0 24px 50px -24px rgba(50, 40, 160, 0.7);
+    overflow: hidden;
+    text-align: center;
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+  }
+  .pmc-cd.is-book {
+    background: linear-gradient(135deg, #5b47e0 0%, #3d6ff0 55%, #1c9f8c 100%);
+  }
+  .pmc-cd.is-manga {
+    background: linear-gradient(135deg, #d9366b 0%, #ee6a3c 55%, #f0b03c 100%);
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+      0 24px 50px -24px rgba(170, 50, 40, 0.7);
+  }
+  /* Soft glows drawn as gradients, the look of a 28px blur without working
+     one out each frame; they drift only after the entrance. */
+  .pmc-cd i.b {
+    position: absolute;
+    z-index: -2;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, var(--c) 45%, transparent);
+  }
+  /* Layers of their own only after the entrance: a card that fades in with
+     layers inside is drawn twice each frame. */
+  .pmc.is-settled .pmc-cd i.b {
+    will-change: transform;
+    animation: pmc-drift 12s ease-in-out infinite alternate;
+  }
+  .pmc-cd i.b1 {
+    --c: rgba(190, 170, 255, 0.65);
+    width: 236px;
+    height: 236px;
+    left: -78px;
+    top: -98px;
+  }
+  .pmc-cd i.b2 {
+    --c: rgba(80, 230, 200, 0.5);
+    width: 216px;
+    height: 216px;
+    right: -78px;
+    bottom: -108px;
+  }
+  .pmc.is-settled .pmc-cd i.b2 {
+    animation-duration: 15s;
+    animation-delay: -6s;
+  }
+  .pmc-cd.is-manga i.b1 {
+    --c: rgba(255, 170, 200, 0.6);
+  }
+  .pmc-cd.is-manga i.b2 {
+    --c: rgba(255, 220, 120, 0.55);
+  }
+  @keyframes pmc-drift {
+    0% {
+      transform: translate(0, 0) scale(1);
+    }
+    50% {
+      transform: translate(30px, 18px) scale(1.1);
+    }
+    100% {
+      transform: translate(-14px, 26px) scale(0.94);
+    }
+  }
+  .pmc-gl {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(
+      150px circle at var(--mx, 50%) var(--my, 40%),
+      rgba(255, 255, 255, 0.32),
+      transparent 70%
+    );
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+  .pmc-cd:hover .pmc-gl,
+  .pmc-cd:active .pmc-gl {
+    opacity: 1;
+  }
+  .pmc-cd::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), transparent 40%);
+    pointer-events: none;
+  }
+  .pmc-cd .pmc-t {
+    display: block;
+    margin: 0;
+    font-size: 24px;
+    line-height: 1.2;
+    font-weight: 850;
+    letter-spacing: -0.045em;
+    text-shadow: 0 1px 12px rgba(20, 10, 80, 0.25);
+  }
+  .pmc-cd small {
+    display: block;
+    color: inherit;
+    margin-top: 4px;
+    font-size: 13.5px;
+    font-weight: 600;
+    opacity: 0.92;
+  }
+  .pmc-go {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 44px;
+    padding: 0 20px;
+    border-radius: 99px;
+    background: #fff;
+    color: #2a1f8f;
+    font-size: 14px;
+    font-weight: 800;
+    box-shadow:
+      0 8px 20px -8px rgba(20, 10, 80, 0.55),
+      inset 0 -2px 0 rgba(42, 31, 143, 0.08);
+    overflow: hidden;
+    transition:
+      transform 0.5s cubic-bezier(0.3, 1.8, 0.5, 1),
+      box-shadow 0.3s;
+  }
+  .pmc-cd.is-manga .pmc-go {
+    color: #9c2448;
+  }
+  .pmc-go::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 50%;
+    background: linear-gradient(100deg, transparent, rgba(160, 140, 255, 0.45), transparent);
+    /* Moved, not placed: -120% and 260% of its width are -60% and 130% of
+       the button's. */
+    transform: translateX(-120%) skewX(-20deg);
+  }
+  .pmc.is-settled .pmc-go::before {
+    animation: pmc-shine 3.4s ease-in-out infinite;
+    will-change: transform;
+  }
+  @keyframes pmc-shine {
+    0%,
+    62% {
+      transform: translateX(-120%) skewX(-20deg);
+    }
+    100% {
+      transform: translateX(260%) skewX(-20deg);
+    }
+  }
+  .pmc-cd:active .pmc-go {
+    transform: scale(0.92);
+    transition-duration: 0.12s;
+  }
+  .pmc-go svg {
+    width: 13px;
+    height: 13px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .pmc-cd:focus-visible {
+    outline: 2px solid var(--ux-accent);
+    outline-offset: 3px;
+  }
+  .pmc-note {
+    margin: auto 0 0;
+    padding-top: 6px;
+    text-align: center;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ux-ink-3);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pmc [data-s],
+    .pmc .pmc-w > span {
+      transition: none;
+    }
+    .pmc-cd i.b,
+    .pmc-go::before {
+      animation: none !important;
+    }
+    .pmc-go::before {
+      display: none;
+    }
+  }
+}
