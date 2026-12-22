@@ -304,6 +304,10 @@ class WelcomeView(
             color = Color.argb(20, 255, 255, 255)
         }
         private val radius = dp(24).toFloat()
+        // The card's own round corners: the outline clip was dropped while the
+        // card faded and slid in (a layer of its own then), so it showed square
+        // until the entrance ended. The outline stays for the shadow.
+        private val corners = Path()
         private val button = GoButton(go, if (book) 0xFF2A1F8F.toInt() else 0xFF9C2448.toInt())
         private var drift = 0f
         private var drifter: ValueAnimator? = null
@@ -354,11 +358,15 @@ class WelcomeView(
             fill.shader = LinearGradient(
                 cx - d, cy - d, cx + d, cy + d, colors, floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP,
             )
+            corners.reset()
+            corners.addRoundRect(0f, 0f, w.toFloat(), h.toFloat(), radius, radius, Path.Direction.CW)
         }
 
         override fun onDraw(canvas: Canvas) {
             val w = width.toFloat()
             val h = height.toFloat()
+            canvas.save()
+            canvas.clipPath(corners)
             canvas.drawRect(0f, 0f, w, h, fill)
             // The two glows, drifting after the entrance (pmc-drift).
             val t = drift
@@ -376,6 +384,7 @@ class WelcomeView(
             // The light from above, and the thin edge.
             paint.shader = LinearGradient(0f, 0f, 0f, h * 0.4f, Color.argb(31, 255, 255, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP)
             canvas.drawRect(0f, 0f, w, h, paint)
+            canvas.restore()
             val half = rim.strokeWidth / 2
             canvas.drawRoundRect(RectF(half, half, w - half, h - half), radius, radius, rim)
         }
