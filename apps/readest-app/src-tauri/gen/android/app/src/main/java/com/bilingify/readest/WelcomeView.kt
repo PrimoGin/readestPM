@@ -127,8 +127,6 @@ class WelcomeView(
         cards += manga
         parts += column.getChildAt(0) to 0L
         parts += column.getChildAt(2) to 380L
-        parts += books to 460L
-        parts += manga to 540L
         parts += column.getChildAt(6) to 620L
         parts.forEach { (v, _) -> v.alpha = 0f; v.translationY = dp(14).toFloat() }
 
@@ -157,6 +155,8 @@ class WelcomeView(
             v.animate().alpha(1f).translationY(0f).setDuration(500).setStartDelay(delay)
                 .setInterpolator(ease).start()
         }
+        cards[0].appearIn(460L)
+        cards[1].appearIn(540L)
         // The glows drift and the buttons shine from the start: on the owner's
         // phone the cards turned round exactly when this began (1.5.1 and three
         // test builds; redrawing them each frame did not do it), and showed
@@ -314,6 +314,13 @@ class WelcomeView(
         // and it showed square until the fade ended (1.5.1 and the test after).
         // The outline stays for the shadow.
         private val box = RectF()
+        // The card fades in by itself, not by its view's alpha and translation:
+        // on the owner's phone a card whose alpha or translation was animating
+        // was drawn square, whatever drew or clipped it (1.5.1 and four test
+        // builds), and round as soon as they stood still.
+        private var appear = 0f
+        private val rise = dp(14).toFloat()
+        private val inner = LinearLayout(context)
         private val button = GoButton(go, if (book) 0xFF2A1F8F.toInt() else 0xFF9C2448.toInt())
         private var drift = 0f
         private var drifter: ValueAnimator? = null
@@ -330,7 +337,8 @@ class WelcomeView(
                 override fun getOutline(view: View, outline: Outline) =
                     outline.setRoundRect(0, 0, view.width, view.height, radius)
             }
-            elevation = dp(14).toFloat()
+            // The shadow comes once the card has faded in (appearIn).
+            elevation = 0f
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 outlineSpotShadowColor = if (book) Color.argb(180, 50, 40, 160) else Color.argb(180, 170, 50, 40)
                 outlineAmbientShadowColor = Color.TRANSPARENT
@@ -339,7 +347,8 @@ class WelcomeView(
             isFocusable = true
             contentDescription = "$title. $sub. $go"
 
-            val inner = LinearLayout(context)
+            inner.alpha = 0f
+            inner.translationY = rise
             inner.orientation = LinearLayout.VERTICAL
             inner.gravity = Gravity.CENTER_HORIZONTAL
             val t = text(title, 24f, 850, Color.WHITE, spacing = -0.045f)
@@ -367,9 +376,34 @@ class WelcomeView(
             box.set(0f, 0f, w.toFloat(), h.toFloat())
         }
 
+        fun appearIn(delay: Long) {
+            ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 500
+                startDelay = delay
+                interpolator = ease
+                addUpdateListener {
+                    appear = it.animatedValue as Float
+                    inner.alpha = appear
+                    inner.translationY = (1f - appear) * rise
+                    invalidate()
+                }
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        elevation = dp(14).toFloat()
+                    }
+                })
+                start()
+            }
+        }
+
         override fun onDraw(canvas: Canvas) {
+            if (appear <= 0f) return
             val w = width.toFloat()
             val h = height.toFloat()
+            val a = (255 * appear).toInt()
+            fill.alpha = a
+            paint.alpha = a
+            rim.alpha = (20 * appear).toInt()
             canvas.drawRoundRect(box, radius, radius, fill)
             // The two glows, drifting after the entrance (pmc-drift).
             val t = drift
