@@ -16,7 +16,19 @@ Tóm tắt trạng thái mới nhất. Chi tiết: mục "iOS" (ngay dưới b�
 - Cập nhật file này sau mỗi thay đổi.
 - `packages/foliate-js` có bản vá cục bộ: **không commit**.
 
-**Rà code 23/12 (anh nhờ rà toàn bộ code tự viết; CHƯA SỬA GÌ, chờ anh duyệt rồi gom vào một lần build):**
+**ĐÃ SỬA HẾT danh sách rà code (23/12, anh nói "Sửa đi em"), CHƯA BUILD, chờ anh nói "build"** (bản thử trên `test/manga` trước, ổn thì phát hành 1.5.2: tăng `PM_VERSION` và thêm ghi chú 1.5.2). Cách sửa, theo số ở danh sách dưới:
+1. `MainActivity.hideNavigationBar()` ẩn thanh điều hướng trước `NativeWelcome.show`; bỏ `Card.cover()` và `backdropAt`. **Chưa thử trên máy, Kotlin chưa biên dịch.** Anh cần xem: thẻ tròn từ đầu, dòng ghi chú cuối không nhảy.
+2. `resetOffline()` giữ cuốn đang tải và cho nó tìm lại file; `StoragePage` gọi cả khi chỉ xoá được một phần.
+3. `playChapterIfOpen()` (`openOpdsAudiobook.ts`): cuốn đang mở thì nhảy tới chương vừa chọn.
+4. Mỗi cuốn một thư mục, nhớ ở localStorage `pmAudioFolders` (hash -> tên thư mục). Cuốn thứ hai trùng tên dùng `<tên> (<6 ký tự hash>)`. Thư mục tải từ trước nhận theo tên file (`areChaptersOf`), nên chương anh đã tải vẫn còn.
+5. `ThemedPickers` nhận Back của Android khi đang mở; câu hỏi bị câu khác thay thì trả lời "không".
+6. `queue.rs`: số thứ tự không dùng lại; ghi tiến độ trước khi xoá file tạm, và tự đi tiếp khi file đã được lấy đi; `list()` giữ số chữ trong bộ nhớ, không đọc lại cả truyện.
+7. `parseArchiveBook`: số track trùng thì xếp theo tên file.
+8. `ExportKeeper.update` báo đã huỷ trước khi bắt đầu lại; `export_queue.rs` không gọi dịch vụ sau khi tạm dừng. **Swift chưa biên dịch.**
+9. File từ điển chung tải lần lượt (`shared_turn`); bản thử Android và iOS lấy số phiên bản từ `build-apk.yml`; thiếu khoá ký thì `build-apk.yml` dừng, không phát hành.
+Nhắc: lần đẩy lên `feat/vieneu-turbo` tới có sửa workflow, nên cần thêm một commit sau đó để build chạy (xem quy tắc ở mục 1.5.1).
+
+**Danh sách rà code 23/12 (trước khi sửa):**
 1. **Thẻ màn chào vuông: tìm ra điều kiện.** Quét từng khung 9 video ở 9 lần mở màn chào: góc tròn lại đúng khung mà dải thanh điều hướng Android ở đáy biến mất (và dòng ghi chú cuối nhảy xuống khoảng 27 px); dải còn thì vuông. Lúc đó trang web gọi `setSystemUIVisibility` (`useTheme.ts`) làm native `hide(navigationBars())`. Vậy phụ thuộc trạng thái cửa sổ, không phải cách vẽ thẻ. **Đề xuất:** ẩn thanh điều hướng ngay trong `MainActivity.onCreate` trước `NativeWelcome.show`, và bỏ `Card.cover()`/`backdropAt`. Chưa thử trên máy; ít nhất hết nhảy dòng ghi chú và dải tối ở đáy.
 2. **Tải chương sách nói lặp vô tận:** `resetOffline()` (`audioOffline.ts`, gọi từ `StoragePage` sau khi xoá chương) thay đối tượng sách trong lúc `run()` còn giữ đối tượng cũ; còn chương chờ thì tải lại mãi một chương và lưu bản trùng. Đã tái hiện bằng test (2 chương, 40 lượt tải rồi tự ngắt).
 3. **Chọn chương trong Sách nói online khi chính cuốn đó đang mở trong trình phát:** `openOpdsAudiobookSession` trả phiên cũ, bỏ qua chương vừa chọn. (Đọc code, chưa tái hiện.)
