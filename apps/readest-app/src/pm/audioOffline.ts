@@ -184,6 +184,34 @@ export const offlinePath = (hash: string, index: number): string | null => {
   return saved.path ?? `${PHONE_ROOT}/${offlineFolder(book.title)}/${saved.name}`;
 };
 
+// Waits before fetching a chapter again after its connection dropped.
+const RETRY_WAITS = [2000, 5000];
+
+/**
+ * Fetches one chapter's file. In a single stream: the downloader otherwise
+ * asks for eight 1 MB pieces at once, and archive.org cuts some of them off
+ * ("error decoding response body"), which failed the whole chapter. A drop
+ * is tried again twice; a file the server refuses (4xx) is not.
+ */
+const fetchChapter = async (
+  appService: AppService,
+  dst: string,
+  url: string,
+  onProgress: (payload: { progress: number; total: number }) => void,
+) => {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await downloadFile({ appService, dst, cfp: '', url, singleThreaded: true, onProgress });
+      return;
+    } catch (error) {
+      const wait = RETRY_WAITS[attempt];
+      if (wait === undefined || /status code 4\d\d/.test(String(error))) throw error;
+      console.warn('[pm-audio] chapter download dropped, trying again', error);
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+};
+
 const run = async (appService: AppService, hash: string) => {
   const book = entry(hash);
   if (book.running) return;
@@ -199,17 +227,11 @@ const run = async (appService: AppService, hash: string) => {
       try {
         await appService.createDir(CACHE_DIR, 'Cache', true);
         const dst = await appService.resolveFilePath(part, 'Cache');
-        await downloadFile({
-          appService,
-          dst,
-          cfp: '',
-          url: href,
-          onProgress: ({ progress, total }) => {
-            if (book.cancelled.has(index!)) return;
-            update(hash, {
-              active: { index: index!, progress: total > 0 ? Math.min(1, progress / total) : null },
-            });
-          },
+        await fetchChapter(appService, dst, href, ({ progress, total }) => {
+          if (book.cancelled.has(index!)) return;
+          update(hash, {
+            active: { index: index!, progress: total > 0 ? Math.min(1, progress / total) : null },
+          });
         });
         // The downloader cannot be stopped part-way: a chapter cancelled while
         // it ran is thrown away once it lands.

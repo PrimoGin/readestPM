@@ -1,15 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const downloads: string[] = [];
+const threading: (boolean | undefined)[] = [];
+let flaky = 0;
 const music: { id: number; name: string; book: string; size: number; path?: string }[] = [];
 const saved: { srcPath: string; fileName: string; folder: string }[] = [];
 
 vi.mock('@/libs/storage', () => ({
   downloadFile: vi.fn(
-    async ({ url, onProgress }: { url: string; onProgress?: (p: object) => void }) => {
+    async ({
+      url,
+      onProgress,
+      singleThreaded,
+    }: {
+      url: string;
+      onProgress?: (p: object) => void;
+      singleThreaded?: boolean;
+    }) => {
       downloads.push(url);
+      threading.push(singleThreaded);
       onProgress?.({ progress: 5, total: 10, transferSpeed: 0 });
-      if (url.endsWith('bad.mp3')) throw new Error('HTTP 404');
+      if (url.endsWith('bad.mp3')) throw new Error('request failed with status code 404: ');
+      if (url.endsWith('flaky.mp3') && flaky-- > 0) throw new Error('error decoding response body');
     },
   ),
 }));
@@ -50,6 +62,7 @@ const tracks = [
   { href: 'https://a/d/x/1.mp3', title: 'Tập 1' },
   { href: 'https://a/d/x/2.ogg?x=1' },
   { href: 'https://a/d/x/bad.mp3' },
+  { href: 'https://a/d/x/flaky.mp3' },
 ];
 
 const app = {
@@ -62,6 +75,8 @@ describe('offline chapters', () => {
   beforeEach(() => {
     resetOffline();
     downloads.length = 0;
+    threading.length = 0;
+    flaky = 0;
     music.length = 0;
     saved.length = 0;
     deleted.length = 0;
@@ -119,9 +134,28 @@ describe('offline chapters', () => {
 
   it('reports a failed download and keeps nothing of it', async () => {
     await loadOffline('h', 'Book', tracks);
-    await expect(downloadChapters(app, 'h', [2])).rejects.toThrow('HTTP 404');
+    await expect(downloadChapters(app, 'h', [2])).rejects.toThrow('status code 404');
+    // A file that isn't there is not asked for again.
+    expect(downloads).toEqual([tracks[2]!.href]);
     expect(saved).toEqual([]);
     expect(offlinePath('h', 2)).toBeNull();
+  });
+
+  it('fetches a chapter in one stream, and again when the connection drops', async () => {
+    vi.useFakeTimers();
+    try {
+      flaky = 2;
+      await loadOffline('h', 'Book', tracks);
+      const done = downloadChapters(app, 'h', [3]);
+      await vi.runAllTimersAsync();
+      await done;
+      expect(downloads).toEqual([tracks[3]!.href, tracks[3]!.href, tracks[3]!.href]);
+      // archive.org drops some of eight 1 MB range requests at once: one stream.
+      expect(threading).toEqual([true, true, true]);
+      expect(offlinePath('h', 3)).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('deletes a downloaded chapter from Music', async () => {
