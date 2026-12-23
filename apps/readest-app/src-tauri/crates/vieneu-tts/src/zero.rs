@@ -14,7 +14,7 @@ use sea_g2p_rs::lang::vi::Normalizer;
 use crate::nano::{session, start_runtime};
 use crate::text;
 use crate::zero_text::{segments, Tokens};
-use crate::Speech;
+use crate::{breath, Speech};
 
 pub const SAMPLE_RATE: u32 = 48_000;
 /// What `Zero::open` reads from the model's folder.
@@ -207,6 +207,9 @@ impl Zero {
         let mut samples: Vec<f32> = Vec::new();
         let mut gap = text::Gap::None;
         for (i, (segment, next_gap)) in segments(&self.normalizer, text).into_iter().enumerate() {
+            if !samples.is_empty() {
+                breath::between_sentences();
+            }
             let codes = self.codes(&segment, index, seed.wrapping_add(i as u32))?;
             if !codes.is_empty() {
                 let spoken = self.decode(&codes)?;

@@ -14,7 +14,7 @@ use ort::value::Tensor;
 use serde::Deserialize;
 
 use crate::text::{self, Gap};
-use crate::{Phonemizer, Speech};
+use crate::{breath, Phonemizer, Speech};
 
 pub const SAMPLE_RATE: u32 = 24_000;
 const CHANNELS: usize = 144;
@@ -147,6 +147,9 @@ impl Nano {
         for (i, piece) in self.phonemizer.pieces(text)?.into_iter().enumerate() {
             if !piece.phonemes.chars().any(char::is_alphabetic) {
                 continue;
+            }
+            if !samples.is_empty() {
+                breath::between_sentences();
             }
             let spoken = self.speak(&piece.phonemes, index + 1, seed.wrapping_add(i as u32))?;
             text::join(&mut samples, &spoken, gap, SAMPLE_RATE);

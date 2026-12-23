@@ -87,6 +87,12 @@ impl<R: Runtime> NativeBridge<R> {
             .map_err(Into::into)
     }
 
+    pub fn export_breath(&self) -> crate::Result<ExportBreathResponse> {
+        self.0
+            .run_mobile_plugin("export_breath", ())
+            .map_err(Into::into)
+    }
+
     pub fn finished_notice(&self, payload: FinishedNoticeRequest) -> crate::Result<()> {
         self.0
             .run_mobile_plugin("finished_notice", payload)

@@ -93,6 +93,8 @@ pub struct ExportServiceRequest {
     pub title: String,
     pub text: String,
     pub percent: u32,
+    /// The same, 0 to 1, for iOS.
+    pub fraction: f64,
     /// Label of the pause button; no button without.
     pub pause: String,
 }
@@ -102,6 +104,17 @@ pub struct ExportServiceRequest {
 pub struct ExportServiceResponse {
     /// The pause button was pressed since the last call.
     #[serde(default)]
+    pub paused: bool,
+}
+
+/// The app between two sentences of an MP3 export (iOS).
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportBreathResponse {
+    pub background: bool,
+    /// Processor time the app has used since it started.
+    pub cpu_seconds: f64,
+    /// The reader cancelled the export since the last call.
     pub paused: bool,
 }
 

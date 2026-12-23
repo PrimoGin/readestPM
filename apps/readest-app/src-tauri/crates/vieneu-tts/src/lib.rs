@@ -2,6 +2,7 @@
 //! them into 48 kHz speech (Turbo), or ONNX Runtime into 24 kHz speech (Nano).
 
 mod batch;
+pub mod breath;
 pub mod encode;
 mod ffi;
 pub mod install;

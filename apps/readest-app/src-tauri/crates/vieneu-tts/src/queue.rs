@@ -12,6 +12,7 @@ use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 
+use crate::breath;
 use crate::install::Model;
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -398,6 +399,11 @@ impl Queue {
         self.going(false);
     }
 
+    /// Someone paused it, though a piece of text may still be read.
+    pub fn is_pausing(&self) -> bool {
+        self.stop.load(Ordering::SeqCst)
+    }
+
     /// Takes the right to call `run`; false when it already runs. Undoes a
     /// pause that has not taken effect yet.
     pub fn begin(&self) -> bool {
@@ -485,10 +491,18 @@ impl Queue {
                 if self.stop.load(Ordering::SeqCst) {
                     return Ok(());
                 }
+                let begun = Instant::now();
+                breath::between_sentences();
+                breath::take_rested();
+                // The listener may have paused it meanwhile.
+                if self.stop.load(Ordering::SeqCst) {
+                    return Ok(());
+                }
                 let start = Instant::now();
                 let frames = studio.speak(job.model, &job.voice, piece, job.speed, job.fast)?;
-                let took = start.elapsed().as_secs_f64();
-                progress.seconds += took;
+                let took = start.elapsed().saturating_sub(breath::take_rested());
+                let took = took.as_secs_f64();
+                progress.seconds += begun.elapsed().as_secs_f64();
                 if warm {
                     let seconds = took / time_share(&job);
                     self.note_pace(job.model, count_words(piece), seconds);

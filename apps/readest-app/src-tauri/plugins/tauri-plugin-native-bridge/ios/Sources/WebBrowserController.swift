@@ -58,6 +58,7 @@ final class WebBrowserController: UIViewController, WKNavigationDelegate, WKUIDe
   private let eink: Bool
 
   private var webView: WKWebView!
+  private var clipBar: UIView?
   private let bar = UIView()
   private let titleLabel = UILabel()
   private let hostLabel = UILabel()
@@ -106,6 +107,7 @@ final class WebBrowserController: UIViewController, WKNavigationDelegate, WKUIDe
     view.backgroundColor = bg
     setUpBar()
     setUpBanner()
+    setUpClipBar()
     setUpWebView()
     observe()
     // The plugin rejects unparseable URLs before presenting; this guard
@@ -251,6 +253,39 @@ final class WebBrowserController: UIViewController, WKNavigationDelegate, WKUIDe
     ])
   }
 
+  /// readestPM: the menu's "Clip Page" as a button under the page, in reach
+  /// of the thumb, when the page behind asks for it (`clipPageButton`), as on
+  /// Android.
+  private func setUpClipBar() {
+    let text = args.label("clipPageButton", "")
+    guard !text.isEmpty, args.selectImage != true else { return }
+    let bottom = UIView()
+    bottom.backgroundColor = bg
+    bottom.translatesAutoresizingMaskIntoConstraints = false
+    view.addSubview(bottom)
+    let button = UIButton(type: .system)
+    button.setTitle(text, for: .normal)
+    button.setTitleColor(bg, for: .normal)
+    button.titleLabel?.font = UIFont.systemFont(ofSize: 16, weight: .bold)
+    button.backgroundColor = fg
+    button.layer.cornerRadius = 24
+    button.addTarget(self, action: #selector(clipTapped), for: .touchUpInside)
+    button.translatesAutoresizingMaskIntoConstraints = false
+    bottom.addSubview(button)
+    NSLayoutConstraint.activate([
+      bottom.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      bottom.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      bottom.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+      button.topAnchor.constraint(equalTo: bottom.topAnchor, constant: 8),
+      button.leadingAnchor.constraint(equalTo: bottom.leadingAnchor, constant: 16),
+      button.trailingAnchor.constraint(equalTo: bottom.trailingAnchor, constant: -16),
+      button.heightAnchor.constraint(equalToConstant: 48),
+      button.bottomAnchor.constraint(
+        equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -8),
+    ])
+    clipBar = bottom
+  }
+
   private func setUpWebView() {
     let config = WKWebViewConfiguration()
     config.websiteDataStore = .default()
@@ -272,7 +307,7 @@ final class WebBrowserController: UIViewController, WKNavigationDelegate, WKUIDe
       wv.topAnchor.constraint(equalTo: banner.bottomAnchor),
       wv.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       wv.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      wv.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+      wv.bottomAnchor.constraint(equalTo: clipBar?.topAnchor ?? view.bottomAnchor),
     ])
     webView = wv
   }
@@ -403,6 +438,7 @@ final class WebBrowserController: UIViewController, WKNavigationDelegate, WKUIDe
     if webView.isLoading { webView.stopLoading() } else { webView.reload() }
   }
   @objc private func openTapped() { finish(openBookHash) }
+  @objc private func clipTapped() { capturePage() }
 
   private func capturePage() {
     guard !finished, !capturing else { return }

@@ -68,7 +68,8 @@ class ExportServiceRequestArgs: Decodable {
   let running: Bool?
   let title: String?
   let text: String?
-  let percent: Int?
+  /// How much of the export is read, 0 to 1.
+  let fraction: Double?
 }
 
 class SetExportSoundRequestArgs: Decodable {
@@ -1459,14 +1460,24 @@ class NativeBridgePlugin: Plugin {
           running: args.running ?? false,
           title: args.title ?? "",
           text: args.text ?? "",
-          percent: args.percent ?? 0
+          fraction: args.fraction ?? 0
         )
       }
       invoke.resolve(["paused": paused])
     }
   }
 
-  // readestPM: the sound played while MP3 files are exported on older iOS.
+  // readestPM: asked between two sentences of the export, see ExportKeeper.swift.
+  @objc public func export_breath(_ invoke: Invoke) {
+    DispatchQueue.main.async {
+      let now = ExportKeeper.shared.breath()
+      invoke.resolve([
+        "background": now.background, "cpuSeconds": now.cpuSeconds, "paused": now.cancelled,
+      ])
+    }
+  }
+
+  // readestPM: the sound played while MP3 files are exported.
   @objc public func set_export_sound(_ invoke: Invoke) {
     guard let args = try? invoke.parseArgs(SetExportSoundRequestArgs.self) else {
       return invoke.reject("Failed to parse arguments")

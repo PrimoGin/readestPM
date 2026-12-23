@@ -3440,6 +3440,8 @@
   "The phone keeps exporting with the screen off while a sound plays": "Có âm thanh phát thì máy vẫn xuất khi tắt màn hình",
   "Off, stops when locked": "Tắt (khoá máy là dừng)",
   "With no sound the phone stops exporting when the screen goes off": "Không có âm thanh thì máy dừng xuất khi tắt màn hình, mở màn hình lại mới xuất tiếp",
+  "With no sound iOS may stop the export while the phone is locked": "Không có âm thanh thì iPhone có thể dừng xuất khi khoá máy",
+  "The iPhone keeps exporting while locked as long as a sound plays, only slower": "Có âm thanh phát thì iPhone vẫn xuất khi khoá máy, nhưng chậm hơn",
   "{{count}} chapters missing": "Thiếu {{count}} chương",
   "{{count}} chapters missing_other": "Thiếu {{count}} chương",
   "Fast export": "Xuất nhanh",

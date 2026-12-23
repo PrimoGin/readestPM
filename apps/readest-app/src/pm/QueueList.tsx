@@ -5,6 +5,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { VIENEU_READERS } from '@/services/tts/providers/vieneu';
 import { useLibraryStore } from '@/store/libraryStore';
 import { eventDispatcher } from '@/utils/event';
+import { getOSPlatform } from '@/utils/misc';
 import { type ExportEntry, useExportQueue } from './exportQueue';
 import { filesPlace } from './filesPlace';
 import { type ExportSound, useLookStore } from './lookStore';
@@ -12,9 +13,23 @@ import { modelLabel } from './modelNames';
 import { doneText, sayDuration, timeLabels } from './timeLeft';
 import { Choices, StrokeIcon, SwitchRow } from './ui';
 
+// An iPhone closes an app that works hard while locked, so the export slows
+// down then; with no sound iOS runs it for as long as it pleases.
+const exportSoundNote = (_: (key: string) => string, sound: ExportSound, iOS: boolean) => {
+  if (iOS) {
+    return sound === 'off'
+      ? _('With no sound iOS may stop the export while the phone is locked')
+      : _('The iPhone keeps exporting while locked as long as a sound plays, only slower');
+  }
+  return sound === 'off'
+    ? _('With no sound the phone stops exporting when the screen goes off')
+    : _('The phone keeps exporting with the screen off while a sound plays');
+};
+
 // The books being read into MP3 files, and the ones waiting.
 const QueueList: React.FC = () => {
   const _ = useTranslation();
+  const iOS = getOSPlatform() === 'ios';
   const { look, change } = useLookStore();
   const { running, entries, watch, start, pause, remove } = useExportQueue();
   const getBookByHash = useLibraryStore((state) => state.getBookByHash);
@@ -90,15 +105,11 @@ const QueueList: React.FC = () => {
               options={[
                 { value: 'rain', label: _('Rain') },
                 { value: 'waves', label: _('Sea Waves') },
-                { value: 'off', label: _('Off, stops when locked') },
+                { value: 'off', label: iOS ? _('Off') : _('Off, stops when locked') },
               ]}
               onChange={(exportSound) => change({ exportSound })}
             />
-            <small className='mt-1.5 block'>
-              {look.exportSound === 'off'
-                ? _('With no sound the phone stops exporting when the screen goes off')
-                : _('The phone keeps exporting with the screen off while a sound plays')}
-            </small>
+            <small className='mt-1.5 block'>{exportSoundNote(_, look.exportSound, iOS)}</small>
           </div>
         </div>
       )}

@@ -86,7 +86,9 @@ jobs:
           set -euo pipefail
           exec > >(tee -a "$RUNNER_TEMP/build.log") 2>&1
           printf 'NEXT_PUBLIC_APP_PLATFORM=tauri\nNEXT_PUBLIC_DISABLE_UPDATER=true\n' > .env.local
-          printf 'NEXT_PUBLIC_PM_VERSION=%s\nNEXT_PUBLIC_PM_BUILD=0\n' "$PM_VERSION-ios" >> .env.local
+          # The number of the test build, shown after the version, so the reader
+          # sees which one is installed.
+          printf 'NEXT_PUBLIC_PM_VERSION=%s\nNEXT_PUBLIC_PM_BUILD=%s\n' "$PM_VERSION-ios" "$GITHUB_RUN_NUMBER" >> .env.local
 
           # The repo keeps only some of the Xcode project (upstream's way):
           # let tauri write the rest, then put the committed files back.

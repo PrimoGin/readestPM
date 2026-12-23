@@ -3,11 +3,17 @@
 // with an Android service that keeps the app awake while it works. On iOS
 // the files go to the app's Documents folder (the Files app shows it as
 // readestPM), and ExportKeeper.swift keeps the app running while the phone
-// is locked (iOS 26's continued processing task, or the export sound).
+// is locked, by the export sound. It must take it easy then, see `rest`.
 
+#[cfg(target_os = "ios")]
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+#[cfg(any(target_os = "ios", test))]
+use std::time::Duration;
+#[cfg(target_os = "ios")]
+use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
@@ -146,6 +152,7 @@ impl<R: Runtime> Studio for AppStudio<R> {
                     title: entry.title.clone(),
                     text,
                     percent,
+                    fraction: entry.progress,
                     ..Default::default()
                 });
             match shown {
@@ -158,6 +165,45 @@ impl<R: Runtime> Studio for AppStudio<R> {
         }
         let _ = self.app.emit(CHANGED, now);
     }
+}
+
+/// The part of one processor core an export may use in the background on iOS,
+/// which closes an app that uses more than 80% of one over a minute. Below that
+/// by enough for the sentence being read when the minute is up.
+#[cfg(any(target_os = "ios", test))]
+const BACKGROUND_SHARE: f64 = 0.45;
+
+/// How long work that took `cpu_seconds` of the processor must be spread over.
+#[cfg(any(target_os = "ios", test))]
+fn spread(cpu_seconds: f64) -> Duration {
+    Duration::from_secs_f64((cpu_seconds / BACKGROUND_SHARE).clamp(0.0, 120.0))
+}
+
+/// Waits between two sentences while the app is in the background, until the
+/// work since the last wait is spread out enough. Not with the app open.
+#[cfg(target_os = "ios")]
+fn rest<R: Runtime>(app: &AppHandle<R>, queue: &Queue, since: &Cell<Option<(Instant, f64)>>) {
+    let breath = || app.native_bridge().export_breath();
+    let Ok(mut now) = breath() else { return };
+    if let Some((start, cpu)) = since.get() {
+        let spread = spread(now.cpu_seconds - cpu);
+        while now.background && !now.paused && !queue.is_pausing() {
+            let left = spread.saturating_sub(start.elapsed());
+            if left.is_zero() {
+                break;
+            }
+            std::thread::sleep(left.min(Duration::from_secs(1)));
+            match breath() {
+                Ok(next) => now = next,
+                Err(_) => return,
+            }
+        }
+    }
+    // Cancelled from iOS's Live Activity: the reader's pause.
+    if now.paused {
+        queue.pause();
+    }
+    since.set(Some((Instant::now(), now.cpu_seconds)));
 }
 
 /// `folder` as the export screen gives it ("readestPM/<book>"), kept inside
@@ -248,6 +294,12 @@ fn start<R: Runtime>(
         std::thread::Builder::new()
             .name("mp3-export".into())
             .spawn(move || {
+                #[cfg(target_os = "ios")]
+                {
+                    let (app, queue) = (studio.app.clone(), studio.queue.clone());
+                    let since = Cell::new(None);
+                    vieneu_tts::breath::on_this_thread(move || rest(&app, &queue, &since));
+                }
                 studio.queue.run(&studio);
                 // Not when the reader has already started it again.
                 if !studio.queue.is_running() {
@@ -278,6 +330,17 @@ mod tests {
             Path::new("/docs/a/readestPM")
         );
         assert_eq!(ios_folder(documents, "../a/./b"), Path::new("/docs/a/b"));
+    }
+
+    #[test]
+    fn stays_below_what_ios_closes_an_app_for() {
+        // Sentences of a second to sixteen of processor time, each spread out.
+        for cpu in [1.0, 4.0, 9.0, 16.0] {
+            let every = spread(cpu).as_secs_f64();
+            let in_a_minute = (60.0 / every).floor() * cpu + cpu;
+            assert!(in_a_minute < 48.0, "{cpu}: {in_a_minute}");
+        }
+        assert_eq!(spread(-1.0), Duration::ZERO);
     }
 
     #[test]

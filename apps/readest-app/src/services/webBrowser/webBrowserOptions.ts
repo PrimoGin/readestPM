@@ -47,7 +47,7 @@ export interface WebBrowserOptions {
   direction?: 'ltr' | 'rtl';
   /** Browse normally until the user explicitly arms image selection. */
   selectImage?: boolean;
-  /** With `clipPageButton`, Android shows that action as a button under the page. */
+  /** With `clipPageButton`, the phone shows that action as a button under the page. */
   labels: Record<WebBrowserLabelKey, string> & { clipPageButton?: string };
 }
 
