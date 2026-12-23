@@ -1,6 +1,6 @@
 # HANDOFF: readestPM 1.4.9 + phần manga readestPMG (đang thử)
 
-Cập nhật: 23/12/2026 13:15 (**đang phát hành 1.5.2**; rà toàn bộ code, xem mục "Rà code 23/12"). Trước đó: 22/12/2026 06:15 giờ Việt Nam (anh Sơn chuyển sang Claude chat thường; **đọc mục "Tiếp tục ở đây" ngay dưới trước**). Các lần chuyển trước: 19/12 sang Claude chat, 21/12 sang Claude Duet. File này viết để một phiên Claude mới, không có lịch sử trò chuyện, làm tiếp được. Các mục dưới là nhật ký theo ngày; anh Sơn dặn giữ nguyên, không rút gọn.
+Cập nhật: 23/12/2026 13:15 (**1.5.2 đã phát hành**; rà toàn bộ code, xem mục "Rà code 23/12"). Trước đó: 22/12/2026 06:15 giờ Việt Nam (anh Sơn chuyển sang Claude chat thường; **đọc mục "Tiếp tục ở đây" ngay dưới trước**). Các lần chuyển trước: 19/12 sang Claude chat, 21/12 sang Claude Duet. File này viết để một phiên Claude mới, không có lịch sử trò chuyện, làm tiếp được. Các mục dưới là nhật ký theo ngày; anh Sơn dặn giữ nguyên, không rút gọn.
 
 ## Tiếp tục ở đây (22/12/2026 06:15, chuyển sang Claude chat)
 
@@ -16,7 +16,7 @@ Tóm tắt trạng thái mới nhất. Chi tiết: mục "iOS" (ngay dưới b�
 - Cập nhật file này sau mỗi thay đổi.
 - `packages/foliate-js` có bản vá cục bộ: **không commit**.
 
-**1.5.2 (23/12 11:08, anh nói "Sửa hết đi rồi build luôn 1.5.2, rà lại xem còn lỗi nào nữa ko"):** ĐANG PHÁT HÀNH.
+**1.5.2 (23/12 11:08, anh nói "Sửa hết đi rồi build luôn 1.5.2, rà lại xem còn lỗi nào nữa ko"):** **ĐÃ PHÁT HÀNH** 23/12 11:42: run 51246458608 (#19), release `readestpm-v1.5.2-19`, commit 7d5771c, asset 925803306; gói và chứng chỉ đã kiểm. Lượt đẩy này có sửa `build-apk.yml` mà build vẫn chạy, nên quy tắc "đẩy có sửa workflow thì không build" là sai; chỉ cần commit đầu không rỗng và không có `[skip ci]`. Chờ anh xem màn chào, bìa sóng âm (đổi sau khoảng 20 s), Back và đầu trang truyện.
 - Anh đã thử bản số 38 (4 video): chọn chương của cuốn đang mở đạt, Back đóng khung chọn đạt; chương đã tải thì anh xoá hết nên bỏ qua. **Thẻ màn chào (sửa trong `onMeasure`) chưa ai thấy trên máy trước khi phát hành.**
 - Sửa theo video: (1) `AudiobooksDialog` có `onBack`: Back/mũi tên từ trang truyện về danh sách rồi mới ra Tủ sách; (2) trang truyện mở từ đầu trang, danh sách trở lại đúng chỗ đang cuộn (`kept.listTop`); (3) bìa sóng âm: archive.org ghi `__ia_thumb.jpg` là `original`, `parseArchiveBook` giờ bỏ qua; `dropWaveformCovers` (20 s sau khi mở app, mỗi cuốn một lần, localStorage `pmArchiveWavesDone`) gỡ bìa sóng âm đã lưu (chỉ ảnh xám cạnh ≤ 200 px); `MyAudiobooks` hiện tai nghe khi ảnh bìa không mở được.
 - Rà lại thấy thêm và đã sửa: hai lần tìm chồng nhau thì kết quả cũ có thể đè kết quả mới; `addToLibrary` ghi lại Tủ sách bằng danh sách đọc từ trước lúc tải bìa (sách vừa thêm trong lúc đó bị mất). `WelcomeView`: cột không cắt bóng đổ của thẻ ở lề (`clipToPadding = false`).
