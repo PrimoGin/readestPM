@@ -23,7 +23,7 @@ jobs:
     env:
       # "<password>:<keystore, base64>", one line; the key alias is readest.
       SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
-      PM_VERSION: '1.5.1'
+      PM_VERSION: '1.5.2'
       ONNXRUNTIME: '1.22.0'
       # Compiles on all cores: minutes less, for a somewhat larger APK.
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'

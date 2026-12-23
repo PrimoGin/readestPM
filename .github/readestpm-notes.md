@@ -1,3 +1,8 @@
+- 1.5.2: màn chào trên Android: hai thẻ bo tròn và có lề hai bên ngay từ đầu, dòng ghi chú cuối không còn nhảy
+- Sách nói online: nút Back từ trang truyện về danh sách, trang truyện luôn mở từ đầu trang, chọn chương của cuốn đang mở thì nhảy đúng chương đó
+- Sách nói không có ảnh không còn bìa hình sóng âm; hai cuốn trùng tên không còn lẫn chương đã tải
+- Nút Back đóng khung chọn đang mở trước, không thoát màn hình phía sau
+- Xuất MP3: không mất tệp hay đọc lại từ đầu khi máy đóng app đúng lúc vừa xong một tệp
 - 1.5.1: màn chào trên Android: hai thẻ readestPM và readestPMG bo tròn ngay khi hiện ra, không còn vuông góc lúc đầu
 - 1.5.0: đọc truyện tranh (readestPMG, dựa trên Mihon) ngay trong app: màn chào chọn Đọc sách hoặc Đọc truyện, nút chuyển qua lại, giao diện và tiếng Việt theo readestPM, tải chương về máy
 - Màn chào mở ngay khi bấm app, không còn chớp đen
