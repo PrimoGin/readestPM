@@ -1,6 +1,6 @@
 # HANDOFF: readestPM 1.4.9 + phần manga readestPMG (đang thử)
 
-Cập nhật: 23/12/2026 13:15 (**1.5.2 đã phát hành, anh thử đạt**; rà toàn bộ code, xem mục "Rà code 23/12"). Trước đó: 22/12/2026 06:15 giờ Việt Nam (anh Sơn chuyển sang Claude chat thường; **đọc mục "Tiếp tục ở đây" ngay dưới trước**). Các lần chuyển trước: 19/12 sang Claude chat, 21/12 sang Claude Duet. File này viết để một phiên Claude mới, không có lịch sử trò chuyện, làm tiếp được. Các mục dưới là nhật ký theo ngày; anh Sơn dặn giữ nguyên, không rút gọn.
+Cập nhật: 23/12/2026 14:00 (**đang build bản thử iOS 1.5.2**; Android 1.5.2 đã phát hành, anh thử đạt; rà toàn bộ code, xem mục "Rà code 23/12"). Trước đó: 22/12/2026 06:15 giờ Việt Nam (anh Sơn chuyển sang Claude chat thường; **đọc mục "Tiếp tục ở đây" ngay dưới trước**). Các lần chuyển trước: 19/12 sang Claude chat, 21/12 sang Claude Duet. File này viết để một phiên Claude mới, không có lịch sử trò chuyện, làm tiếp được. Các mục dưới là nhật ký theo ngày; anh Sơn dặn giữ nguyên, không rút gọn.
 
 ## Tiếp tục ở đây (22/12/2026 06:15, chuyển sang Claude chat)
 
@@ -15,6 +15,14 @@ Tóm tắt trạng thái mới nhất. Chi tiết: mục "iOS" (ngay dưới b�
 - Không thêm thứ anh không xin.
 - Cập nhật file này sau mỗi thay đổi.
 - `packages/foliate-js` có bản vá cục bộ: **không commit**.
+
+**iOS, xuất MP3 khi khoá máy (23/12 13:30, anh báo: iPhone iOS 27 không chạy ngầm được; 13:34 anh nói "Ok build"):** ĐANG BUILD bản thử `test-ios` 1.5.2.
+- Nguyên nhân (đọc code và tài liệu, chưa có log của máy anh): (1) `BGContinuedProcessingTask` bị iOS treo khi khoá máy (lỗi Apple nhận, diễn đàn thread 796138, còn người gặp ở 26.2 beta 3); (2) iOS dừng tác vụ khi tiến độ đứng khoảng 30 s (thread 805554), mà code cũ báo theo từng 1%; bị dừng thì code cũ hiểu là anh huỷ nên tạm dừng xuất.
+- Sửa: `ExportKeeper.swift` **mặc định phát Mưa/Sóng biển** như Android, tự phát lại sau cuộc gọi hay khi Read Aloud nhả audio session. Chỉ khi chọn "Tắt" mới dùng tác vụ của iOS, tiến độ chia 1.000.000 nấc và luôn nhích.
+- **iOS đóng app nền dùng trên 80% một nhân CPU trong 60 s, kể cả đang phát tiếng** (`cpu_resource_fatal`, thread 675166, vlc-ios #1329). Nên khi app ở nền, luồng xuất nghỉ giữa các câu để dùng khoảng 45% một nhân: `rest()` trong `export_queue.rs`, hỏi máy qua lệnh Swift `export_breath` (đang ở nền?, CPU đã dùng, anh huỷ?); móc nghỉ ở `crates/vieneu-tts/src/breath.rs` (chỉ luồng xuất, đọc trực tiếp không bị). Hệ quả: **khoá máy thì xuất chậm hơn mở máy nhiều lần.** Thời gian nghỉ không tính vào tốc độ giọng.
+- Chưa động tới: đọc trực tiếp bằng giọng offline khi khoá máy cũng chịu giới hạn CPU này (ZeroTTS dễ dính nhất), chưa ai báo.
+- Kèm theo: nút "Lưu trang" lớn dưới trình duyệt truyện trên iPhone (`WebBrowserController.swift`, như Android), số lần build trong phiên bản iOS ("1.5.2-ios (12)").
+- Chưa sửa: "9 h 44 min" (anh nói không cần); mã app bị SideStore đổi thì tác vụ iOS không chạy (chỉ ảnh hưởng khi chọn Tắt).
 
 **1.5.2 (23/12 11:08, anh nói "Sửa hết đi rồi build luôn 1.5.2, rà lại xem còn lỗi nào nữa ko"):** **ĐÃ PHÁT HÀNH** 23/12 11:42: run 51246458608 (#19), release `readestpm-v1.5.2-19`, commit 7d5771c, asset 925803306; gói và chứng chỉ đã kiểm. Lượt đẩy này có sửa `build-apk.yml` mà build vẫn chạy, nên quy tắc "đẩy có sửa workflow thì không build" là sai; chỉ cần commit đầu không rỗng và không có `[skip ci]`. **Anh đã thử 23/12 12:55, đạt cả 4:** thẻ màn chào tròn và có lề từ đầu (xong hẳn lỗi thẻ vuông), bìa sóng âm đã mất, trang truyện mở từ đầu trang, Back về danh sách rồi mới ra Tủ sách.
 - Anh đã thử bản số 38 (4 video): chọn chương của cuốn đang mở đạt, Back đóng khung chọn đạt; chương đã tải thì anh xoá hết nên bỏ qua. Thẻ màn chào (sửa trong `onMeasure`) chỉ được thử sau khi phát hành.
