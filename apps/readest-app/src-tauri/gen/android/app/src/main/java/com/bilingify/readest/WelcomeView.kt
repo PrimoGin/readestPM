@@ -5,29 +5,25 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapShader
-import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.ComposeShader
 import android.graphics.LinearGradient
 import android.graphics.Matrix
+import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.PorterDuff
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
-import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
@@ -95,9 +91,6 @@ class WelcomeView(
     private val parts = mutableListOf<Pair<View, Long>>()
     private val cards = mutableListOf<Card>()
     private val bgPaint = Paint()
-    // A card's view is larger than the card by this much on each side, for its
-    // shadow; the layout takes it back with margins below zero.
-    private val edge = dp(20)
     private var entered = false
     private var leaving = false
     private var sidePad = 0
@@ -115,7 +108,6 @@ class WelcomeView(
         column.gravity = Gravity.CENTER_HORIZONTAL
         column.showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
         column.dividerDrawable = GradientDrawable().apply { setSize(1, dp(14)) }
-        column.clipToPadding = false // the cards' shadows reach into the sides
         scroll.isFillViewport = true
         scroll.isVerticalScrollBarEnabled = false
         scroll.overScrollMode = OVER_SCROLL_NEVER
@@ -127,14 +119,16 @@ class WelcomeView(
         column.addView(subline())
         val books = Card(Choice.BOOKS, "readestPM", look.text.booksSub, look.text.booksGo)
         val manga = Card(Choice.MANGA, "readestPMG", look.text.mangaSub, look.text.mangaGo)
-        column.addView(books, cardParams(top = dp(6)))
-        column.addView(manga, cardParams())
+        column.addView(books, linear(top = dp(6), width = MATCH))
+        column.addView(manga, linear(width = MATCH))
         column.addView(View(context), LinearLayout.LayoutParams(1, 0, 1f))
         column.addView(note())
         cards += books
         cards += manga
         parts += column.getChildAt(0) to 0L
         parts += column.getChildAt(2) to 380L
+        parts += books to 460L
+        parts += manga to 540L
         parts += column.getChildAt(6) to 620L
         parts.forEach { (v, _) -> v.alpha = 0f; v.translationY = dp(14).toFloat() }
 
@@ -163,11 +157,9 @@ class WelcomeView(
             v.animate().alpha(1f).translationY(0f).setDuration(500).setStartDelay(delay)
                 .setInterpolator(ease).start()
         }
-        cards[0].appearIn(460L)
-        cards[1].appearIn(540L)
-        cards.forEach { it.shine() }
         postDelayed({
             if (leaving) return@postDelayed
+            cards.forEach { it.settle() }
             onSettled()
         }, 620L + 500L)
     }
@@ -187,11 +179,20 @@ class WelcomeView(
             }).start()
     }
 
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
+    // The sides are set before the column is measured. Set in onSizeChanged, in
+    // the middle of the layout, they did not reach the cards until the window
+    // was laid out again: the cards were as wide as the screen and their round
+    // corners were cut off at the sides (square cards, 1.5.0 to 1.5.1).
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         // max-width: 26rem, centred; 20dp at the sides.
+        val w = MeasureSpec.getSize(widthMeasureSpec)
         sidePad = max(dp(20), (w - dp(416)) / 2 + dp(20))
         pad()
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
         // radial-gradient(120% 55% at 50% 0%, accent 14%, transparent 60%)
         val rx = 1.2f * w
         val ry = 0.55f * h
@@ -298,43 +299,46 @@ class WelcomeView(
 
     // ---- a card (#425) ----
 
-    private fun cardParams(top: Int = 0) =
-        LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(-edge, top - edge, -edge, -edge) }
-
-    // The card is a picture, painted once in memory with its round corners and
-    // its shadow, and shown as it is. On the owner's phone (HarmonyOS, 卓易通)
-    // round rectangles of this size painted on the screen come out square until
-    // the window changes, however they are drawn or clipped; pictures with
-    // clear parts, like the bird, show right.
     private inner class Card(val choice: Choice, title: String, sub: String, go: String) : FrameLayout(context) {
         private val book = choice == Choice.BOOKS
         private val colors = if (book) intArrayOf(0xFF5B47E0.toInt(), 0xFF3D6FF0.toInt(), 0xFF1C9F8C.toInt())
         else intArrayOf(0xFFD9366B.toInt(), 0xFFEE6A3C.toInt(), 0xFFF0B03C.toInt())
         private val blob1 = if (book) Color.argb(166, 190, 170, 255) else Color.argb(153, 255, 170, 200)
         private val blob2 = if (book) Color.argb(128, 80, 230, 200) else Color.argb(140, 255, 220, 120)
-        private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-        private val glowPaint = Paint()
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = dp(1).toFloat()
+            color = Color.argb(20, 255, 255, 255)
+        }
         private val radius = dp(24).toFloat()
-        private val box = RectF() // the card itself, inside the view
-        private var face: Bitmap? = null
-        private var appear = 0f
-        private val rise = dp(14).toFloat()
-        private val inner = LinearLayout(context)
         private val button = GoButton(go, if (book) 0xFF2A1F8F.toInt() else 0xFF9C2448.toInt())
+        private var drift = 0f
+        private var drifter: ValueAnimator? = null
         private var glow = 0f
         private var glowX = 0f
         private var glowY = 0f
 
         init {
             setWillNotDraw(false)
-            minimumHeight = dp(176) + 2 * edge
-            setPadding(dp(18) + edge, dp(20) + edge, dp(18) + edge, dp(20) + edge)
+            minimumHeight = dp(176)
+            setPadding(dp(18), dp(20), dp(18), dp(20))
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) =
+                    outline.setRoundRect(0, 0, view.width, view.height, radius)
+            }
+            elevation = dp(14).toFloat()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                outlineSpotShadowColor = if (book) Color.argb(180, 50, 40, 160) else Color.argb(180, 170, 50, 40)
+                outlineAmbientShadowColor = Color.TRANSPARENT
+            }
             isClickable = true
             isFocusable = true
             contentDescription = "$title. $sub. $go"
 
-            inner.alpha = 0f
-            inner.translationY = rise
+            val inner = LinearLayout(context)
             inner.orientation = LinearLayout.VERTICAL
             inner.gravity = Gravity.CENTER_HORIZONTAL
             val t = text(title, 24f, 850, Color.WHITE, spacing = -0.045f)
@@ -351,110 +355,51 @@ class WelcomeView(
 
         override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
             super.onSizeChanged(w, h, oldw, oldh)
-            box.set(edge.toFloat(), edge.toFloat(), (w - edge).toFloat(), (h - edge).toFloat())
-            if (box.isEmpty) return
-            // Off the main thread, which is busy starting the app.
-            val area = RectF(box)
-            Thread {
-                val made = runCatching { paintFace(w, h, area) }
-                    .onFailure { Log.w("WelcomeView", "Card not painted", it) }.getOrNull()
-                post {
-                    if (made != null && width == w && height == h) {
-                        face = made
-                        invalidate()
-                    }
-                }
-            }.start()
-        }
-
-        private fun paintFace(w: Int, h: Int, box: RectF): Bitmap {
-            val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            val p = Paint(Paint.ANTI_ALIAS_FLAG)
-            fun fill(shader: Shader) {
-                p.shader = shader
-                canvas.drawRoundRect(box, radius, radius, p)
-            }
-            fun glow(x: Float, y: Float, r: Float, color: Int) = fill(
-                RadialGradient(
-                    x, y, r, intArrayOf(color, color, color and 0xFFFFFF), floatArrayOf(0f, 0.45f, 1f),
-                    Shader.TileMode.CLAMP,
-                )
-            )
-
-            val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = if (book) Color.argb(110, 50, 40, 160) else Color.argb(110, 170, 50, 40)
-                maskFilter = BlurMaskFilter(dp(10).toFloat(), BlurMaskFilter.Blur.NORMAL)
-            }
-            val under = RectF(box).apply { inset(dp(4).toFloat(), dp(4).toFloat()); offset(0f, dp(7).toFloat()) }
-            canvas.drawRoundRect(under, radius, radius, shadow)
-
             // linear-gradient(135deg, …): along the diagonal through the centre.
-            val d = (box.width() + box.height()) * 0.25f
-            fill(
-                LinearGradient(
-                    box.centerX() - d, box.centerY() - d, box.centerX() + d, box.centerY() + d,
-                    colors, floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP,
-                )
+            val half = (w + h) * 0.7071f / 2f
+            val cx = w / 2f
+            val cy = h / 2f
+            val d = half * 0.7071f
+            fill.shader = LinearGradient(
+                cx - d, cy - d, cx + d, cy + d, colors, floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP,
             )
-            glow(box.left + dp(40), box.top + dp(20), dp(118).toFloat(), blob1)
-            glow(box.right - dp(42), box.bottom + dp(23), dp(108).toFloat(), blob2)
-            // The light from above, and the thin edge.
-            fill(
-                LinearGradient(
-                    0f, box.top, 0f, box.top + box.height() * 0.4f,
-                    Color.argb(31, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP,
-                )
-            )
-            val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = dp(1).toFloat()
-                color = Color.argb(20, 255, 255, 255)
-            }
-            val half = rim.strokeWidth / 2
-            val line = RectF(box).apply { inset(half, half) }
-            canvas.drawRoundRect(line, radius - half, radius - half, rim)
-            return bitmap
-        }
-
-        fun appearIn(delay: Long) {
-            ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 500
-                startDelay = delay
-                interpolator = ease
-                addUpdateListener {
-                    appear = it.animatedValue as Float
-                    inner.alpha = appear
-                    inner.translationY = (1f - appear) * rise
-                    invalidate()
-                }
-                start()
-            }
         }
 
         override fun onDraw(canvas: Canvas) {
-            val picture = face ?: return
-            if (appear <= 0f) return
-            paint.alpha = (255 * appear).toInt()
-            canvas.drawBitmap(picture, 0f, 0f, paint)
-            if (glow <= 0f) return
-            // Light under the finger, only where the picture is.
-            val light = RadialGradient(
-                glowX, glowY, dp(150).toFloat(),
-                intArrayOf(Color.argb((82 * glow).toInt(), 255, 255, 255), Color.TRANSPARENT),
-                floatArrayOf(0f, 0.7f), Shader.TileMode.CLAMP,
-            )
-            val mask = BitmapShader(picture, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-            glowPaint.shader = ComposeShader(mask, light, PorterDuff.Mode.SRC_IN)
-            canvas.drawRect(box, glowPaint)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            canvas.drawRect(0f, 0f, w, h, fill)
+            // The two glows, drifting after the entrance (pmc-drift).
+            val t = drift
+            blob(canvas, dp(40) + dp(30) * wave(t), dp(20) + dp(18) * wave(t), dp(118).toFloat() * (1f + 0.1f * wave(t)), blob1)
+            val t2 = (t + 0.4f) % 1f
+            blob(canvas, w - dp(30) - dp(14) * wave(t2), h + dp(26) * wave(t2), dp(108).toFloat(), blob2)
+            if (glow > 0f) {
+                paint.shader = RadialGradient(
+                    glowX, glowY, dp(150).toFloat(),
+                    intArrayOf(Color.argb((82 * glow).toInt(), 255, 255, 255), Color.TRANSPARENT),
+                    floatArrayOf(0f, 0.7f), Shader.TileMode.CLAMP,
+                )
+                canvas.drawRect(0f, 0f, w, h, paint)
+            }
+            // The light from above, and the thin edge.
+            paint.shader = LinearGradient(0f, 0f, 0f, h * 0.4f, Color.argb(31, 255, 255, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, w, h, paint)
+            val half = rim.strokeWidth / 2
+            canvas.drawRoundRect(RectF(half, half, w - half, h - half), radius, radius, rim)
+        }
+
+        private fun wave(t: Float) = (if (t < 0.5f) t * 2 else 2 - t * 2).let { it * it * (3 - 2 * it) }
+
+        private fun blob(canvas: Canvas, x: Float, y: Float, r: Float, color: Int) {
+            paint.shader = RadialGradient(x, y, r, intArrayOf(color, color, Color.TRANSPARENT), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+            canvas.drawCircle(x, y, r, paint)
         }
 
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouchEvent(event: MotionEvent): Boolean {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    // Beside the card, on its shadow: not a tap on it.
-                    if (!box.contains(event.x, event.y)) return false
                     glowX = event.x; glowY = event.y
                     fade(1f)
                     button.animate().scaleX(0.92f).scaleY(0.92f).setDuration(120).setInterpolator(ease).start()
@@ -475,9 +420,20 @@ class WelcomeView(
             }.start()
         }
 
-        fun shine() = button.shine()
+        fun settle() {
+            drifter = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = if (book) 24_000 else 30_000
+                repeatCount = ValueAnimator.INFINITE
+                addUpdateListener { drift = it.animatedValue as Float; invalidate() }
+                start()
+            }
+            button.shine()
+        }
 
-        fun stop() = button.stop()
+        fun stop() {
+            drifter?.cancel()
+            button.stop()
+        }
     }
 
     // The white button with its shine (pmc-go).
