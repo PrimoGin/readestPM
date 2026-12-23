@@ -23,20 +23,27 @@ const slot = async <T>(job: () => Promise<T>): Promise<T> => {
   }
 };
 
+/** archive.org's sound-wave drawing, by its colors; `maxSide` leaves bigger pictures out. */
+export const isWaveformPicture = async (blob: Blob, maxSide = Infinity): Promise<boolean> => {
+  const bitmap = await createImageBitmap(blob);
+  try {
+    if (Math.max(bitmap.width, bitmap.height) > maxSide) return false;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 24;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) return false;
+    context.drawImage(bitmap, 0, 0, 24, 24);
+    return looksLikeWaveform(context.getImageData(0, 0, 24, 24).data);
+  } finally {
+    bitmap.close();
+  }
+};
+
 const load = async (id: string): Promise<string | null> => {
   const response = await (isTauriAppPlatform() ? tauriFetch : fetch)(archiveCoverUrl(id));
   if (!response.ok) return null;
   const blob = await response.blob();
-  const bitmap = await createImageBitmap(blob);
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 24;
-  const context = canvas.getContext('2d', { willReadFrequently: true });
-  if (context) {
-    context.drawImage(bitmap, 0, 0, 24, 24);
-    if (looksLikeWaveform(context.getImageData(0, 0, 24, 24).data)) return null;
-  }
-  bitmap.close();
-  return URL.createObjectURL(blob);
+  return (await isWaveformPicture(blob)) ? null : URL.createObjectURL(blob);
 };
 
 export const archiveCover = (id: string): Promise<string | null> => {

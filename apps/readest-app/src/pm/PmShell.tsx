@@ -26,7 +26,7 @@ import {
 } from './nativeWelcome';
 import { useShelfGate } from './shelfGate';
 import { markStartup } from './startupLog';
-import { refreshArchiveCovers } from './archiveCoverRefresh';
+import { dropWaveformCovers, refreshArchiveCovers } from './archiveCoverRefresh';
 
 // What the tabs over the bookshelf offer books from.
 const usableBooks = (books: Book[]) =>
@@ -156,7 +156,7 @@ const PmShell: React.FC<{
   useEffect(() => {
     if (!appService || !booksLoaded) return;
     const timer = setTimeout(() => {
-      void refreshArchiveCovers(appService);
+      void dropWaveformCovers(appService).then(() => refreshArchiveCovers(appService));
     }, COVER_REFRESH_DELAY);
     return () => clearTimeout(timer);
   }, [appService, booksLoaded]);

@@ -63,17 +63,22 @@ const MyAudiobooks: React.FC<Props> = ({ onOpen, onPlay, renderCover }) => {
     [library, downloaded],
   );
 
-  const cover = (book: Book, id: string, className: string) =>
-    book.coverImageUrl ? (
+  // After a restart a book without a cover still has the address of one.
+  const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
+  const cover = (book: Book, id: string, className: string) => {
+    const url = book.coverImageUrl;
+    return url && !broken.has(url) ? (
       <img
-        src={book.coverImageUrl}
+        src={url}
         alt=''
         className={`${className} object-cover`}
         style={{ boxShadow: 'inset 0 0 0 1px var(--line)' }}
+        onError={() => setBroken((before) => new Set(before).add(url))}
       />
     ) : (
       renderCover(id, className)
     );
+  };
 
   return (
     <>

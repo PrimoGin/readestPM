@@ -10,14 +10,20 @@ import { applyOPDSCover } from '@/services/opds/cover';
 import { useLibraryStore } from '@/store/libraryStore';
 import type { Book } from '@/types/book';
 import type { AppService } from '@/types/system';
+import { getCoverFilename } from '@/utils/book';
 import { archiveIdOf, archiveMetadataUrl, parseArchiveBook } from './archive';
+import { isWaveformPicture } from './archiveCover';
 
 /** archive.org items whose cover has been looked at already. */
 const DONE_KEY = 'pmArchiveCoversDone';
+/** Those whose saved cover has been checked for the sound-wave drawing. */
+const WAVES_KEY = 'pmArchiveWavesDone';
+/** archive.org's thumbnails are 180 pixels wide; a bigger picture is the reader's own. */
+const THUMBNAIL_SIDE = 200;
 
-const readDone = (): Set<string> => {
+const readDone = (key = DONE_KEY): Set<string> => {
   try {
-    const raw = localStorage.getItem(DONE_KEY);
+    const raw = localStorage.getItem(key);
     return new Set(raw ? (JSON.parse(raw) as string[]) : []);
   } catch {
     return new Set();
@@ -25,12 +31,14 @@ const readDone = (): Set<string> => {
 };
 
 /** Records that the item's cover is the best there is, so it is not looked at again. */
-export const markArchiveCoverDone = (id: string) => {
-  const done = readDone();
+export const markArchiveCoverDone = (id: string) => markDone(DONE_KEY, id);
+
+const markDone = (key: string, id: string) => {
+  const done = readDone(key);
   if (done.has(id)) return;
   done.add(id);
   try {
-    localStorage.setItem(DONE_KEY, JSON.stringify([...done]));
+    localStorage.setItem(key, JSON.stringify([...done]));
   } catch {
     // Not kept: the cover is looked at again next time, which does no harm.
   }
@@ -51,6 +59,48 @@ export const booksToRefresh = (library: Book[], done: ReadonlySet<string>) =>
     return id && !done.has(id) ? [{ id, hash: book.hash }] : [];
   });
 
+// The shelf is read again here: it may have changed while a picture was looked at.
+const setCover = async (
+  appService: AppService,
+  hash: string,
+  cover: Pick<Book, 'coverHash' | 'coverImageUrl'>,
+) => {
+  const { library, setLibrary } = useLibraryStore.getState();
+  const next = library.map((b) => (b.hash === hash ? { ...b, ...cover } : b));
+  setLibrary(next);
+  await appService.saveLibraryBooks(next);
+};
+
+/**
+ * Up to 1.5.1 a book without a picture could be saved with archive.org's
+ * sound-wave drawing as its cover. Such covers are taken off, once per book.
+ */
+export const dropWaveformCovers = async (appService: AppService): Promise<number> => {
+  let dropped = 0;
+  for (const { id, hash } of booksToRefresh(
+    useLibraryStore.getState().library,
+    readDone(WAVES_KEY),
+  )) {
+    const book = useLibraryStore.getState().library.find((b) => b.hash === hash);
+    if (!book) continue;
+    try {
+      const file = getCoverFilename(book);
+      if (await appService.exists(file, 'Books')) {
+        const bytes = (await appService.readFile(file, 'Books', 'binary')) as ArrayBuffer;
+        if (await isWaveformPicture(new Blob([bytes]), THUMBNAIL_SIDE)) {
+          await appService.updateCoverImage(book, '_blank');
+          await setCover(appService, hash, { coverHash: null, coverImageUrl: null });
+          dropped++;
+        }
+      }
+    } catch (error) {
+      console.warn('[pm] saved cover not checked', error);
+    }
+    markDone(WAVES_KEY, id);
+  }
+  return dropped;
+};
+
 let running = false;
 
 /**
@@ -70,15 +120,8 @@ export const refreshArchiveCovers = async (appService: AppService): Promise<numb
         if (!row || row.deletedAt) continue;
         const copy: Book = { ...row };
         if (!(await applyOPDSCover({ appService, book: copy, coverUrl: item.image }))) continue;
-        // Read the shelf again: it may have changed while the picture came.
-        const { library, setLibrary } = useLibraryStore.getState();
-        const next = library.map((b) =>
-          b.hash === hash
-            ? { ...b, coverHash: copy.coverHash, coverImageUrl: copy.coverImageUrl }
-            : b,
-        );
-        setLibrary(next);
-        await appService.saveLibraryBooks(next);
+        const { coverHash, coverImageUrl } = copy;
+        await setCover(appService, hash, { coverHash, coverImageUrl });
         changed++;
       }
       markArchiveCoverDone(id);

@@ -166,6 +166,14 @@ describe('archive.org cover picture', () => {
     expect(book.image).toBe('https://archive.org/download/x/big%20cover.jpg');
   });
 
+  it("takes archive.org's own thumbnail for no picture, though it is listed as an original", () => {
+    const files = [
+      { name: 'a.mp3', source: 'original' },
+      { name: '__ia_thumb.jpg', source: 'original', format: 'Item Tile', size: '2850' },
+    ];
+    expect(parseArchiveBook('x', { files }).image).toBe(undefined);
+  });
+
   it('has none without an uploaded picture', () => {
     expect(parseArchiveBook('x', { files: [{ name: 'a.mp3', source: 'original' }] }).image).toBe(
       undefined,

@@ -106,6 +106,7 @@ class WelcomeView(
 
         column.orientation = LinearLayout.VERTICAL
         column.gravity = Gravity.CENTER_HORIZONTAL
+        column.clipToPadding = false // the cards' shadows reach into the sides
         column.showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
         column.dividerDrawable = GradientDrawable().apply { setSize(1, dp(14)) }
         scroll.isFillViewport = true

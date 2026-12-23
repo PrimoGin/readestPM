@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http';
 import {
@@ -104,6 +104,8 @@ const kept = {
   page: 1,
   book: null as ArchiveBook | null,
   chapterPage: 0,
+  // Where the list was scrolled to when the book was opened.
+  listTop: 0,
   reopen: false,
   tab: 'explore' as 'explore' | 'mine',
 };
@@ -212,27 +214,34 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
   const [starting, setStarting] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
   const [tab, setTab] = useState(kept.tab);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const scroller = () => bodyRef.current?.closest('.overflow-y-auto') ?? null;
   const favorites = useFavorites();
   const offlineCapable = isOfflineCapable();
   const library = useLibraryStore((state) => state.library);
   const saved = useMemo(() => savedArchiveIds(library), [library]);
 
+  // Only the last search asked for shows: an earlier one can answer later.
+  const asked = useRef(0);
   const search = useCallback(
     async (query: string, opts: Options, at: number) => {
+      const turn = ++asked.current;
       setLoading(true);
       setError(null);
       try {
         const found = parseArchiveSearch(
           await getJson(archiveSearchUrl(query, opts.sort, at, opts.format)),
         );
+        if (turn !== asked.current) return;
         setItems((before) => (at === 1 ? found.items : [...before, ...found.items]));
         setTotal(found.total);
         setPage(at);
         setSearched(query);
       } catch (e) {
+        if (turn !== asked.current) return;
         setError(_('Could not reach archive.org: {{error}}', { error: String(e) }));
       } finally {
-        setLoading(false);
+        if (turn === asked.current) setLoading(false);
       }
     },
     [_],
@@ -247,6 +256,16 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
   useEffect(() => {
     Object.assign(kept, { words, searched, items, total, page, book, chapterPage, tab });
   }, [words, searched, items, total, page, book, chapterPage, tab]);
+
+  // The list and a book share one scroller: a book opens at its top, and the
+  // list comes back where it was.
+  const lastBook = useRef(book);
+  useLayoutEffect(() => {
+    if (lastBook.current === book) return;
+    lastBook.current = book;
+    const box = scroller();
+    if (box) box.scrollTop = book ? 0 : kept.listTop;
+  }, [book]);
 
   // The book on the page as the bookshelf knows it, and its downloads.
   const bookHash = useMemo(
@@ -282,6 +301,7 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
       if (found.tracks.length === 0) {
         setError(_('This item has no MP3 files to play'));
       } else {
+        kept.listTop = scroller()?.scrollTop ?? 0;
         setChapterPage(0);
         setBook(found);
       }
@@ -333,7 +353,8 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
       }
       // Its cover is already the best there is (archiveCoverRefresh.ts).
       markArchiveCoverDone(chosen.id);
-      next = [row, ...library.filter((b) => b.hash !== hash)];
+      // The shelf as it is now: books may have come while the cover did.
+      next = [row, ...useLibraryStore.getState().library.filter((b) => b.hash !== hash)];
     }
     const start = chapter === null ? null : trackStart(tracks, chapter);
     if (start !== null && chosen.seconds) {
@@ -482,10 +503,11 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
+      onBack={book ? () => setBook(null) : undefined}
       title={_('Online Audiobooks')}
       boxClassName='sm:w-[560px]! sm:max-w-[560px]! sm:h-auto! sm:max-h-[85vh]!'
     >
-      <div className='pm flex flex-col gap-3.5 pb-6 pt-1'>
+      <div ref={bodyRef} className='pm flex flex-col gap-3.5 pb-6 pt-1'>
         {book ? (
           <>
             <button type='button' className='pm-button self-start' onClick={() => setBook(null)}>

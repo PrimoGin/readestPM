@@ -23,6 +23,10 @@ vi.mock('@tauri-apps/plugin-http', () => ({
     return { ok: true, status: 200, json: async () => json };
   },
 }));
+vi.mock('@/pm/archiveCover', () => ({
+  isWaveformPicture: async (blob: Blob, maxSide: number) =>
+    maxSide === 200 && (await blob.text()) === 'wave',
+}));
 vi.mock('@/services/opds/cover', () => ({
   applyOPDSCover: async ({
     book,
@@ -49,7 +53,9 @@ vi.mock('@/store/libraryStore', () => ({
 }));
 
 const { makeOpdsAudioFilePath } = await import('@/services/opds/audiobook');
-const { refreshArchiveCovers, markArchiveCoverDone } = await import('@/pm/archiveCoverRefresh');
+const { dropWaveformCovers, refreshArchiveCovers, markArchiveCoverDone } = await import(
+  '@/pm/archiveCoverRefresh'
+);
 
 const archiveBook = (hash: string, id: string) => ({
   hash,
@@ -74,9 +80,16 @@ const metadata = (picture: boolean) => ({
   ],
 });
 
+const covers = new Map<string, string>();
+const read = vi.fn(async (path: string) => new TextEncoder().encode(covers.get(path)).buffer);
 const appService = {
   saveLibraryBooks: async () => {
     h.saved++;
+  },
+  exists: async (path: string) => covers.has(path),
+  readFile: read,
+  updateCoverImage: async (book: { hash: string }, url: string) => {
+    if (url === '_blank') covers.delete(`${book.hash}/cover.png`);
   },
 } as never;
 
@@ -87,6 +100,31 @@ beforeEach(() => {
   h.applied = [];
   h.metadata = new Map();
   h.fetched = [];
+  covers.clear();
+  read.mockClear();
+});
+
+describe("archive.org's sound-wave drawing saved as a cover", () => {
+  it('is taken off, once, and other covers stay', async () => {
+    h.library = [
+      archiveBook('b1', 'kieu'),
+      archiveBook('b2', 'lao-hac'),
+      { hash: 'epub', format: 'EPUB', title: 'x', coverHash: 'old' },
+    ];
+    covers.set('b1/cover.png', 'wave');
+    covers.set('b2/cover.png', 'picture');
+    covers.set('epub/cover.png', 'wave');
+
+    expect(await dropWaveformCovers(appService)).toBe(1);
+    expect(h.library[0]).toMatchObject({ coverHash: null, coverImageUrl: null, updatedAt: 1 });
+    expect(h.library[1]).toMatchObject({ coverHash: 'old' });
+    expect(h.library[2]).toMatchObject({ coverHash: 'old' });
+    expect([...covers.keys()]).toEqual(['b2/cover.png', 'epub/cover.png']);
+    expect(h.saved).toBe(1);
+
+    expect(await dropWaveformCovers(appService)).toBe(0);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('sharper covers for archive.org books added earlier', () => {

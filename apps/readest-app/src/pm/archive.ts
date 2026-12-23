@@ -275,11 +275,14 @@ export const parseArchiveBook = (
   const lengths = sorted.map((f) => toSeconds(f.length));
   const meta = data.metadata ?? {};
   // The biggest picture the uploader added, if it is not too big to fetch.
+  // archive.org lists its own thumbnail as an original too; for an item without
+  // a picture that is its sound-wave drawing.
   const image = (data.files ?? [])
     .filter(
       (f) =>
         f.source === 'original' &&
         /\.(jpe?g|png|webp)$/i.test(f.name ?? '') &&
+        !/^__ia_thumb\./i.test(f.name ?? '') &&
         Number(f.size) > 0 &&
         Number(f.size) <= MAX_IMAGE_BYTES,
     )
