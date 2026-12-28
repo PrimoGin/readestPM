@@ -11,12 +11,10 @@ import {
 import { Book } from '@/types/book';
 import { useEnv } from '@/context/EnvContext';
 import { useAuth } from '@/context/AuthContext';
-import { useRouter } from 'next/navigation';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { LibraryCoverFitType, LibraryViewModeType } from '@/types/settings';
-import { navigateToLogin } from '@/utils/nav';
 import { isReadestCloudStorageActive } from '@/services/sync/cloudSyncProvider';
 import { isFeedBook } from '@/services/rss/feedBookUrl';
 import { isAudiobook } from '@/utils/audiobook';
@@ -26,6 +24,7 @@ import { INDETERMINATE_PROGRESS } from '@/utils/transfer';
 import { getBookTags } from '../utils/libraryUtils';
 import ReadingProgress from './ReadingProgress';
 import BookCover from '@/components/BookCover';
+import StoreButton from '@/pm/bookStore/StoreButton';
 
 interface BookItemProps {
   book: Book;
@@ -66,7 +65,6 @@ const BookItem: React.FC<BookItemProps> = ({
   pageCount,
 }) => {
   const _ = useTranslation();
-  const router = useRouter();
   const { user } = useAuth();
   const { appService } = useEnv();
   const { settings } = useSettingsStore();
@@ -348,16 +346,15 @@ const BookItem: React.FC<BookItemProps> = ({
                   // would render forever and Upload would always fail.
                   !isFeedBook(book) &&
                   !isAudiobook(book) &&
+                  // readestPM: Readest's own cloud only for its members; everyone
+                  // has the store on their NAS or Google Drive (StoreButton).
+                  user &&
                   (!book.uploadedAt || (book.uploadedAt && !book.downloadedAt)) && (
                     <button
                       aria-label={!book.uploadedAt ? _('Upload Book') : _('Download Book')}
                       className='show-cloud-button -m-2 p-2'
                       onPointerDown={(e) => e.stopPropagation()}
                       onClick={() => {
-                        if (!user) {
-                          navigateToLogin(router);
-                          return;
-                        }
                         if (!book.uploadedAt) {
                           handleBookUpload(book);
                         } else if (!book.downloadedAt) {
@@ -373,6 +370,10 @@ const BookItem: React.FC<BookItemProps> = ({
                       )}
                     </button>
                   )}
+              {!isTransferring &&
+                !isFeedBook(book) &&
+                !isAbsBook &&
+                (book.downloadedAt || book.filePath) && <StoreButton book={book} />}
             </div>
           </div>
         </div>

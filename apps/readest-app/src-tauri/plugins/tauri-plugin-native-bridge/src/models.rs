@@ -1296,6 +1296,13 @@ pub struct ClearWebCacheResponse {
     pub success: bool,
 }
 
+/// readestPM: whether books would go over mobile data now (iOS only).
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NetworkMeteredResponse {
+    pub metered: bool,
+}
+
 #[cfg(test)]
 mod tests {
     use super::InterceptKeysRequest;

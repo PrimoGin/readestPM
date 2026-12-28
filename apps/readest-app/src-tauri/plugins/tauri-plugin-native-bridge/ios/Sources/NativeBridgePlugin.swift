@@ -2,6 +2,7 @@ import AVFoundation
 import AuthenticationServices
 import CoreText
 import MediaPlayer
+import Network
 import ObjectiveC
 import StoreKit
 import SwiftRs
@@ -1559,6 +1560,19 @@ class NativeBridgePlugin: Plugin {
         }
       }
     }
+  }
+
+  // readestPM: whether the phone is on mobile data, for the book store. The
+  // page itself cannot tell on iOS.
+  @objc public func network_metered(_ invoke: Invoke) {
+    let monitor = NWPathMonitor()
+    let queue = DispatchQueue(label: "readestpm.network-metered")
+    // On `queue`, one at a time: nothing comes after the cancel in the first.
+    monitor.pathUpdateHandler = { path in
+      monitor.cancel()
+      invoke.resolve(["metered": path.usesInterfaceType(.cellular)])
+    }
+    monitor.start(queue: queue)
   }
 
   // readestPM: the web view's cache, for the Storage page. Cookies, and so

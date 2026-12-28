@@ -19,6 +19,8 @@ import useShortcuts from '@/hooks/useShortcuts';
 import WindowButtons from '@/components/WindowButtons';
 import { getDirFromUILanguage } from '@/utils/rtl';
 import { openManga } from '@/utils/bridge';
+import { CloudIcon } from '@/pm/bookStore/StoreButton';
+import { useBookStore } from '@/pm/bookStore/storeState';
 import { eventDispatcher } from '@/utils/event';
 import Dropdown from '@/components/Dropdown';
 import BoxedList from '@/components/settings/primitives/BoxedList';
@@ -423,6 +425,20 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
           </div>
         ) : (
           <div className='flex h-full items-center gap-x-2 sm:gap-x-4'>
+            {/* readestPM's own book store, on the reader's NAS or Google Drive. */}
+            {(appService?.isAndroidApp || appService?.isIOSApp) && (
+              <button
+                onClick={() => {
+                  const { choices, open } = useBookStore.getState();
+                  open(choices.nas || choices.drive ? 'shelf' : 'settings');
+                }}
+                className='exclude-title-bar-mousedown btn btn-ghost h-8 min-h-8 w-8 p-0'
+                aria-label={_('Book Store')}
+                title={_('Book Store')}
+              >
+                <CloudIcon name='cloud' size={iconSize18 + 2} />
+              </button>
+            )}
             {/* readestPMG, the manga part built into the Android app. */}
             {appService?.isAndroidApp && (
               <button

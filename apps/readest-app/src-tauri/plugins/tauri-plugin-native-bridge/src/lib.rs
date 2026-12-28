@@ -99,6 +99,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::list_music_files,
             commands::delete_music_files,
             commands::clear_web_cache,
+            commands::network_metered,
             commands::anki_add_notes,
             commands::anki_update_tags,
             commands::anki_note_type,

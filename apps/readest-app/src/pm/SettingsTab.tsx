@@ -6,6 +6,8 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { useProofreadStore } from '@/store/proofreadStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { CURRENT_BUILD, CURRENT_VERSION, useAppUpdate } from './appUpdate';
+import { connectedPlaces, useBookStore } from './bookStore/storeState';
+import { placeName } from './bookStore/useStoreActions';
 import LookPage, { IconPreview } from './LookPage';
 import { useLookStore } from './lookStore';
 import NamesPage from './NamesPage';
@@ -118,6 +120,7 @@ const SettingsTab: React.FC = () => {
   const { setSettingsDialogOpen } = useSettingsStore();
   const { getGlobalRules } = useProofreadStore();
   const background = useBackgroundAllowed();
+  const store = useBookStore((state) => state.choices);
   const [page, setPage] = useState<'main' | 'look' | 'names' | 'storage'>('main');
 
   useKeyDownActions({ enabled: page !== 'main', onCancel: () => setPage('main') });
@@ -165,6 +168,17 @@ const SettingsTab: React.FC = () => {
           }
           onClick={() => setPage('names')}
         />
+        {(appService?.isAndroidApp || appService?.isIOSApp) && (
+          <LinkRow
+            title={_('Book Store')}
+            detail={
+              connectedPlaces(store)
+                .map((id) => placeName(_, id))
+                .join(', ') || _('Keep books on your NAS or Google Drive')
+            }
+            onClick={() => useBookStore.getState().open('settings')}
+          />
+        )}
         {(appService?.isAndroidApp || appService?.isIOSApp) && (
           <LinkRow
             title={_('Storage Space')}

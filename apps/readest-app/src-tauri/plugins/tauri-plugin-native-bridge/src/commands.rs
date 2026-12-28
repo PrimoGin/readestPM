@@ -676,3 +676,10 @@ pub(crate) async fn delete_music_files<R: Runtime>(
 pub(crate) async fn clear_web_cache<R: Runtime>(app: AppHandle<R>) -> Result<ClearWebCacheResponse> {
     app.native_bridge().clear_web_cache()
 }
+
+#[command]
+pub(crate) async fn network_metered<R: Runtime>(
+    app: AppHandle<R>,
+) -> Result<NetworkMeteredResponse> {
+    app.native_bridge().network_metered()
+}

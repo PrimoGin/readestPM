@@ -9,6 +9,7 @@ permissions = [
   "allow-list-music-files",
   "allow-delete-music-files",
   "allow-clear-web-cache",
+  "allow-network-metered",
   "allow-allow-background-work",
   "allow-background-work-allowed",
   "allow-open-manga",

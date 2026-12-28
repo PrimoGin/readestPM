@@ -842,4 +842,8 @@ impl<R: Runtime> NativeBridge<R> {
     pub fn clear_web_cache(&self) -> crate::Result<ClearWebCacheResponse> {
         Err(crate::Error::UnsupportedPlatformError)
     }
+
+    pub fn network_metered(&self) -> crate::Result<NetworkMeteredResponse> {
+        Err(crate::Error::UnsupportedPlatformError)
+    }
 }

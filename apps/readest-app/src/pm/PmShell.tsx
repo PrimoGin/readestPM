@@ -18,6 +18,7 @@ import { useLook } from './useLook';
 import VoicesTab from './VoicesTab';
 import Welcome from './Welcome';
 import AppChooser from './AppChooser';
+import StoreScreen from './bookStore/StoreScreen';
 import {
   nativeWelcomeReady,
   nativeWelcomeShown,
@@ -249,6 +250,7 @@ const PmShell: React.FC<{
         </div>
       ))}
       <TabBar tab={tab} marked={marked} bottom={14 + (insets?.bottom ?? 0) * 0.5} onChange={open} />
+      {exportsHere && <StoreScreen books={books} booksLoaded={booksLoaded} top={top} />}
     </>
   );
 };

@@ -70,6 +70,7 @@ import {
 import { applyScrollableStyle, applyTableTouchScroll } from '@/utils/scrollable';
 import { bindInlineEventHandlers } from '@/utils/inlineEventHandlers';
 import { classifyAndTagStandaloneDiagrams } from '@/utils/imageClassifier';
+import { useStorePosition } from '@/pm/bookStore/useStorePosition';
 import { PageFontWatcher } from '@/pm/useInterfaceFont';
 import { mountAdditionalFonts, mountCustomFont } from '@/styles/fonts';
 import { mountDarkMonochromeFilter, mountWhiteTransparencyFilter } from '@/utils/imageBackground';
@@ -175,6 +176,7 @@ const PositionFollowers: React.FC<{
     useKOSync(bookKey, grimmoryProgressProvider),
   ];
   useFileSync(bookKey);
+  useStorePosition(bookKey);
   useTextTranslation(bookKey, viewRef.current);
 
   return syncs.map((sync, i) =>

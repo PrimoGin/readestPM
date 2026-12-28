@@ -852,4 +852,10 @@ impl<R: Runtime> NativeBridge<R> {
             .run_mobile_plugin("clear_web_cache", ())
             .map_err(Into::into)
     }
+
+    pub fn network_metered(&self) -> crate::Result<NetworkMeteredResponse> {
+        self.0
+            .run_mobile_plugin("network_metered", ())
+            .map_err(Into::into)
+    }
 }

@@ -8,6 +8,7 @@ const COMMANDS: &[&str] = &[
     "list_music_files",
     "delete_music_files",
     "clear_web_cache",
+    "network_metered",
     "export_service",
     "allow_background_work",
     "background_work_allowed",
