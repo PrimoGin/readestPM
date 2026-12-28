@@ -390,7 +390,8 @@ const SignInByAddress: React.FC = () => {
             autoCorrect='off'
             autoComplete='off'
             spellCheck={false}
-            className='pm-input'
+            dir='ltr'
+            className='pm-input rtl:text-right'
             placeholder='http://127.0.0.1:47631/?…code=…'
             aria-label={_('Address of the last page')}
             value={address}
