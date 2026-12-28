@@ -109,6 +109,7 @@ fn show_progress<R: Runtime>(app: &AppHandle<R>, run: &Arc<Run>, request: &Reque
                 false => count,
             },
             percent: (here * 100 / request.total.max(1)) as u32,
+            fraction: here as f64 / request.total.max(1) as f64,
             pause: request.labels.pause.clone(),
         });
         match shown {

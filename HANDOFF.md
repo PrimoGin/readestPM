@@ -30,6 +30,7 @@ Tóm tắt trạng thái mới nhất. Chi tiết: mục "iOS" (ngay dưới b�
 - Cần biết: địa chỉ ở nhà là http, nên ở mạng Wi-Fi lạ app vẫn gửi tên và mật khẩu NAS tới địa chỉ đó khi dò. Muốn tránh thì chỉ điền địa chỉ Tailscale.
 - Test: `book-store.test.ts` (NAS giả, hai máy), `book-store-drive.test.ts` (Drive giả), `store-position.test.tsx`, `google-client.test.ts`.
 - iCloud: không làm (cần tài khoản Apple trả phí). Dropbox: để sau nếu anh cần.
+- Build Android lần đầu (run 52315267650, 28/12 21:39) hỏng: `ExportServiceRequest` có thêm trường `fraction` từ bản iOS 23/12 mà `novel_fetch.rs` (chỉ biên dịch trên Android) chưa điền. Đã sửa, build lại. **Bài học: đổi struct của native-bridge thì tìm hết chỗ dùng, vì mỗi hệ biên dịch một phần code khác nhau.**
 - Bản thử iOS 1.5.2-ios (12): tới 28/12 anh chưa báo kết quả xuất MP3 khi khoá máy.
 
 **Dọn release cũ (28/12 21:15, anh: "chỉ để lại 3 bản gần nhất và bản ios"):** `.github/scripts/clean-releases.sh` (không tham số: chỉ liệt kê; `--delete`: xoá). Giữ 3 bản `readestpm-v*` mới nhất, `test-ios`, `test`, và **`voices-v1` (app tải giọng từ đây, tuyệt đối không xoá)**; thẻ tag giữ nguyên. `build-apk.yml` tự chạy nó sau mỗi lần phát hành chính thức. 19 bản cũ hiện có: chờ anh xác nhận danh sách rồi mới xoá.
