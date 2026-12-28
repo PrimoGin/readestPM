@@ -1,6 +1,6 @@
 # HANDOFF: readestPM 1.4.9 + phần manga readestPMG (đang thử)
 
-Cập nhật: 28/12/2026 21:20 (**kho sách riêng trên NAS và Google Drive: đã code, chưa build; đã gắn mã Google của anh 28/12; chờ anh nói "build"**; **bản thử iOS 1.5.2-ios (12) đã xong, chờ anh thử**; Android 1.5.2 đã phát hành, anh thử đạt; rà toàn bộ code, xem mục "Rà code 23/12"). Trước đó: 22/12/2026 06:15 giờ Việt Nam (anh Sơn chuyển sang Claude chat thường; **đọc mục "Tiếp tục ở đây" ngay dưới trước**). Các lần chuyển trước: 19/12 sang Claude chat, 21/12 sang Claude Duet. File này viết để một phiên Claude mới, không có lịch sử trò chuyện, làm tiếp được. Các mục dưới là nhật ký theo ngày; anh Sơn dặn giữ nguyên, không rút gọn.
+Cập nhật: 28/12/2026 21:40 (**đang build bản thử Android 1.6.0 có kho sách riêng (NAS, Google Drive); anh chọn thử Android trước, iPhone sau**; **bản thử iOS 1.5.2-ios (12) đã xong, chờ anh thử**; Android 1.5.2 đã phát hành, anh thử đạt; rà toàn bộ code, xem mục "Rà code 23/12"). Trước đó: 22/12/2026 06:15 giờ Việt Nam (anh Sơn chuyển sang Claude chat thường; **đọc mục "Tiếp tục ở đây" ngay dưới trước**). Các lần chuyển trước: 19/12 sang Claude chat, 21/12 sang Claude Duet. File này viết để một phiên Claude mới, không có lịch sử trò chuyện, làm tiếp được. Các mục dưới là nhật ký theo ngày; anh Sơn dặn giữ nguyên, không rút gọn.
 
 ## Tiếp tục ở đây (22/12/2026 06:15, chuyển sang Claude chat)
 
@@ -31,6 +31,8 @@ Tóm tắt trạng thái mới nhất. Chi tiết: mục "iOS" (ngay dưới b�
 - Test: `book-store.test.ts` (NAS giả, hai máy), `book-store-drive.test.ts` (Drive giả), `store-position.test.tsx`, `google-client.test.ts`.
 - iCloud: không làm (cần tài khoản Apple trả phí). Dropbox: để sau nếu anh cần.
 - Bản thử iOS 1.5.2-ios (12): tới 28/12 anh chưa báo kết quả xuất MP3 khi khoá máy.
+
+**Dọn release cũ (28/12 21:15, anh: "chỉ để lại 3 bản gần nhất và bản ios"):** `.github/scripts/clean-releases.sh` (không tham số: chỉ liệt kê; `--delete`: xoá). Giữ 3 bản `readestpm-v*` mới nhất, `test-ios`, `test`, và **`voices-v1` (app tải giọng từ đây, tuyệt đối không xoá)**; thẻ tag giữ nguyên. `build-apk.yml` tự chạy nó sau mỗi lần phát hành chính thức. 19 bản cũ hiện có: chờ anh xác nhận danh sách rồi mới xoá.
 
 **iOS, xuất MP3 khi khoá máy (23/12 13:30, anh báo: iPhone iOS 27 không chạy ngầm được; 13:34 anh nói "Ok build"):** **bản thử xong 23/12 14:43**: run 51269913360 (#12; lần đầu GitHub không cấp máy Mac `xcode-27` trong 15 phút nên chạy lại), `test/ios` 75015c0, asset 926569561, 46.008.753 B; app hiện "1.5.2-ios (12)"; bundle id, tên, chế độ nền audio, 3 bộ máy giọng đã kiểm trong ipa. **Chưa thử trên iPhone thật.**
 - Nguyên nhân (đọc code và tài liệu, chưa có log của máy anh): (1) `BGContinuedProcessingTask` bị iOS treo khi khoá máy (lỗi Apple nhận, diễn đàn thread 796138, còn người gặp ở 26.2 beta 3); (2) iOS dừng tác vụ khi tiến độ đứng khoảng 30 s (thread 805554), mà code cũ báo theo từng 1%; bị dừng thì code cũ hiểu là anh huỷ nên tạm dừng xuất.

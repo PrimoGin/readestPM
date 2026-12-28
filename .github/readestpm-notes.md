@@ -1,3 +1,5 @@
+- 1.6.0: Kho sách riêng trên NAS (WebDAV) hoặc Google Drive: bấm đám mây dưới bìa để đưa sách lên, tải về máy khác, tự bỏ sách vào thư mục của kho cũng hiện ra
+- Nhớ chỗ đang đọc, dấu trang và ghi chú giữa các máy cho sách có trong kho
 - 1.5.2: màn chào trên Android: hai thẻ bo tròn và có lề hai bên ngay từ đầu, dòng ghi chú cuối không còn nhảy
 - Sách nói online: nút Back từ trang truyện về danh sách, trang truyện luôn mở từ đầu trang, chọn chương của cuốn đang mở thì nhảy đúng chương đó
 - Sách nói không có ảnh không còn bìa hình sóng âm; hai cuốn trùng tên không còn lẫn chương đã tải

@@ -23,7 +23,7 @@ jobs:
     env:
       # "<password>:<keystore, base64>", one line; the key alias is readest.
       SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
-      PM_VERSION: '1.5.2'
+      PM_VERSION: '1.6.0'
       ONNXRUNTIME: '1.22.0'
       # Compiles on all cores: minutes less, for a somewhat larger APK.
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
@@ -185,3 +185,10 @@ jobs:
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "readestPM $PM_VERSION ($GITHUB_RUN_NUMBER)" \
             --notes-file .github/readestpm-notes.md
+
+      # Only once the new one is out. A failure here does not spoil the build.
+      - name: take down old releases
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/clean-releases.sh --delete
