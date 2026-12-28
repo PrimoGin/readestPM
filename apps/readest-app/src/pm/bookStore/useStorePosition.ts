@@ -8,7 +8,9 @@ import { useReaderStore } from '@/store/readerStore';
 import { eventDispatcher } from '@/utils/event';
 import { askInApp } from '../askInApp';
 import type { StoreNote } from './note';
-import { newerPlace, pushPosition } from './sync';
+
+// Loaded with the first book, so the reading screen does not wait for it.
+const loadSync = () => import('./sync');
 
 // While reading for long, or listening with the screen off.
 const SEND_EVERY_MS = 3 * 60_000;
@@ -37,7 +39,10 @@ export const useStorePosition = (bookKey: string) => {
     if (config.location === sentLocation.current) return;
     sentLocation.current = config.location;
     since.current = Date.now();
-    void pushPosition({ appService, envConfig }, hash, { ...config, updatedAt: Date.now() });
+    const place = { ...config, updatedAt: Date.now() };
+    void loadSync().then(({ pushPosition }) =>
+      pushPosition({ appService, envConfig }, hash, place),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appService, envConfig, bookKey, hash]);
 
@@ -45,6 +50,7 @@ export const useStorePosition = (bookKey: string) => {
     if (!appService || since.current === null || looking.current || !speaks()) return;
     looking.current = true;
     try {
+      const { newerPlace } = await loadSync();
       const note = await newerPlace({ appService, envConfig }, hash, since.current);
       const { getConfig, setConfig } = useBookDataStore.getState();
       const config = getConfig(bookKey);

@@ -41,10 +41,14 @@ import { setAskInApp } from '@/pm/askInApp';
 import { useStorePosition } from '@/pm/bookStore/useStorePosition';
 import { eventDispatcher } from '@/utils/event';
 
+// The store's code is loaded on first use.
+const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+
 const show = (state: 'visible' | 'hidden') =>
   act(async () => {
     Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
     document.dispatchEvent(new Event('visibilitychange'));
+    await settle();
   });
 const note = {
   device: 'iPhone',
@@ -53,7 +57,7 @@ const note = {
 };
 const openBook = async () => {
   const hook = renderHook(() => useStorePosition('h1-0'));
-  await act(async () => {});
+  await act(settle);
   return hook;
 };
 
@@ -87,6 +91,7 @@ describe('the place in the open book', () => {
       await eventDispatcher.dispatch('sync-book-progress', { bookKey: 'other-0' });
       expect(pushPosition).not.toHaveBeenCalled();
       await eventDispatcher.dispatch('sync-book-progress', { bookKey: 'h1-0' });
+      await settle();
     });
     expect(pushPosition).toHaveBeenCalledTimes(1);
   });

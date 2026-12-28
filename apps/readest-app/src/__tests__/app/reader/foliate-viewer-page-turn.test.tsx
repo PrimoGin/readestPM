@@ -91,6 +91,7 @@ vi.mock('@/app/reader/hooks/useProgressAutoSave', () => ({
   },
 }));
 vi.mock('@/app/reader/hooks/useAutoSaveBookCover', () => ({ useBookCoverAutoSave: () => {} }));
+vi.mock('@/pm/bookStore/useStorePosition', () => ({ useStorePosition: () => {} }));
 vi.mock('@/app/reader/hooks/useFileSync', () => ({
   useFileSync: (key: string) => {
     counts.followers++;
