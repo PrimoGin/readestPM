@@ -78,6 +78,8 @@
         <key>CFBundleURLSchemes</key>
         <array>
           <string>com.googleusercontent.apps.209390247301-ctpmep68ppfa56r1b8tr35e4qi4p60kq</string>
+          <!-- readestPM: the book store's own client. -->
+          <string>com.googleusercontent.apps.476011046205-9m56fcmjvfcfoeo134qfnabhpvn5pdid</string>
         </array>
       </dict>
       <!-- OneDrive OAuth redirect. The ASWebAuthenticationSession matches on
