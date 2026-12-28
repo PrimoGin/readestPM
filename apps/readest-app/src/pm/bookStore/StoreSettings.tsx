@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from '@/hooks/useTranslation';
 import { BigButton, SwitchRow } from '../ui';
 import { forgetPlace, nasPassword, saveDrive, saveNas } from './accounts';
@@ -7,6 +7,9 @@ import { GOOGLE_CLIENT_ID } from './googleClient';
 import { cleanAddress, type NasAccount, type NasAnswer, tryNas } from './nas';
 import { STORE_FOLDER } from './place';
 import { useBookStore } from './storeState';
+
+// Google's answer comes with the app's return, or not at all.
+const ANSWER_AFTER_BACK_MS = 3000;
 
 const PlaceRow: React.FC<{
   title: string;
@@ -257,22 +260,44 @@ export const NasPage: React.FC = () => {
 export const DrivePage: React.FC = () => {
   const _ = useTranslation();
   const { choices, open } = useBookStore();
-  const [busy, setBusy] = useState(false);
+  // In the browser; back without an answer from Google; Google has answered.
+  const [step, setStep] = useState<'browser' | 'unanswered' | 'answered' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Only the last attempt counts: one given up in the browser never ends.
+  const attempt = useRef(0);
   const { drive } = choices;
 
   const connect = async () => {
-    setBusy(true);
+    const mine = ++attempt.current;
+    const isLast = () => mine === attempt.current;
+    setStep('browser');
     setError(null);
     try {
-      saveDrive(await connectDrive());
+      const account = await connectDrive(() => isLast() && setStep('answered'));
+      if (isLast()) saveDrive(account);
     } catch (failure) {
+      if (!isLast()) return;
       console.warn('Google Drive not connected', failure);
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
-      setBusy(false);
+      if (isLast()) setStep(null);
     }
   };
+
+  useEffect(() => {
+    if (step !== 'browser') return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onShown = () => {
+      clearTimeout(timer);
+      if (document.visibilityState !== 'visible') return;
+      timer = setTimeout(() => setStep('unanswered'), ANSWER_AFTER_BACK_MS);
+    };
+    document.addEventListener('visibilitychange', onShown);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onShown);
+    };
+  }, [step]);
 
   if (drive) {
     return (
@@ -316,10 +341,25 @@ export const DrivePage: React.FC = () => {
         </li>
       </ul>
       <BigButton
-        label={busy ? _('Waiting for Google…') : _('Sign in to Google')}
-        disabled={busy || !GOOGLE_CLIENT_ID}
+        label={
+          step === 'browser'
+            ? _('Waiting for Google…')
+            : step === 'answered'
+              ? _('Connecting…')
+              : step === 'unanswered'
+                ? _('Sign in again')
+                : _('Sign in to Google')
+        }
+        disabled={step === 'browser' || step === 'answered' || !GOOGLE_CLIENT_ID}
         onClick={() => void connect()}
       />
+      {step === 'unanswered' && (
+        <p className='pm-card p-4 text-sm' role='status'>
+          {_(
+            'Google has not answered yet. Go on in the browser if its page is still open, or sign in again. It is done only after the page that asks to let readestPM see your Drive.',
+          )}
+        </p>
+      )}
       {!GOOGLE_CLIENT_ID && <small>{_('This build has no Google app code yet.')}</small>}
       {error && (
         <p className='pm-card p-4 text-sm' role='alert'>

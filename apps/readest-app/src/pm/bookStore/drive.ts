@@ -61,13 +61,37 @@ const persistence = async () => {
   return kept;
 };
 
-/** Google's own sign-in page, then the account's address. */
-export const connectDrive = async (): Promise<string> => {
+const ANSWER_MS = 30_000;
+const inTime = <T>(work: Promise<T>, what: string): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout>;
+  return Promise.race([
+    work,
+    new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new StoreError('offline', `${what}: no answer`)), ANSWER_MS);
+    }),
+  ]).finally(() => clearTimeout(timer));
+};
+
+/**
+ * Google's own sign-in page, then the account's address. `onBack` is called
+ * once Google has sent the reader back; the page itself may never do that,
+ * when it is closed half way.
+ */
+export const connectDrive = async (onBack: () => void): Promise<string> => {
   const keep = await persistence();
   const run = osType() === 'ios' ? runIosOAuth : runAndroidOAuth;
-  const tokens = await run(buildGoogleOAuthConfig(GOOGLE_CLIENT_ID, SCOPE), nativeFetch);
-  await keep.save(tokens);
-  return (await resolveGoogleAccountLabel(tokens.accessToken, nativeFetch).catch(() => null)) ?? '';
+  // The first request the sign-in makes itself trades Google's answer in.
+  const fetchFn: FetchFn = (url, init) => {
+    onBack();
+    return inTime(nativeFetch(url, init), 'Google sign-in');
+  };
+  const tokens = await run(buildGoogleOAuthConfig(GOOGLE_CLIENT_ID, SCOPE), fetchFn);
+  await inTime(keep.save(tokens), 'Keeping the sign-in');
+  return (
+    (await inTime(resolveGoogleAccountLabel(tokens.accessToken, nativeFetch), 'Account').catch(
+      () => null,
+    )) ?? ''
+  );
 };
 
 export const disconnectDrive = async () => {

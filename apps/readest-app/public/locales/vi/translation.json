@@ -3603,5 +3603,8 @@
   "“{{title}}” is on the shelf": "“{{title}}” đã vào Tủ sách",
   "{{device}} read further in this book. Go there?": "{{device}} đang đọc cuốn này ở chỗ khác. Chuyển tới đó?",
   "{{device}} is at {{percent}}% of this book. Go there?": "{{device}} đang đọc cuốn này ở {{percent}}%. Chuyển tới đó?",
-  "Keep books on your NAS or Google Drive": "Cất sách ở NAS hoặc Google Drive"
+  "Keep books on your NAS or Google Drive": "Cất sách ở NAS hoặc Google Drive",
+  "Connecting…": "Đang nối…",
+  "Sign in again": "Đăng nhập lại",
+  "Google has not answered yet. Go on in the browser if its page is still open, or sign in again. It is done only after the page that asks to let readestPM see your Drive.": "Google chưa trả kết quả về. Trang Google còn mở thì làm tiếp ở trình duyệt, không thì đăng nhập lại. Phải qua trang hỏi cho readestPM xem Drive và bấm đồng ý mới xong."
 }

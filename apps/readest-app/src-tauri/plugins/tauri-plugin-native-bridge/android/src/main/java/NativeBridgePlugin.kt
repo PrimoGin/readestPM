@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.os.Bundle
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.ContentValues
 import android.content.Context
@@ -706,12 +707,22 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
         val uri = Uri.parse(args.authUrl)
 
         val customTabsIntent = CustomTabsIntent.Builder().build()
-        customTabsIntent.intent.flags = Intent.FLAG_ACTIVITY_NO_HISTORY
+        // readestPM: without FLAG_ACTIVITY_NO_HISTORY, which closed the sign-in page
+        // as soon as the reader left it to confirm "it's me" elsewhere on the phone.
+        // The redirect clears the page anyway: it lies above this singleTask activity.
 
-        Log.d("NativeBridgePlugin", "Launching OAuth URL: ${args.authUrl}")
+        Log.d("NativeBridgePlugin", "Launching OAuth URL")
+        // An attempt the reader gave up in the browser.
+        if (pendingAuthCallbackTarget != null) pendingInvoke?.reject("Another sign-in was started")
         pendingInvoke = invoke
         pendingAuthCallbackTarget = callbackTarget
-        customTabsIntent.launchUrl(activity, uri)
+        try {
+            customTabsIntent.launchUrl(activity, uri)
+        } catch (e: ActivityNotFoundException) {
+            pendingInvoke = null
+            pendingAuthCallbackTarget = null
+            invoke.reject("No browser to sign in with")
+        }
     }
 
     @Command
