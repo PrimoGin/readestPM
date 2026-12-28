@@ -1,6 +1,6 @@
 # HANDOFF: readestPM 1.4.9 + phần manga readestPMG (đang thử)
 
-Cập nhật: 23/12/2026 14:00 (**bản thử iOS 1.5.2-ios (12) đã xong, chờ anh thử**; Android 1.5.2 đã phát hành, anh thử đạt; rà toàn bộ code, xem mục "Rà code 23/12"). Trước đó: 22/12/2026 06:15 giờ Việt Nam (anh Sơn chuyển sang Claude chat thường; **đọc mục "Tiếp tục ở đây" ngay dưới trước**). Các lần chuyển trước: 19/12 sang Claude chat, 21/12 sang Claude Duet. File này viết để một phiên Claude mới, không có lịch sử trò chuyện, làm tiếp được. Các mục dưới là nhật ký theo ngày; anh Sơn dặn giữ nguyên, không rút gọn.
+Cập nhật: 28/12/2026 18:00 (**đang bàn: kho sách riêng trên NAS và Google Drive, mới có mô phỏng, chưa code**; **bản thử iOS 1.5.2-ios (12) đã xong, chờ anh thử**; Android 1.5.2 đã phát hành, anh thử đạt; rà toàn bộ code, xem mục "Rà code 23/12"). Trước đó: 22/12/2026 06:15 giờ Việt Nam (anh Sơn chuyển sang Claude chat thường; **đọc mục "Tiếp tục ở đây" ngay dưới trước**). Các lần chuyển trước: 19/12 sang Claude chat, 21/12 sang Claude Duet. File này viết để một phiên Claude mới, không có lịch sử trò chuyện, làm tiếp được. Các mục dưới là nhật ký theo ngày; anh Sơn dặn giữ nguyên, không rút gọn.
 
 ## Tiếp tục ở đây (22/12/2026 06:15, chuyển sang Claude chat)
 
@@ -15,6 +15,13 @@ Tóm tắt trạng thái mới nhất. Chi tiết: mục "iOS" (ngay dưới b�
 - Không thêm thứ anh không xin.
 - Cập nhật file này sau mỗi thay đổi.
 - `packages/foliate-js` có bản vá cục bộ: **không commit**.
+
+**Kho sách riêng (28/12 17:47, anh hỏi biến nút đám mây thành kho của mình; 17:51 chọn cả NAS lẫn Google Drive):** CHƯA CODE, chờ anh duyệt mô phỏng.
+- Mô phỏng 6 màn (Design): https://claude.ai/artifact/7MDByqYBfxwR3yoS3Me8eM (Tủ sách, Đưa lên kho, Kho sách, Cài đặt kho, Nối NAS, Nối Google Drive).
+- Readest gốc có sẵn đồng bộ Drive/OneDrive/WebDAV/S3/iCloud nhưng là Premium (`CLOUD_SYNC_REQUIRES_PREMIUM` trong `utils/access.ts`). **Giữ nguyên giới hạn đó, không mở khoá.** Kho của readestPM là phần viết riêng trong `src/pm`, nút đám mây ở `BookItem.tsx` đổi sang kho này.
+- NAS: WebDAV, địa chỉ ở nhà trước, không được thì Tailscale. Google Drive: cần mã ứng dụng (OAuth client) của anh, không dùng mã của Readest; chỉ xin quyền `drive.file`. iCloud: không làm (cần tài khoản Apple trả phí). Dropbox: để sau nếu anh cần.
+- Bản đầu: đưa sách lên, tải về, nhớ chỗ đang đọc giữa iPhone và Huawei.
+- Bản thử iOS 1.5.2-ios (12): tới 28/12 anh chưa báo kết quả xuất MP3 khi khoá máy.
 
 **iOS, xuất MP3 khi khoá máy (23/12 13:30, anh báo: iPhone iOS 27 không chạy ngầm được; 13:34 anh nói "Ok build"):** **bản thử xong 23/12 14:43**: run 51269913360 (#12; lần đầu GitHub không cấp máy Mac `xcode-27` trong 15 phút nên chạy lại), `test/ios` 75015c0, asset 926569561, 46.008.753 B; app hiện "1.5.2-ios (12)"; bundle id, tên, chế độ nền audio, 3 bộ máy giọng đã kiểm trong ipa. **Chưa thử trên iPhone thật.**
 - Nguyên nhân (đọc code và tài liệu, chưa có log của máy anh): (1) `BGContinuedProcessingTask` bị iOS treo khi khoá máy (lỗi Apple nhận, diễn đàn thread 796138, còn người gặp ở 26.2 beta 3); (2) iOS dừng tác vụ khi tiến độ đứng khoảng 30 s (thread 805554), mà code cũ báo theo từng 1%; bị dừng thì code cũ hiểu là anh huỷ nên tạm dừng xuất.
