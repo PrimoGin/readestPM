@@ -118,6 +118,7 @@ jobs:
         working-directory: apps/readest-app
         env:
           NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/28.2.13676358
+          GOOGLE_DRIVE_SECRET: ${{ secrets.GOOGLE_DRIVE_SECRET }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
@@ -131,6 +132,9 @@ jobs:
           # The release's own version, so a test build shows what it is built on.
           version=$(sed -n "s/^ *PM_VERSION: '\(.*\)'/\1/p" "$GITHUB_WORKSPACE/.github/workflows/build-apk.yml")
           printf 'NEXT_PUBLIC_PM_VERSION=%s\nNEXT_PUBLIC_PM_BUILD=%s\n' "$version-manga" "$build" >> .env.local
+          # Google Drive on Android (src/pm/bookStore/googleClient.ts).
+          [ -n "$GOOGLE_DRIVE_SECRET" ] || echo "::warning::No GOOGLE_DRIVE_SECRET: Google Drive cannot be connected in this build"
+          printf 'NEXT_PUBLIC_PM_GOOGLE_SECRET=%s\n' "$(tr -d '[:space:]' <<< "$GOOGLE_DRIVE_SECRET")" >> .env.local
 
           rm -rf src-tauri/gen/android
           pnpm tauri android init

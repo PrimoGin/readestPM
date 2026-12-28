@@ -5,14 +5,22 @@ import {
   createGoogleDriveAuth,
   resolveGoogleAccountLabel,
 } from '@/services/sync/providers/gdrive/googleDriveAuth';
-import { buildGoogleOAuthConfig } from '@/services/sync/providers/gdrive/googleOAuthConfig';
+import {
+  buildGoogleOAuthConfig,
+  GOOGLE_TOKEN_ENDPOINT,
+} from '@/services/sync/providers/gdrive/googleOAuthConfig';
 import { createKeychainTokenPersistence } from '@/services/sync/providers/oauth/keychainTokenStore';
-import { runAndroidOAuth } from '@/services/sync/providers/oauth/oauthAndroid';
 import { runIosOAuth } from '@/services/sync/providers/oauth/oauthIos';
 import type { PersistedOAuth } from '@/services/sync/providers/oauth/persistedOAuth';
-import { type FetchFn, TokenEndpointError } from '@/services/sync/providers/oauth/tokenEndpoint';
+import {
+  exchangeCode,
+  type FetchFn,
+  TokenEndpointError,
+  type TokenSet,
+} from '@/services/sync/providers/oauth/tokenEndpoint';
 import { tauriDownload, tauriUpload } from '@/utils/transfer';
-import { GOOGLE_CLIENT_ID } from './googleClient';
+import { DRIVE_SCOPES, forgetSignIn, PASTE_REDIRECT } from './driveSignIn';
+import { GOOGLE_CLIENT_ID, GOOGLE_PASTE_CLIENT_ID, GOOGLE_PASTE_SECRET } from './googleClient';
 import {
   codeOf,
   isBookName,
@@ -32,10 +40,6 @@ import {
 // The store in Google Drive. The app may write only files it made; reading is
 // wider, so books the reader puts into the folder themselves show too.
 
-const SCOPE = [
-  'https://www.googleapis.com/auth/drive.file',
-  'https://www.googleapis.com/auth/drive.readonly',
-].join(' ');
 const TOKEN_KEY = 'pm_book_store_drive';
 const FILES = 'https://www.googleapis.com/drive/v3/files';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
@@ -72,27 +76,49 @@ const inTime = <T>(work: Promise<T>, what: string): Promise<T> => {
   ]).finally(() => clearTimeout(timer));
 };
 
-/**
- * Google's own sign-in page, then the account's address. `onBack` is called
- * once Google has sent the reader back; the page itself may never do that,
- * when it is closed half way.
- */
-export const connectDrive = async (onBack: () => void): Promise<string> => {
-  const keep = await persistence();
-  const run = osType() === 'ios' ? runIosOAuth : runAndroidOAuth;
-  // The first request the sign-in makes itself trades Google's answer in.
-  const fetchFn: FetchFn = (url, init) => {
-    onBack();
-    return inTime(nativeFetch(url, init), 'Google sign-in');
-  };
-  const tokens = await run(buildGoogleOAuthConfig(GOOGLE_CLIENT_ID, SCOPE), fetchFn);
-  await inTime(keep.save(tokens), 'Keeping the sign-in');
-  return (
-    (await inTime(resolveGoogleAccountLabel(tokens.accessToken, nativeFetch), 'Account').catch(
-      () => null,
-    )) ?? ''
-  );
+const signInFetch: FetchFn = (url, init) => inTime(nativeFetch(url, init), 'Google sign-in');
+
+// Keeps the sign-in; returns the account's address.
+const keepSignIn = async (tokens: TokenSet): Promise<string> => {
+  await inTime((await persistence()).save(tokens), 'Keeping the sign-in');
+  return (await resolveGoogleAccountLabel(tokens.accessToken, signInFetch).catch(() => null)) ?? '';
 };
+
+/**
+ * iPhone: Google's own sign-in page over the app, then the account's address.
+ */
+export const connectDrive = async (): Promise<string> => {
+  await persistence();
+  const config = buildGoogleOAuthConfig(GOOGLE_CLIENT_ID, DRIVE_SCOPES.join(' '));
+  return keepSignIn(await runIosOAuth(config, signInFetch));
+};
+
+/** Android: with the code from the address the reader pasted. */
+export const connectDriveWithCode = async (code: string, verifier: string): Promise<string> => {
+  await persistence();
+  const tokens = await exchangeCode(
+    {
+      code,
+      verifier,
+      clientId: GOOGLE_PASTE_CLIENT_ID,
+      clientSecret: GOOGLE_PASTE_SECRET,
+      redirectUri: PASTE_REDIRECT,
+      tokenEndpoint: GOOGLE_TOKEN_ENDPOINT,
+    },
+    signInFetch,
+  );
+  const account = await keepSignIn(tokens);
+  forgetSignIn();
+  return account;
+};
+
+// Google wants the desktop client's secret when a sign-in is renewed too.
+export const withSecret =
+  (fetchFn: FetchFn, secret: string): FetchFn =>
+  (url, init) =>
+    url === GOOGLE_TOKEN_ENDPOINT
+      ? fetchFn(url, { ...init, body: `${init.body}&client_secret=${encodeURIComponent(secret)}` })
+      : fetchFn(url, init);
 
 export const disconnectDrive = async () => {
   await (await persistence()).clear();
@@ -114,9 +140,10 @@ export class DrivePlace implements Place {
 
   private async token(): Promise<string> {
     if (this.tokenOf) return this.tokenOf();
+    const pasted = osType() === 'android';
     this.auth ??= createGoogleDriveAuth({
-      clientId: GOOGLE_CLIENT_ID,
-      fetchFn: this.fetchFn,
+      clientId: pasted ? GOOGLE_PASTE_CLIENT_ID : GOOGLE_CLIENT_ID,
+      fetchFn: pasted ? withSecret(this.fetchFn, GOOGLE_PASTE_SECRET) : this.fetchFn,
       persistence: await persistence(),
     });
     try {

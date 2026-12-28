@@ -118,12 +118,16 @@ jobs:
         working-directory: apps/readest-app
         env:
           NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/28.2.13676358
+          GOOGLE_DRIVE_SECRET: ${{ secrets.GOOGLE_DRIVE_SECRET }}
         run: |
           set -euo pipefail
           exec > >(tee -a "$RUNNER_TEMP/build.log") 2>&1
           # The official updater would offer an APK signed with another key.
           printf 'NEXT_PUBLIC_APP_PLATFORM=tauri\nNEXT_PUBLIC_DISABLE_UPDATER=true\n' > .env.local
           printf 'NEXT_PUBLIC_PM_VERSION=%s\nNEXT_PUBLIC_PM_BUILD=%s\n' "$PM_VERSION" "$GITHUB_RUN_NUMBER" >> .env.local
+          # Google Drive on Android (src/pm/bookStore/googleClient.ts).
+          [ -n "$GOOGLE_DRIVE_SECRET" ] || echo "::warning::No GOOGLE_DRIVE_SECRET: Google Drive cannot be connected in this build"
+          printf 'NEXT_PUBLIC_PM_GOOGLE_SECRET=%s\n' "$(tr -d '[:space:]' <<< "$GOOGLE_DRIVE_SECRET")" >> .env.local
 
           rm -rf src-tauri/gen/android
           pnpm tauri android init

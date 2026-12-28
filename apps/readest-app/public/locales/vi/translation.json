@@ -3571,7 +3571,6 @@
   "Google’s own sign-in page opens, then you come back here.": "Trang đăng nhập của Google sẽ mở ra, xong thì tự quay lại đây.",
   "The app makes a readestPM folder in your Drive and writes only its own files.": "App tạo thư mục readestPM trên Drive và chỉ ghi vào tệp do nó tạo.",
   "It asks to see your Drive, so that books you put into the folder yourself show. It looks only into the readestPM folder.": "App xin quyền xem Drive để thấy cả sách tự bỏ vào thư mục. Nó chỉ mở thư mục readestPM.",
-  "Google says the app is not verified: this one is yours alone. Press Advanced, then go on.": "Google sẽ báo app chưa xác minh, vì đây là app riêng. Bấm Nâng cao rồi đi tiếp.",
   "Waiting for Google…": "Đang chờ Google…",
   "Sign in to Google": "Đăng nhập Google",
   "This build has no Google app code yet.": "Bản này chưa gắn mã ứng dụng Google.",
@@ -3605,6 +3604,13 @@
   "{{device}} is at {{percent}}% of this book. Go there?": "{{device}} đang đọc cuốn này ở {{percent}}%. Chuyển tới đó?",
   "Keep books on your NAS or Google Drive": "Cất sách ở NAS hoặc Google Drive",
   "Connecting…": "Đang nối…",
-  "Sign in again": "Đăng nhập lại",
-  "Google has not answered yet. Go on in the browser if its page is still open, or sign in again. It is done only after the page that asks to let readestPM see your Drive.": "Google chưa trả kết quả về. Trang Google còn mở thì làm tiếp ở trình duyệt, không thì đăng nhập lại. Phải qua trang hỏi cho readestPM xem Drive và bấm đồng ý mới xong."
+  "That is not the address of the last page. It begins with 127.0.0.1 and holds “code=”.": "Đây không phải địa chỉ của trang cuối. Địa chỉ đúng có 127.0.0.1 và “code=”.",
+  "That address is from an earlier link. Copy the link again and sign in once more.": "Địa chỉ này của lần trước. Chép lại link ở bước 1 rồi làm lại.",
+  "Google was told no. Copy the link again and press Continue on the last page.": "Google báo là chưa được đồng ý. Chép lại link và bấm Tiếp tục ở trang cuối.",
+  "A box was left without its tick. Copy the link again and tick them all.": "Còn ô chưa tích. Chép lại link và tích đủ các ô.",
+  "This address was used already or is too old. Copy the link again.": "Địa chỉ này đã dùng rồi hoặc quá hạn. Chép lại link ở bước 1 rồi làm lại.",
+  "Copy the link and open it in a browser where you are signed in to Google.": "Chép link, dán vào trình duyệt đã đăng nhập Google. Làm trên iPhone hay máy tính cũng được.",
+  "Google says the app is not verified: this one is yours alone. Press Advanced, then go on. Tick every box and press Continue.": "Google báo app chưa xác minh, vì đây là app riêng. Bấm Nâng cao, vào readestPM, tích đủ các ô rồi bấm Tiếp tục.",
+  "The last page cannot be opened, and that is right. Copy its whole address and paste it here.": "Trang cuối báo không mở được, vậy là đúng. Chép cả địa chỉ của trang đó, dán vào đây.",
+  "Address of the last page": "Địa chỉ trang cuối"
 }

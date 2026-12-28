@@ -1,15 +1,15 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { BigButton, SwitchRow } from '../ui';
 import { forgetPlace, nasPassword, saveDrive, saveNas } from './accounts';
-import { connectDrive } from './drive';
-import { GOOGLE_CLIENT_ID } from './googleClient';
+import { writeTextToClipboard } from '@/utils/clipboard';
+import { connectDrive, connectDriveWithCode } from './drive';
+import { forgetSignIn, type PasteProblem, readPasted, signInLink } from './driveSignIn';
+import { GOOGLE_CLIENT_ID, GOOGLE_PASTE_SECRET } from './googleClient';
 import { cleanAddress, type NasAccount, type NasAnswer, tryNas } from './nas';
-import { STORE_FOLDER } from './place';
+import { STORE_FOLDER, StoreError } from './place';
 import { useBookStore } from './storeState';
-
-// Google's answer comes with the app's return, or not at all.
-const ANSWER_AFTER_BACK_MS = 3000;
 
 const PlaceRow: React.FC<{
   title: string;
@@ -257,115 +257,206 @@ export const NasPage: React.FC = () => {
   );
 };
 
-export const DrivePage: React.FC = () => {
+// iPhone: Google's page opens over the app and comes back by itself.
+const SignInHere: React.FC = () => {
   const _ = useTranslation();
-  const { choices, open } = useBookStore();
-  // In the browser; back without an answer from Google; Google has answered.
-  const [step, setStep] = useState<'browser' | 'unanswered' | 'answered' | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Only the last attempt counts: one given up in the browser never ends.
-  const attempt = useRef(0);
-  const { drive } = choices;
-
   const connect = async () => {
-    const mine = ++attempt.current;
-    const isLast = () => mine === attempt.current;
-    setStep('browser');
+    setBusy(true);
     setError(null);
     try {
-      const account = await connectDrive(() => isLast() && setStep('answered'));
-      if (isLast()) saveDrive(account);
+      saveDrive(await connectDrive());
     } catch (failure) {
-      if (!isLast()) return;
       console.warn('Google Drive not connected', failure);
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
-      if (isLast()) setStep(null);
+      setBusy(false);
     }
   };
-
-  useEffect(() => {
-    if (step !== 'browser') return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const onShown = () => {
-      clearTimeout(timer);
-      if (document.visibilityState !== 'visible') return;
-      timer = setTimeout(() => setStep('unanswered'), ANSWER_AFTER_BACK_MS);
-    };
-    document.addEventListener('visibilitychange', onShown);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener('visibilitychange', onShown);
-    };
-  }, [step]);
-
-  if (drive) {
-    return (
-      <>
-        <div className='pm-card flex flex-col gap-2 p-4'>
-          <b className='text-lg'>{_('Google Drive is connected')}</b>
-          {drive.account && <span className='break-words'>{drive.account}</span>}
-          <small>
-            {_(
-              'Books lie in the readestPM folder of your Drive. Put your own files into it and they show here too.',
-            )}
-          </small>
-        </div>
-        <BigButton label={_('Open the store')} onClick={() => open('shelf')} />
-        <button
-          type='button'
-          className='pm-button self-start'
-          onClick={() => void forgetPlace('drive')}
-        >
-          {_('Disconnect')}
-        </button>
-      </>
-    );
-  }
   return (
     <>
       <p>{_('Google’s own sign-in page opens, then you come back here.')}</p>
-      <ul className='pm-card flex flex-col gap-3 p-4 text-sm'>
-        <li>
-          {_('The app makes a readestPM folder in your Drive and writes only its own files.')}
-        </li>
-        <li>
-          {_(
-            'It asks to see your Drive, so that books you put into the folder yourself show. It looks only into the readestPM folder.',
-          )}
-        </li>
-        <li>
-          {_(
-            'Google says the app is not verified: this one is yours alone. Press Advanced, then go on.',
-          )}
-        </li>
-      </ul>
+      <AboutDrive />
       <BigButton
-        label={
-          step === 'browser'
-            ? _('Waiting for Google…')
-            : step === 'answered'
-              ? _('Connecting…')
-              : step === 'unanswered'
-                ? _('Sign in again')
-                : _('Sign in to Google')
-        }
-        disabled={step === 'browser' || step === 'answered' || !GOOGLE_CLIENT_ID}
+        label={busy ? _('Waiting for Google…') : _('Sign in to Google')}
+        disabled={busy || !GOOGLE_CLIENT_ID}
         onClick={() => void connect()}
       />
-      {step === 'unanswered' && (
-        <p className='pm-card p-4 text-sm' role='status'>
+      {error && <NotConnected error={error} />}
+    </>
+  );
+};
+
+const Step: React.FC<{ number: number; children: React.ReactNode }> = ({ number, children }) => (
+  <li className='flex gap-3'>
+    <b
+      aria-hidden='true'
+      className='flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm'
+      style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
+    >
+      {number}
+    </b>
+    <div className='flex min-w-0 flex-1 flex-col gap-2.5 pt-0.5 text-sm'>{children}</div>
+  </li>
+);
+
+// Android: the reader signs in in a browser of their choice and brings back
+// the address it ends on (driveSignIn.ts).
+const SignInByAddress: React.FC = () => {
+  const _ = useTranslation();
+  const [copied, setCopied] = useState(false);
+  // Shown only when the phone would not copy it.
+  const [link, setLink] = useState('');
+  const [address, setAddress] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const problems: Record<PasteProblem, string> = {
+    notit: _(
+      'That is not the address of the last page. It begins with 127.0.0.1 and holds “code=”.',
+    ),
+    old: _('That address is from an earlier link. Copy the link again and sign in once more.'),
+    denied: _('Google was told no. Copy the link again and press Continue on the last page.'),
+    boxes: _('A box was left without its tick. Copy the link again and tick them all.'),
+  };
+
+  const copy = async () => {
+    setError(null);
+    const url = await signInLink();
+    const done = await writeTextToClipboard(url);
+    setCopied(done);
+    setLink(done ? '' : url);
+  };
+  const connect = async () => {
+    const pasted = readPasted(address);
+    if ('problem' in pasted) {
+      // Another try needs another link; not after a slip in the pasting.
+      if (pasted.problem !== 'notit') forgetSignIn();
+      setError(problems[pasted.problem]);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      saveDrive(await connectDriveWithCode(pasted.code, pasted.verifier));
+    } catch (failure) {
+      console.warn('Google Drive not connected', failure);
+      // Google takes a code once, whatever came of it.
+      if (!(failure instanceof StoreError && failure.code === 'offline')) forgetSignIn();
+      const reason = failure instanceof Error ? failure.message : String(failure);
+      setError(
+        /invalid_grant/.test(reason)
+          ? _('This address was used already or is too old. Copy the link again.')
+          : reason,
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!GOOGLE_PASTE_SECRET) {
+    return <p className='pm-card p-4 text-sm'>{_('This build has no Google app code yet.')}</p>;
+  }
+  return (
+    <>
+      <ol className='pm-card flex flex-col gap-5 p-4'>
+        <Step number={1}>
+          <span>
+            {_('Copy the link and open it in a browser where you are signed in to Google.')}
+          </span>
+          <button type='button' className='pm-button self-start' onClick={() => void copy()}>
+            {copied ? _('Copied') : _('Copy link')}
+          </button>
+          {link && <span className='select-text break-all text-xs'>{link}</span>}
+        </Step>
+        <Step number={2}>
+          <span>
+            {_(
+              'Google says the app is not verified: this one is yours alone. Press Advanced, then go on. Tick every box and press Continue.',
+            )}
+          </span>
+        </Step>
+        <Step number={3}>
+          <span>
+            {_(
+              'The last page cannot be opened, and that is right. Copy its whole address and paste it here.',
+            )}
+          </span>
+          <input
+            type='text'
+            inputMode='url'
+            autoCapitalize='off'
+            autoCorrect='off'
+            autoComplete='off'
+            spellCheck={false}
+            className='pm-input'
+            placeholder='http://127.0.0.1:47631/?…code=…'
+            aria-label={_('Address of the last page')}
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
+          />
+        </Step>
+      </ol>
+      <BigButton
+        label={busy ? _('Connecting…') : _('Connect')}
+        disabled={busy || !address.trim()}
+        onClick={() => void connect()}
+      />
+      {error && <NotConnected error={error} />}
+      <AboutDrive />
+    </>
+  );
+};
+
+const NotConnected: React.FC<{ error: string }> = ({ error }) => {
+  const _ = useTranslation();
+  return (
+    <p className='pm-card break-words p-4 text-sm' role='alert'>
+      {_('Not connected: {{error}}', { error })}
+    </p>
+  );
+};
+
+const AboutDrive: React.FC = () => {
+  const _ = useTranslation();
+  return (
+    <ul className='pm-card flex flex-col gap-3 p-4 text-sm'>
+      <li>{_('The app makes a readestPM folder in your Drive and writes only its own files.')}</li>
+      <li>
+        {_(
+          'It asks to see your Drive, so that books you put into the folder yourself show. It looks only into the readestPM folder.',
+        )}
+      </li>
+    </ul>
+  );
+};
+
+export const DrivePage: React.FC = () => {
+  const _ = useTranslation();
+  const { appService } = useEnv();
+  const { choices, open } = useBookStore();
+  const { drive } = choices;
+  if (!drive) return appService?.isIOSApp ? <SignInHere /> : <SignInByAddress />;
+  return (
+    <>
+      <div className='pm-card flex flex-col gap-2 p-4'>
+        <b className='text-lg'>{_('Google Drive is connected')}</b>
+        {drive.account && <span className='break-words'>{drive.account}</span>}
+        <small>
           {_(
-            'Google has not answered yet. Go on in the browser if its page is still open, or sign in again. It is done only after the page that asks to let readestPM see your Drive.',
+            'Books lie in the readestPM folder of your Drive. Put your own files into it and they show here too.',
           )}
-        </p>
-      )}
-      {!GOOGLE_CLIENT_ID && <small>{_('This build has no Google app code yet.')}</small>}
-      {error && (
-        <p className='pm-card p-4 text-sm' role='alert'>
-          {_('Not connected: {{error}}', { error })}
-        </p>
-      )}
+        </small>
+      </div>
+      <BigButton label={_('Open the store')} onClick={() => open('shelf')} />
+      <button
+        type='button'
+        className='pm-button self-start'
+        onClick={() => void forgetPlace('drive')}
+      >
+        {_('Disconnect')}
+      </button>
     </>
   );
 };

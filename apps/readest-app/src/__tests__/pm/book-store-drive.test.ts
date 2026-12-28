@@ -112,7 +112,7 @@ vi.mock('@/utils/transfer', async (original) => ({
   },
 }));
 
-import { DrivePlace } from '@/pm/bookStore/drive';
+import { DrivePlace, withSecret } from '@/pm/bookStore/drive';
 
 const place = () => new DrivePlace(google, async () => 'token');
 const inFolder = (parent: string) =>
@@ -199,5 +199,21 @@ describe('the store in Google Drive', () => {
     add({ name: 'h1.json', parents: [notes.id], body: 'second' });
     expect(inFolder(notes.id)).toHaveLength(2);
     expect(await place().readNote('h1.json')).toBe('second');
+  });
+});
+
+describe('the sign-in on Android', () => {
+  it('is renewed with the secret, which goes nowhere else', async () => {
+    const sent: [string, unknown][] = [];
+    const send = withSecret(async (url, init) => {
+      sent.push([url, init.body]);
+      return new Response('{}');
+    }, 'a+b');
+    await send('https://oauth2.googleapis.com/token', { body: 'grant_type=refresh_token' });
+    await send('https://www.googleapis.com/drive/v3/files', { body: 'x' });
+    expect(sent).toEqual([
+      ['https://oauth2.googleapis.com/token', 'grant_type=refresh_token&client_secret=a%2Bb'],
+      ['https://www.googleapis.com/drive/v3/files', 'x'],
+    ]);
   });
 });
