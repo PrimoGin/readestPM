@@ -1,6 +1,6 @@
 # HANDOFF: readestPM 1.4.9 + phần manga readestPMG (đang thử)
 
-Cập nhật: 28/12/2026 21:40 (**đang build bản thử Android 1.6.0 có kho sách riêng (NAS, Google Drive); anh chọn thử Android trước, iPhone sau**; **bản thử iOS 1.5.2-ios (12) đã xong, chờ anh thử**; Android 1.5.2 đã phát hành, anh thử đạt; rà toàn bộ code, xem mục "Rà code 23/12"). Trước đó: 22/12/2026 06:15 giờ Việt Nam (anh Sơn chuyển sang Claude chat thường; **đọc mục "Tiếp tục ở đây" ngay dưới trước**). Các lần chuyển trước: 19/12 sang Claude chat, 21/12 sang Claude Duet. File này viết để một phiên Claude mới, không có lịch sử trò chuyện, làm tiếp được. Các mục dưới là nhật ký theo ngày; anh Sơn dặn giữ nguyên, không rút gọn.
+Cập nhật: 28/12/2026 22:15 (**bản thử Android 1.6.0 có kho sách riêng (NAS, Google Drive) đã xong, chờ anh thử; đạt thì phát hành chính thức và build iPhone**; **bản thử iOS 1.5.2-ios (12) đã xong, chờ anh thử**; Android 1.5.2 đã phát hành, anh thử đạt; rà toàn bộ code, xem mục "Rà code 23/12"). Trước đó: 22/12/2026 06:15 giờ Việt Nam (anh Sơn chuyển sang Claude chat thường; **đọc mục "Tiếp tục ở đây" ngay dưới trước**). Các lần chuyển trước: 19/12 sang Claude chat, 21/12 sang Claude Duet. File này viết để một phiên Claude mới, không có lịch sử trò chuyện, làm tiếp được. Các mục dưới là nhật ký theo ngày; anh Sơn dặn giữ nguyên, không rút gọn.
 
 ## Tiếp tục ở đây (22/12/2026 06:15, chuyển sang Claude chat)
 
@@ -16,7 +16,7 @@ Tóm tắt trạng thái mới nhất. Chi tiết: mục "iOS" (ngay dưới b�
 - Cập nhật file này sau mỗi thay đổi.
 - `packages/foliate-js` có bản vá cục bộ: **không commit**.
 
-**Kho sách riêng (28/12 17:47 anh hỏi biến nút đám mây thành kho của mình; 18:45 anh duyệt mô phỏng, "Để tắt, bấm mới đưa lên", "Làm cả 2"):** ĐÃ CODE, CHƯA BUILD, chưa thử trên máy thật hay NAS/Google thật.
+**Kho sách riêng (28/12 17:47 anh hỏi biến nút đám mây thành kho của mình; 18:45 anh duyệt mô phỏng, "Để tắt, bấm mới đưa lên", "Làm cả 2"):** **bản thử Android xong 28/12**: run 52319617866 (#40), `test/manga` 34252d4, pre-release `test`, asset 959173825, 135.691.222 B, app hiện "1.6.0-manga (19)"; gói, chứng chỉ, mã Google, 3 bộ máy giọng đã kiểm trong APK. **Chưa thử trên máy thật hay NAS/Google thật.** iPhone chưa build.
 - Mô phỏng: https://claude.ai/artifact/7MDByqYBfxwR3yoS3Me8eM. Code ở `src/pm/bookStore/`:
   - `place.ts` (kiểu chung), `nas.ts` (WebDAV), `drive.ts` (Google Drive), `googleClient.ts` (mã Google), `accounts.ts` (mật khẩu NAS cất trong kho khoá của máy), `storeState.ts`, `note.ts`, `sync.ts` (đưa lên, tải về, chỗ đang đọc), `network.ts` (hỏi trước khi dùng 4G/5G).
   - Giao diện: `StoreScreen.tsx` (gắn trong `PmShell`), `StoreShelf.tsx`, `StoreSettings.tsx`, `SendSheet.tsx`, `StoreButton.tsx` (dưới bìa, trong `BookItem.tsx`), nút đám mây trên thanh đầu (`LibraryHeader.tsx`), mục "Kho sách" trong Cài đặt.
