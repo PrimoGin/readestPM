@@ -1,6 +1,6 @@
 # HANDOFF: readestPM 1.4.9 + phần manga readestPMG (đang thử)
 
-Cập nhật: 28/12/2026 18:00 (**đang bàn: kho sách riêng trên NAS và Google Drive, mới có mô phỏng, chưa code**; **bản thử iOS 1.5.2-ios (12) đã xong, chờ anh thử**; Android 1.5.2 đã phát hành, anh thử đạt; rà toàn bộ code, xem mục "Rà code 23/12"). Trước đó: 22/12/2026 06:15 giờ Việt Nam (anh Sơn chuyển sang Claude chat thường; **đọc mục "Tiếp tục ở đây" ngay dưới trước**). Các lần chuyển trước: 19/12 sang Claude chat, 21/12 sang Claude Duet. File này viết để một phiên Claude mới, không có lịch sử trò chuyện, làm tiếp được. Các mục dưới là nhật ký theo ngày; anh Sơn dặn giữ nguyên, không rút gọn.
+Cập nhật: 28/12/2026 21:20 (**kho sách riêng trên NAS và Google Drive: đã code, chưa build; chờ mã Google của anh rồi mới build**; **bản thử iOS 1.5.2-ios (12) đã xong, chờ anh thử**; Android 1.5.2 đã phát hành, anh thử đạt; rà toàn bộ code, xem mục "Rà code 23/12"). Trước đó: 22/12/2026 06:15 giờ Việt Nam (anh Sơn chuyển sang Claude chat thường; **đọc mục "Tiếp tục ở đây" ngay dưới trước**). Các lần chuyển trước: 19/12 sang Claude chat, 21/12 sang Claude Duet. File này viết để một phiên Claude mới, không có lịch sử trò chuyện, làm tiếp được. Các mục dưới là nhật ký theo ngày; anh Sơn dặn giữ nguyên, không rút gọn.
 
 ## Tiếp tục ở đây (22/12/2026 06:15, chuyển sang Claude chat)
 
@@ -16,11 +16,20 @@ Tóm tắt trạng thái mới nhất. Chi tiết: mục "iOS" (ngay dưới b�
 - Cập nhật file này sau mỗi thay đổi.
 - `packages/foliate-js` có bản vá cục bộ: **không commit**.
 
-**Kho sách riêng (28/12 17:47, anh hỏi biến nút đám mây thành kho của mình; 17:51 chọn cả NAS lẫn Google Drive):** CHƯA CODE, chờ anh duyệt mô phỏng.
-- Mô phỏng 6 màn (Design): https://claude.ai/artifact/7MDByqYBfxwR3yoS3Me8eM (Tủ sách, Đưa lên kho, Kho sách, Cài đặt kho, Nối NAS, Nối Google Drive).
-- Readest gốc có sẵn đồng bộ Drive/OneDrive/WebDAV/S3/iCloud nhưng là Premium (`CLOUD_SYNC_REQUIRES_PREMIUM` trong `utils/access.ts`). **Giữ nguyên giới hạn đó, không mở khoá.** Kho của readestPM là phần viết riêng trong `src/pm`, nút đám mây ở `BookItem.tsx` đổi sang kho này.
-- NAS: WebDAV, địa chỉ ở nhà trước, không được thì Tailscale. Google Drive: cần mã ứng dụng (OAuth client) của anh, không dùng mã của Readest; chỉ xin quyền `drive.file`. iCloud: không làm (cần tài khoản Apple trả phí). Dropbox: để sau nếu anh cần.
-- Bản đầu: đưa sách lên, tải về, nhớ chỗ đang đọc giữa iPhone và Huawei.
+**Kho sách riêng (28/12 17:47 anh hỏi biến nút đám mây thành kho của mình; 18:45 anh duyệt mô phỏng, "Để tắt, bấm mới đưa lên", "Làm cả 2"):** ĐÃ CODE, CHƯA BUILD, chưa thử trên máy thật hay NAS/Google thật.
+- Mô phỏng: https://claude.ai/artifact/7MDByqYBfxwR3yoS3Me8eM. Code ở `src/pm/bookStore/`:
+  - `place.ts` (kiểu chung), `nas.ts` (WebDAV), `drive.ts` (Google Drive), `googleClient.ts` (mã Google), `accounts.ts` (mật khẩu NAS cất trong kho khoá của máy), `storeState.ts`, `note.ts`, `sync.ts` (đưa lên, tải về, chỗ đang đọc), `network.ts` (hỏi trước khi dùng 4G/5G).
+  - Giao diện: `StoreScreen.tsx` (gắn trong `PmShell`), `StoreShelf.tsx`, `StoreSettings.tsx`, `SendSheet.tsx`, `StoreButton.tsx` (dưới bìa, trong `BookItem.tsx`), nút đám mây trên thanh đầu (`LibraryHeader.tsx`), mục "Kho sách" trong Cài đặt.
+  - Trong màn đọc: `useStorePosition.ts` (gắn ở `FoliateViewer.tsx`).
+- **Cách kho nằm:** thư mục `readestPM`, sách mang đúng tên truyện; anh tự bỏ sách vào cũng hiện (cả thư mục con, sâu 3 cấp). `_readestPM` bên trong giữ mỗi sách một tệp `<hash>.json` (chỗ đọc, dấu trang, ghi chú). NAS: gửi vào `_readestPM/*.part` rồi MOVE, NAS không cho MOVE thì gửi thẳng. Truyện web có chương mới (cùng metaHash, khác hash) thì thay bản cũ.
+- **Chỗ đang đọc:** gửi khi đóng sách, khi rời app, và 3 phút một lần nếu có đọc thêm; mất mạng thì để dành gửi sau. Mở app thì lấy về cho sách không mở. Sách đang mở mà máy kia đọc mới hơn thì hỏi có chuyển tới không.
+- **Premium của Readest giữ nguyên:** không đụng `CLOUD_SYNC_REQUIRES_PREMIUM` hay engine đồng bộ của Readest. Kho chỉ dùng lại phần kỹ thuật chung (đọc WebDAV, đăng nhập OAuth, kho khoá, gộp ghi chú). Nút đám mây của Readest chỉ còn hiện khi đã đăng nhập tài khoản Readest.
+- **Google Drive cần mã của anh** (`GOOGLE_CLIENT_ID` đang rỗng nên nút Đăng nhập Google bị khoá). Tạo ở console.cloud.google.com: tạo project; bật Google Drive API; Google Auth Platform chọn **External** (không chọn Personal, vì Personal chỉ cho tài khoản tạo mã), rồi **Publish app** (để Testing thì 7 ngày phải đăng nhập lại); Clients, Create client, loại **iOS**, Bundle ID `com.primogin.readest`. Mã này không phải mật khẩu. Có mã thì điền vào `googleClient.ts` và **thêm** scheme `com.googleusercontent.apps.<phần đầu mã>` vào `src-tauri/tauri.conf.json` (2 chỗ), `Info-ios.plist`, `AndroidManifest.xml` (2 chỗ), cạnh scheme của Readest; `google-client.test.ts` kiểm.
+- Quyền Google: `drive.file` (ghi tệp của app) và `drive.readonly` (thấy sách anh tự bỏ vào, anh hỏi 28/12 18:45). Quyền thứ hai thuộc loại hạn chế nên Google báo "chưa xác minh", tối đa 100 người dùng.
+- Lệnh native mới `network_metered` (Swift, chỉ iOS); Android hỏi trang web. Swift chưa biên dịch, chỉ CI làm được.
+- Cần biết: địa chỉ ở nhà là http, nên ở mạng Wi-Fi lạ app vẫn gửi tên và mật khẩu NAS tới địa chỉ đó khi dò. Muốn tránh thì chỉ điền địa chỉ Tailscale.
+- Test: `book-store.test.ts` (NAS giả, hai máy), `book-store-drive.test.ts` (Drive giả), `store-position.test.tsx`, `google-client.test.ts`.
+- iCloud: không làm (cần tài khoản Apple trả phí). Dropbox: để sau nếu anh cần.
 - Bản thử iOS 1.5.2-ios (12): tới 28/12 anh chưa báo kết quả xuất MP3 khi khoá máy.
 
 **iOS, xuất MP3 khi khoá máy (23/12 13:30, anh báo: iPhone iOS 27 không chạy ngầm được; 13:34 anh nói "Ok build"):** **bản thử xong 23/12 14:43**: run 51269913360 (#12; lần đầu GitHub không cấp máy Mac `xcode-27` trong 15 phút nên chạy lại), `test/ios` 75015c0, asset 926569561, 46.008.753 B; app hiện "1.5.2-ios (12)"; bundle id, tên, chế độ nền audio, 3 bộ máy giọng đã kiểm trong ipa. **Chưa thử trên iPhone thật.**
