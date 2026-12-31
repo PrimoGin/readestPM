@@ -6,7 +6,7 @@ import { selectAt } from '@/pm/ThemedPickers';
 describe('audiobook page and the themed select sheet', () => {
   const page = (wrapped: boolean) => {
     const box = document.createElement('div');
-    box.innerHTML = `<button id="back">Back</button>${
+    box.innerHTML = `<button id="back"><svg id="arrow"></svg>Back</button>${
       wrapped
         ? '<div><select><option>1</option></select></div>'
         : '<select><option>1</option></select>'
@@ -15,14 +15,10 @@ describe('audiobook page and the themed select sheet', () => {
     return box;
   };
 
-  it('a select alone in the page box catches every tap there', () => {
-    page(false);
-    expect(selectAt(document.getElementById('back'), 0, 0)).not.toBeNull();
-  });
-
-  it('in a box of its own, the back button and chapters stay buttons', () => {
-    page(true);
-    expect(selectAt(document.getElementById('back'), 0, 0)).toBeNull();
-    expect(selectAt(document.getElementById('chapter'), 0, 0)).toBeNull();
+  it.each([true, false])('the back button and chapters stay buttons (own box: %s)', (own) => {
+    page(own);
+    for (const id of ['back', 'arrow', 'chapter']) {
+      expect(selectAt(document.getElementById(id), 0, 0)).toBeNull();
+    }
   });
 });

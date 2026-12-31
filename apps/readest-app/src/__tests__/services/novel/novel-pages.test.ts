@@ -93,6 +93,38 @@ describe('a chapter list on many pages', () => {
     expect(onPage).toHaveBeenLastCalledWith(42, 42);
   });
 
+  const BLOCKED = '<html><body><h1>Checking your browser</h1><p>One moment…</p></body></html>';
+  const blocking = (chapters: number, page: number, times: number) => {
+    const answer = site(chapters);
+    let left = times;
+    return vi.fn(async (url: string) =>
+      url.endsWith(`trang-${page}/`) && left-- > 0 ? { html: BLOCKED, finalUrl: url } : answer(url),
+    );
+  };
+
+  it('asks again for a page the site turned down with a 200', async () => {
+    const toc = await fetchNovelToc(LIST, { fetchPage: blocking(500, 4, 1) });
+    expect(toc.chapters).toHaveLength(500);
+  });
+
+  it('says so rather than leaving out the chapters after a page it cannot read', async () => {
+    await expect(
+      fetchNovelToc(LIST, { fetchPage: blocking(500, 4, Infinity) }),
+    ).rejects.toMatchObject({ code: 'fetch_failed' });
+    await expect(
+      fetchNovelToc(LIST, { fetchPage: blocking(500, 10, Infinity) }),
+    ).rejects.toMatchObject({ code: 'fetch_failed' });
+  });
+
+  it('ends at a page of the site that has no chapters', async () => {
+    const answer = site(500);
+    const fetchPage = async (url: string) =>
+      /trang-(9|10)\/$/.test(url)
+        ? { html: `<body><p>Hết</p><a href="${LIST}">1</a></body>`, finalUrl: url }
+        : answer(url);
+    expect((await fetchNovelToc(LIST, { fetchPage })).chapters).toHaveLength(400);
+  });
+
   it('starts at page 1 when the link is to a later page', async () => {
     const toc = await fetchNovelToc(`${LIST}trang-3/`, { fetchPage: site(140) });
     expect(toc.chapters).toHaveLength(140);

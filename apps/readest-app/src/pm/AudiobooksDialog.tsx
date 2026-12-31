@@ -16,7 +16,11 @@ import Dialog from '@/components/Dialog';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { isTauriAppPlatform } from '@/services/environment';
-import { isOfflineCapable, playChapterIfOpen } from '@/services/opds/openOpdsAudiobook';
+import {
+  isOfflineCapable,
+  playChapterIfOpen,
+  startAtChapter,
+} from '@/services/opds/openOpdsAudiobook';
 import { makeOpdsAudioFilePath, opdsAudioIdentity } from '@/services/opds/audiobook';
 import { applyOPDSCover } from '@/services/opds/cover';
 import { useLibraryStore } from '@/store/libraryStore';
@@ -374,7 +378,7 @@ const AudiobooksDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
     setStarting(true);
     try {
       const hash = await addToLibrary(chosen, chapter);
-      await playChapterIfOpen(hash, chapter);
+      if (!(await playChapterIfOpen(hash, chapter))) startAtChapter(hash, chapter);
       kept.reopen = true;
       onClose();
       router.push(`/player?id=${hash}`);

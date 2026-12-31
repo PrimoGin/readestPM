@@ -21,7 +21,7 @@ import { makeSafeFilename } from '@/utils/misc';
 import { type BookText, openBookText } from './bookText';
 import { playableVoice, readerOf, useBookVoices, voiceForBook } from './bookVoices';
 import { ChapterField } from './ChapterField';
-import { type ExportChapter, loadSpeeds, useExportQueue } from './exportQueue';
+import { type ExportChapter, exportedTo, loadSpeeds, useExportQueue } from './exportQueue';
 import { filesPlace } from './filesPlace';
 import { useLookStore } from './lookStore';
 import { paceOf, sayDuration, timeLabels, wordsOf } from './timeLeft';
@@ -90,17 +90,6 @@ const loadForm = (): Form => {
   }
 };
 
-// The last chapter of each book that was put into the queue, so that the next
-// ten can follow. By metadata: a web novel's file changes as it grows.
-const EXPORTED_KEY = 'pmExportedTo';
-const bookKey = (book: Book) => book.metaHash ?? book.hash;
-const loadExported = (): Record<string, number> => {
-  try {
-    return JSON.parse(localStorage.getItem(EXPORTED_KEY) ?? '{}') as Record<string, number>;
-  } catch {
-    return {};
-  }
-};
 const NEXT_CHAPTERS = 10;
 
 const ROW_HEIGHT = 52;
@@ -128,7 +117,6 @@ const ExportPanel: React.FC<{
   const [model, setModel] = useState<VieneuModel | null>(null);
   // Chapters read so far while the queue entry is being prepared.
   const [prepared, setPrepared] = useState<{ done: number; of: number } | null>(null);
-  const [exported, setExported] = useState(loadExported);
   const [speeds, setSpeeds] = useState<Awaited<ReturnType<typeof loadSpeeds>>>({});
   // Words of each chapter counted so far, by key.
   const wordsByKey = useRef(new Map<string, number>());
@@ -243,11 +231,8 @@ const ExportPanel: React.FC<{
             }),
     );
 
-  const exportedTo = Math.max(
-    exported[bookKey(book)] ?? 0,
-    ...entries.filter((entry) => entry.bookHash === hash).map(({ lastNumber }) => lastNumber),
-  );
-  const following = chapters.slice(exportedTo, exportedTo + NEXT_CHAPTERS);
+  const reached = exportedTo(book, entries);
+  const following = chapters.slice(reached, reached + NEXT_CHAPTERS);
 
   const queue = async (chosen: DownloadChapter[], split = form.split) => {
     if (!text || !voice || !appService || prepared !== null) return;
@@ -288,9 +273,6 @@ const ExportPanel: React.FC<{
         },
         hasCover ? await appService.resolveFilePath(cover, 'Books') : null,
       );
-      const reached = { ...loadExported(), [bookKey(book)]: ready[ready.length - 1]!.number };
-      localStorage.setItem(EXPORTED_KEY, JSON.stringify(reached));
-      setExported(reached);
       await start(timeLabels(_));
       setSelected(new Set());
       eventDispatcher.dispatch('toast', {
@@ -425,17 +407,15 @@ const ExportPanel: React.FC<{
         />
       )}
 
-      {voice && exportedTo > 0 && (
+      {voice && reached > 0 && (
         <div className='pm-card pm-row py-2.5 pe-2.5 ps-4'>
           <div className='min-w-0 flex-1'>
-            <b className='block'>
-              {_('Exported up to chapter {{number}}', { number: exportedTo })}
-            </b>
+            <b className='block'>{_('Exported up to chapter {{number}}', { number: reached })}</b>
             <small className='block'>
               {following.length
                 ? _('Next, in one file: {{first}} to {{last}}', {
-                    first: exportedTo + 1,
-                    last: exportedTo + following.length,
+                    first: reached + 1,
+                    last: reached + following.length,
                   })
                 : _('That was the last one')}
             </small>

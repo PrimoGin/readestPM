@@ -10,8 +10,10 @@ import { useLibraryStore } from '@/store/libraryStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useVieneuStore } from '@/store/vieneuStore';
 import { markBookDeleted } from '@/utils/book';
+import { isDownloadingInto } from '@/utils/transfer';
 import { askInApp } from './askInApp';
-import { resetOffline } from './audioOffline';
+import { isOfflineBusy, resetOffline } from './audioOffline';
+import { isStoreBusy } from './bookStore/sync';
 import { useExportQueue } from './exportQueue';
 import { filesPlace } from './filesPlace';
 import {
@@ -82,6 +84,7 @@ const StoragePage: React.FC = () => {
       appService,
       books: useLibraryStore.getState().library,
       openHashes: new Set(useReaderStore.getState().bookKeys.map((key) => key.split('-')[0]!)),
+      isBusy: (name) => isDownloadingInto(name) || isOfflineBusy(name) || isStoreBusy(name),
       voices,
       exports: useExportQueue.getState().entries,
       listMusic: async () =>

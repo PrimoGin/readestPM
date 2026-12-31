@@ -20,7 +20,12 @@ import {
 } from '@/services/send/conversion/httpHeaders';
 import { ConversionError } from '@/services/send/conversion/types';
 import type { ConvertedBook, EpubChapter, EpubImage } from '@/services/send/conversion/types';
-import { joinChapterListPages, parseChapterListPage, parseWorkMetadata } from './chapterList';
+import {
+  joinChapterListPages,
+  linksToAny,
+  parseChapterListPage,
+  parseWorkMetadata,
+} from './chapterList';
 import type { ChapterListPage, NovelChapterLink, NovelToc, WorkMetadata } from './chapterList';
 import { dropRepeatedTitle, removeLines } from './novelClean';
 import { currentGap, siteAnswered, siteRefused, takeTurn } from './pace';
@@ -315,16 +320,18 @@ export async function fetchNovelToc(
     (options.page && !options.fetchPage
       ? (address: string, stop?: AbortSignal) => renderNovelPage(address, stop)
       : undefined);
+  const unreadable = () =>
+    new ConversionError(
+      _('A page of the chapter list could not be read. Try again in a moment.'),
+      'fetch_failed',
+    );
   const fetchListPage = async (address: string): Promise<FetchedPage> => {
     try {
       return await fetchPage(address, signal);
     } catch (error) {
       if (isNovelImportCancelled(error) || signal?.aborted) throw abortError();
       if (renderPage) return await renderPage(address, signal);
-      throw new ConversionError(
-        _('A page of the chapter list could not be read. Try again in a moment.'),
-        'fetch_failed',
-      );
+      throw unreadable();
     }
   };
 
@@ -366,6 +373,17 @@ export async function fetchNovelToc(
     onPage?.(pages.length, Math.max(last, pages.length));
     return page;
   };
+  // A site that turns a page down may still answer 200. Such an answer links to
+  // nothing of the list; taken for the end, it would cut the list short.
+  const isTurnedDown = ({ html, finalUrl }: FetchedPage) =>
+    !parseChapterListPage(html, finalUrl, first.shape) &&
+    !linksToAny(html, finalUrl, new Set([...visited, ...known]));
+  const readListPage = async (address: string): Promise<FetchedPage> => {
+    let page = await fetchListPage(address);
+    if (isTurnedDown(page)) page = await (renderPage ?? fetchListPage)(address, signal);
+    if (isTurnedDown(page)) throw unreadable();
+    return page;
+  };
   const isFull = () => pages.length >= MAX_LIST_PAGES || known.size >= MAX_NOVEL_CHAPTERS;
 
   if (first.pager) {
@@ -379,7 +397,7 @@ export async function fetchNovelToc(
       );
       next += numbers.length;
       const fetched = await Promise.all(
-        numbers.map((number) => fetchListPage(`${prefix}${number}${suffix}`)),
+        numbers.map((number) => readListPage(`${prefix}${number}${suffix}`)),
       );
       // A site may answer every page number with the same list.
       for (const page of fetched) more = more && addPage(page) !== null;
@@ -388,7 +406,7 @@ export async function fetchNovelToc(
     let nextUrl = first.nextUrl;
     while (nextUrl && !visited.has(nextUrl) && !isFull()) {
       visited.add(nextUrl);
-      nextUrl = addPage(await fetchListPage(nextUrl))?.nextUrl ?? null;
+      nextUrl = addPage(await readListPage(nextUrl))?.nextUrl ?? null;
     }
   }
 

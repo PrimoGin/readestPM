@@ -344,6 +344,13 @@ export const tauriUpload = async (
   });
 };
 
+// Where the native downloads running now are written.
+const downloading = new Set<string>();
+
+/** readestPM: whether a download is being written to this file or folder of the app. */
+export const isDownloadingInto = (name: string) =>
+  [...downloading].some((path) => path.split(/[\\/]/).includes(name));
+
 export const tauriDownload = async (
   url: string,
   filePath: string,
@@ -362,15 +369,19 @@ export const tauriDownload = async (
     onProgress.onmessage = progressHandler;
   }
 
-  const responseHeaders = await invoke<Record<string, string>>('download_file', {
-    id,
-    url,
-    filePath,
-    headers: headers ?? {},
-    onProgress,
-    body,
-    singleThreaded,
-    skipSslVerification,
-  });
-  return responseHeaders;
+  downloading.add(filePath);
+  try {
+    return await invoke<Record<string, string>>('download_file', {
+      id,
+      url,
+      filePath,
+      headers: headers ?? {},
+      onProgress,
+      body,
+      singleThreaded,
+      skipSslVerification,
+    });
+  } finally {
+    downloading.delete(filePath);
+  }
 };

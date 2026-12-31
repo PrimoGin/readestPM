@@ -17,6 +17,8 @@ const world = vi.hoisted(() => ({
   // Files on the phone.
   phone: new Map<string, string>(),
   calls: [] as string[],
+  // Told of each request as it comes in.
+  onCall: null as ((call: string) => void) | null,
   safe: new Map<string, string>(),
 }));
 
@@ -36,6 +38,7 @@ const nasFetch = async (url: string, init: RequestInit = {}): Promise<Response> 
   const path = decodeURIComponent(pathname).replace(/(.)\/$/, '$1');
   const method = init.method ?? 'GET';
   world.calls.push(`${method} ${origin}${path}`);
+  world.onCall?.(`${method} ${path}`);
   if (!world.up.has(origin)) throw new Error('no route to host');
   const headers = new Headers(init.headers);
   if (headers.get('authorization') !== basic()) return new Response('', { status: 401 });
@@ -154,11 +157,13 @@ import { cleanAddress, tryNas } from '@/pm/bookStore/nas';
 import { parseNote } from '@/pm/bookStore/note';
 import { useBookStore } from '@/pm/bookStore/storeState';
 import {
+  autoSendable,
   downloadBook,
   loadStore,
   matchFiles,
   newerPlace,
   pushPosition,
+  refreshNotes,
   removeFromStore,
   sendBook,
   syncPositions,
@@ -280,11 +285,14 @@ beforeEach(async () => {
   world.up = new Set(['http://home', 'http://away']);
   world.canMove = true;
   world.breakUpload = false;
+  world.onCall = null;
   useBookStore.setState({
     index: { nas: {}, drive: {} },
     jobs: {},
   });
-  useBookStore.getState().change({ rememberPlace: true, auto: false, wifiOnly: false });
+  useBookStore
+    .getState()
+    .change({ rememberPlace: true, auto: false, wifiOnly: false, keptOut: [] });
   await saveNas(ACCOUNT);
 });
 
@@ -520,5 +528,152 @@ describe('a store that was changed by hand', () => {
     await forgetPlace('nas');
     expect(world.safe.size).toBe(0);
     expect(useBookStore.getState().choices.nas).toBeNull();
+  });
+});
+
+describe('books that go up by themselves', () => {
+  const NOVEL = 'Tiên Nghịch';
+  const auto = () => useBookStore.getState().change({ auto: true, autoSince: 0 });
+  const waiting = () =>
+    autoSendable(useLibraryStore.getState().library).map(({ book }) => book.hash);
+
+  it('stay out once taken out, until sent by hand', async () => {
+    const phone = new Phone(true);
+    const book = phone.own('h1', 'Bỉ vỏ');
+    auto();
+    await phone.use(async (env) => {
+      expect(waiting()).toEqual(['h1']);
+      await sendBook(env, book, ['nas']);
+      await removeFromStore('nas', (await items(env))[0]!);
+      expect(waiting()).toEqual([]);
+      await sendBook(env, book, ['nas']);
+      expect(onNas()).toContain('/readestPM/Bỉ vỏ.epub');
+      expect(useBookStore.getState().choices.keptOut).toEqual([]);
+    });
+  });
+
+  it('may go to another store', async () => {
+    useBookStore.getState().change({ keptOut: ['nas:meta-Bỉ vỏ', 'drive:x'] });
+    await saveNas({ ...ACCOUNT, folder: '/khác' });
+    expect(useBookStore.getState().choices.keptOut).toEqual(['drive:x']);
+  });
+
+  it('stay out on the other phone too', async () => {
+    const iphone = new Phone(true);
+    const huawei = new Phone(false);
+    const book = iphone.own('h1', 'Bỉ vỏ');
+    huawei.own('h1', 'Bỉ vỏ');
+    await iphone.use((env) => sendBook(env, book, ['nas']));
+    await huawei.use((env) => refreshNotes(env, 'nas'));
+    await iphone.use(async (env) => removeFromStore('nas', (await items(env))[0]!));
+    useBookStore.getState().change({ keptOut: [] });
+    auto();
+    await huawei.use(async (env) => {
+      await refreshNotes(env, 'nas');
+      expect(waiting()).toEqual([]);
+    });
+  });
+
+  it('go up with new chapters when another phone sent the longer file', async () => {
+    const iphone = new Phone(true);
+    const huawei = new Phone(false);
+    const old = iphone.own('n1', NOVEL);
+    huawei.own('n1', NOVEL);
+    await iphone.use((env) => sendBook(env, old, ['nas']));
+    await huawei.use((env) => refreshNotes(env, 'nas'));
+    iphone.library = [];
+    const longer = iphone.own('n2', NOVEL);
+    await iphone.use((env) => sendBook(env, longer, ['nas']));
+    huawei.library = [];
+    huawei.own('n3', NOVEL);
+    auto();
+    await huawei.use(async (env) => {
+      await refreshNotes(env, 'nas');
+      expect(waiting()).toEqual(['n3']);
+    });
+  });
+});
+
+describe('what another phone wrote', () => {
+  const both = async () => {
+    const iphone = new Phone(true);
+    const huawei = new Phone(false);
+    const book = iphone.own('h1', 'Số đỏ', { location: 'a', progress: [10, 100], updatedAt: 10 });
+    huawei.own('h1', 'Số đỏ', { location: 'a', progress: [10, 100], updatedAt: 10 });
+    await iphone.use((env) => sendBook(env, book, ['nas']));
+    await huawei.use((env) => syncPositions(env));
+    return { iphone, huawei };
+  };
+  const further = { location: 'b', progress: [45, 100], updatedAt: 30 } as BookConfig;
+
+  it('is taken over the next time when the phone could not keep it', async () => {
+    const { iphone, huawei } = await both();
+    await iphone.use((env) => pushPosition(env, 'h1', further));
+    const { appService } = huawei.env;
+    const save = appService.saveBookConfig;
+    appService.saveBookConfig = async () => {
+      throw new Error('disk full');
+    };
+    await huawei.use((env) => syncPositions(env));
+    appService.saveBookConfig = save;
+    expect(huawei.configs.get('h1')).toMatchObject({ location: 'a' });
+    await huawei.use((env) => syncPositions(env));
+    expect(huawei.configs.get('h1')).toMatchObject({ location: 'b' });
+  });
+
+  it('is taken over once the reader turns that on', async () => {
+    const { iphone, huawei } = await both();
+    await iphone.use((env) => pushPosition(env, 'h1', further));
+    await huawei.use(async (env) => {
+      useBookStore.getState().change({ rememberPlace: false });
+      await refreshNotes(env, 'nas');
+      expect(huawei.configs.get('h1')).toMatchObject({ location: 'a' });
+      useBookStore.getState().change({ rememberPlace: true });
+      await refreshNotes(env, 'nas');
+    });
+    expect(huawei.configs.get('h1')).toMatchObject({ location: 'b' });
+  });
+
+  it('does not push out what this phone wrote while it was read', async () => {
+    const { iphone } = await both();
+    await iphone.use(async (env) => {
+      const { index } = useBookStore.getState();
+      const summary = { ...index.nas['h1']!, hash: 'h9', file: 'Mới.epub', stamp: '' };
+      world.onCall = (call) => {
+        if (call === 'PROPFIND /readestPM/_readestPM') {
+          useBookStore.getState().setIndex('nas', { h9: summary });
+        }
+      };
+      await refreshNotes(env, 'nas');
+      expect(Object.keys(useBookStore.getState().index.nas)).toEqual(['h9']);
+    });
+  });
+
+  it('goes over to a longer file of the novel', async () => {
+    const iphone = new Phone(true);
+    const huawei = new Phone(false);
+    const noteOf = (id: string) => ({ id, cfi: id, type: 'annotation', updatedAt: 20 }) as never;
+    const old = iphone.own('n1', 'Tiên Nghịch', { location: 'a', updatedAt: 10 });
+    huawei.own('n1', 'Tiên Nghịch', { location: 'a', updatedAt: 10 });
+    await iphone.use((env) => sendBook(env, old, ['nas']));
+    await huawei.use((env) => refreshNotes(env, 'nas'));
+    await huawei.use((env) =>
+      pushPosition(env, 'n1', { ...further, booknotes: [noteOf('huawei')] } as BookConfig),
+    );
+    iphone.library = [];
+    const longer = iphone.own('n2', 'Tiên Nghịch', {
+      location: 'a',
+      progress: [10, 120],
+      updatedAt: 10,
+      booknotes: [noteOf('iphone')],
+    });
+    await iphone.use((env) => sendBook(env, longer, ['nas']));
+    const note = parseNote(world.nas.get('/readestPM/_readestPM/n2.json')!)!;
+    expect(note).toMatchObject({ hash: 'n2', device: 'Android', updatedAt: 30 });
+    expect(note.book.config.location).toBe('b');
+    expect(note.book.booknotes.map(({ id }) => id).sort()).toEqual(['huawei', 'iphone']);
+    // And to this phone the next time it looks.
+    await iphone.use((env) => syncPositions(env));
+    expect(iphone.configs.get('n2')).toMatchObject({ location: 'b' });
   });
 });

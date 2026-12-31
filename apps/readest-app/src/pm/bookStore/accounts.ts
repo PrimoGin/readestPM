@@ -23,10 +23,10 @@ export const nasPassword = async (): Promise<string> => {
 export const saveNas = async ({ password: given, ...nas }: NasAccount): Promise<boolean> => {
   password = given;
   delete open.nas;
-  const { choices, setIndex, change } = useBookStore.getState();
+  const { choices, change } = useBookStore.getState();
   const before = choices.nas;
   // Another NAS or folder holds other books.
-  if (before && (before.home !== nas.home || before.folder !== nas.folder)) setIndex('nas', {});
+  if (before && (before.home !== nas.home || before.folder !== nas.folder)) startAfresh('nas');
   change({ nas });
   const kept = await setSecureItem({ key: PASSWORD_KEY, value: given, deviceBound: true }).catch(
     () => null,
@@ -34,11 +34,18 @@ export const saveNas = async ({ password: given, ...nas }: NasAccount): Promise<
   return !!kept?.success;
 };
 
+// Another store, or none, holds other books.
+const startAfresh = (id: PlaceId) => {
+  const { choices, change, setIndex } = useBookStore.getState();
+  setIndex(id, {});
+  change({ keptOut: choices.keptOut.filter((key) => !key.startsWith(`${id}:`)) });
+};
+
 export const forgetPlace = async (id: PlaceId) => {
   delete open[id];
-  const { change, setIndex } = useBookStore.getState();
+  const { change } = useBookStore.getState();
   change({ [id]: null });
-  setIndex(id, {});
+  startAfresh(id);
   if (id === 'nas') {
     password = null;
     await clearSecureItem({ key: PASSWORD_KEY }).catch(() => {});
@@ -49,8 +56,8 @@ export const forgetPlace = async (id: PlaceId) => {
 
 export const saveDrive = (account: string) => {
   delete open.drive;
-  const { choices, change, setIndex } = useBookStore.getState();
-  if (choices.drive && choices.drive.account !== account) setIndex('drive', {});
+  const { choices, change } = useBookStore.getState();
+  if (choices.drive && choices.drive.account !== account) startAfresh('drive');
   change({ drive: { account } });
 };
 

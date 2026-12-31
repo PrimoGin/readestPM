@@ -46,20 +46,23 @@ const contains = (rect: DOMRect, x: number, y: number) =>
   y <= rect.bottom;
 
 // The select under a tap. Selects take no taps while the sheets are on, so the
-// tap lands on what holds one, like the arrow drawn beside it.
+// tap lands on what holds one, like the arrow drawn beside it. What lies over
+// a select without holding it, like the sheet itself, keeps its own taps.
 export const selectAt = (target: EventTarget | null, x: number, y: number) => {
-  if (target instanceof Element) {
-    const own = target.closest('select');
-    if (own) return own;
-    const beside = target.parentElement?.querySelector(':scope > select');
-    if (beside instanceof HTMLSelectElement && contains(beside.getBoundingClientRect(), x, y)) {
-      return beside;
-    }
-    const holder = target.closest('div,label');
+  if (!(target instanceof Element)) return null;
+  const own = target.closest('select');
+  if (own) return own;
+  const beside = target.parentElement?.querySelector(':scope > select');
+  if (beside instanceof HTMLSelectElement && contains(beside.getBoundingClientRect(), x, y)) {
+    return beside;
+  }
+  // The arrow and the label stand for their select; a heading beside it does not.
+  const holder = target.closest('div,label');
+  if (holder?.matches('label') || (target.closest('svg') && !target.closest('button,a'))) {
     const inHolder = holder?.querySelectorAll(':scope > select');
     if (inHolder?.length === 1) return inHolder[0] as HTMLSelectElement;
   }
-  const under = [...document.querySelectorAll('select')].filter((select) =>
+  const under = [...target.querySelectorAll('select')].filter((select) =>
     contains(select.getBoundingClientRect(), x, y),
   );
   return under[under.length - 1] ?? null;

@@ -15,6 +15,9 @@ export interface StoreChoices {
   // Books added after `autoSince` go up by themselves.
   auto: boolean;
   autoSince: number;
+  // Books taken out of a store, which do not go up by themselves again: the
+  // place and the book's metadata (keptOutKey).
+  keptOut: string[];
   wifiOnly: boolean;
 }
 
@@ -24,6 +27,7 @@ const NO_CHOICES: StoreChoices = {
   rememberPlace: true,
   auto: false,
   autoSince: 0,
+  keptOut: [],
   wifiOnly: true,
 };
 
@@ -80,8 +84,18 @@ export const useBookStore = create<BookStoreState>((set, get) => ({
   page: null,
   sending: null,
   change: (changes) => {
-    const choices = { ...get().choices, ...changes };
+    const before = get().choices;
+    const choices = { ...before, ...changes };
     set({ choices });
+    // Places read while this was off were not taken over: read them again.
+    if (choices.rememberPlace && !before.rememberPlace) {
+      const unread = (notes: Record<string, NoteSummary>) =>
+        Object.fromEntries(
+          Object.entries(notes).map(([hash, note]) => [hash, { ...note, stamp: '' }]),
+        );
+      const { index, setIndex } = get();
+      for (const id of ['nas', 'drive'] as const) setIndex(id, unread(index[id]));
+    }
     keep(CHOICES_KEY, choices);
   },
   setIndex: (place, notes) => {
@@ -96,6 +110,10 @@ export const useBookStore = create<BookStoreState>((set, get) => ({
   open: (page) => set({ page }),
   askToSend: (sending) => set({ sending }),
 }));
+
+// By metadata: a web novel's file changes as it grows.
+export const keptOutKey = (id: PlaceId, { hash, metaHash }: Pick<Book, 'hash' | 'metaHash'>) =>
+  `${id}:${metaHash || hash}`;
 
 export const connectedPlaces = ({ nas, drive }: StoreChoices): PlaceId[] => [
   ...(nas ? (['nas'] as const) : []),

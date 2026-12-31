@@ -38,6 +38,7 @@ const sources = (): StorageSources => ({
   } as unknown as AppService,
   books: [book('aaa', 'Tiên Nghịch'), book('ccc', 'Gone', 1)],
   openHashes: new Set(['bbb']),
+  isBusy: () => false,
   voices: [{ model: 'zero', bytes: 120_000_000 }],
   exports: [
     { id: 'e1', title: 'Tiên Nghịch', chapters: 10, done: true } as ExportEntry,
@@ -125,6 +126,22 @@ describe('the Storage page’s list', () => {
     expect(formatBytes(50_000)).toBe('50.0 KB');
     expect(formatBytes(5_000_000)).toBe('5.0 MB');
     expect(formatBytes(1_500_000_000)).toBe('1.50 GB');
+  });
+});
+
+describe('files still coming down', () => {
+  test('are not offered, nor deleted when they started after the look', async () => {
+    const s = sources();
+    let busy = 'img_abc';
+    s.isBusy = (name) => name === busy;
+    const items = await scanStorage(s);
+    const other = items.find(({ key }) => key === 'temp:other')!;
+    expect(other.bytes).toBe(5_000_000);
+    busy = 'shared';
+    await other.remove();
+    expect(s.actions.removeEntry).not.toHaveBeenCalled();
+    busy = 'readestPM-8.apk';
+    expect((await scanStorage(s)).some(({ group }) => group === 'update')).toBe(false);
   });
 });
 

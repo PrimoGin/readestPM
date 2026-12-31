@@ -1,6 +1,6 @@
 # HANDOFF: readestPM 1.6.0 (Android chính thức), iPhone đang thử
 
-Cập nhật: 31/12/2026 19:57. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
+Cập nhật: 31/12/2026 20:17. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
 
 ## Trạng thái hiện tại (31/12/2026)
 
@@ -9,7 +9,7 @@ Cập nhật: 31/12/2026 19:57. **Đọc mục "Trạng thái hiện tại" trư
 - **iPhone: bản thử 1.6.0-ios (13)** trên `test-ios` (run 52356308000, `test/ios` cc1ffd7).
 - Kho sách Google Drive chạy trên cả hai máy; chỗ đang đọc sang máy kia đúng cả hai chiều (anh thử 29/12 05:13).
 - Release còn: 1.6.0, 1.5.2, 1.5.1, `test`, `test-ios`, `voices-v1`. `build-apk.yml` tự dọn sau mỗi lần phát hành, giữ 3 bản Android mới nhất.
-- `dev` không có thay đổi code nào so với 1.6.0, chỉ khác tên nhánh trong workflow, file này và `CLAUDE.md`.
+- `dev` có thêm bản sửa lỗi L1 đến L9 (xem dưới), **chưa build, chưa có trong máy nào**. Ngoài ra chỉ khác 1.6.0 ở tên nhánh trong workflow, file này và `CLAUDE.md`.
 - Client secret Desktop bị lộ trong ảnh: **anh đã thay (anh báo 31/12/2026 19:38)**. Chưa rõ thay trước hay sau lúc build 1.6.0 (29/12 05:26). Nếu Drive trên Huawei báo lỗi đăng nhập thì 1.6.0 đang mang secret cũ, cần build lại; iPhone dùng mã khác nên không bị.
 
 **Chờ anh**
@@ -18,11 +18,25 @@ Cập nhật: 31/12/2026 19:57. **Đọc mục "Trạng thái hiện tại" trư
 3. Tuỳ anh: xoá 3 tag sót `readestpm-manga-test-10`, `-12`, `-13`.
 4. Android: đọc trực tiếp và xuất MP3 từ bản 1.5.0 tới nay chưa ghi kết quả. Anh dùng thấy ổn thì báo để đóng mục này.
 
-5. **Rà code 31/12/2026 19:57: 17 lỗi, chưa sửa lỗi nào, chờ anh chọn số** (danh sách ngay dưới).
+5. **Rà code 31/12/2026: 17 lỗi. Đã sửa L1 đến L9 trong code, chờ anh nói "build"**; L10 đến L17 chưa sửa, chờ anh chọn (danh sách ngay dưới).
 
-**Danh sách lỗi (rà code, chưa sửa)**
+**Danh sách lỗi (L1 đến L9 đã sửa 31/12/2026 20:17, chưa build; L10 đến L17 chưa sửa)**
 
-Đã dựng lại được bằng bài kiểm tra tạm (đã xoá, khi sửa thì viết lại thành test thật):
+Cách đã sửa L1 đến L9, mỗi lỗi có test hỏng trước khi sửa:
+- L1 `selectAt`: chỉ mở ô chọn khi chỗ chạm chứa ô đó, là mũi tên (svg, không nằm trong nút) hay nhãn `label` của nó.
+- L2 `fetchNovelToc`: trang không có chương và không có link nào về mục lục là trang bị chặn: hỏi lại một lần (bằng trình duyệt nếu có), vẫn hỏng thì báo lỗi, không cắt danh sách.
+- L3 `StoreChoices.keptOut`: sách lấy khỏi kho (ở máy này hay máy kia) không tự gửi lại; gửi bằng tay thì bỏ dấu này. Nối kho khác thì xoá danh sách của kho đó.
+- L4 ghi hỏng thì để `stamp` trống nên lần sau đọc lại; bật lại "nhớ chỗ đọc" thì đọc lại mọi ghi chú một lần.
+- L5 mục được ghi hay xoá ở máy trong lúc làm mới được giữ.
+- L6 `writeMerged(..., earlier)`: gộp ghi chú của tệp cũ vào tệp mới trước khi xoá.
+- L7 `startAtChapter`: vị trí chương tính lúc mở, sau khi đọc độ dài tệp.
+- L8 `exportedTo` trong `exportQueue.ts`: tính theo việc còn trong hàng chờ; `pmExportedTo` chỉ ghi khi gỡ một việc đã xong. Việc bị lỗi mà còn nằm trong hàng chờ vẫn được tính, vì hàng chờ chạy lại nó trước. Số đã ghi sai từ bản cũ thì không tự sửa được, anh chọn khoảng chương bằng tay.
+- L9 `StorageSources.isBusy`: tệp đang tải (kể cả bản cập nhật .apk) không hiện ra và không bị xoá.
+
+Khi build xong, thử trên máy: L1 (trang Giọng đọc, Xuất MP3), L3/L4/L6 (kho Drive giữa hai máy), L7, L8, L9.
+
+
+Đã dựng lại được bằng bài kiểm tra:
 - L1. `ThemedPickers.selectAt`: bảng chọn hay hộp hỏi nằm đè lên một ô chọn thì chạm vào lựa chọn/nút OK lại mở ô chọn phía sau. Chạm chữ "Giọng đọc" cạnh ô chọn sách cũng mở bảng chọn.
 - L2. `fetchNovelToc`: một trang giữa của mục lục bị web chặn mà vẫn trả 200 thì danh sách bị cắt âm thầm (thử 500 chương, còn 150).
 - L3. Kho sách, bật tự đưa lên: sách vừa lấy khỏi kho lại nằm trong diện tự gửi (`autoSendable`).

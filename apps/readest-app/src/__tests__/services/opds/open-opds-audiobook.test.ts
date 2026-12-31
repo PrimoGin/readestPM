@@ -66,7 +66,9 @@ vi.mock('@/store/libraryStore', () => ({
   },
 }));
 
-const { openOpdsAudiobookSession } = await import('@/services/opds/openOpdsAudiobook');
+const { openOpdsAudiobookSession, startAtChapter } = await import(
+  '@/services/opds/openOpdsAudiobook'
+);
 const { makeOpdsAudioFilePath } = await import('@/services/opds/audiobook');
 
 const makeBook = (progress?: [number, number]) => ({
@@ -214,5 +216,29 @@ describe('opdsTrackChapters', () => {
       { id: 0, start: 0, end: 10, title: 'Tập 1' },
       { id: 1, start: 10, end: 15, title: 'Two' },
     ]);
+  });
+});
+
+// readestPM: archive.org may not know how long a file is, so where the chosen
+// chapter starts is known only once the lengths were read here.
+describe('a chosen chapter', () => {
+  const threeTracks = {
+    ...(book as unknown as Record<string, unknown>),
+    progress: [5, 60],
+    filePath: makeOpdsAudioFilePath({
+      catalogId: 'c',
+      title: 'T',
+      author: 'A',
+      tracks: [1, 2, 3].map((n) => ({ href: `http://x/${n}.mp3`, mimeType: 'audio/mpeg' })),
+    }),
+  } as never;
+
+  it('is where the book starts, that one time', async () => {
+    h.durations = [10, 25, 30];
+    startAtChapter('h1', 2);
+    await openOpdsAudiobookSession({ appService, book: threeTracks });
+    expect(h.startAt).toBe(35);
+    await openOpdsAudiobookSession({ appService, book: threeTracks });
+    expect(h.startAt).toBe(5);
   });
 });

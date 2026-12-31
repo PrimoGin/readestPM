@@ -59,6 +59,8 @@ export interface StorageSources {
   books: Book[];
   // Books open in the reader.
   openHashes: ReadonlySet<string>;
+  // Whether something is coming down into this entry of the cache right now.
+  isBusy(name: string): boolean;
   voices: { model: VieneuModel; bytes: number }[];
   exports: ExportEntry[];
   listMusic(): Promise<MusicFile[]>;
@@ -121,7 +123,7 @@ export const tempKindOf = (name: string): TempKind =>
         : 'other';
 
 export const scanStorage = async (sources: StorageSources): Promise<StorageItem[]> => {
-  const { appService, books, openHashes, actions } = sources;
+  const { appService, books, openHashes, isBusy, actions } = sources;
   const items: StorageItem[] = [];
   const titleOf = new Map(books.map((book) => [book.hash, book.title]));
 
@@ -158,8 +160,12 @@ export const scanStorage = async (sources: StorageSources): Promise<StorageItem[
     entry.remove.push(remove);
     temp.set(kind, entry);
   };
+  // Asked again on deleting: a download may have begun since the look.
+  const removeIdle = async (name: string, base: BaseDir, isDir: boolean) => {
+    if (!isBusy(name)) await actions.removeEntry(name, base, isDir);
+  };
   for (const [name, { bytes, isDir }] of topLevel(cacheFiles)) {
-    if (name === TTS_DIR) continue;
+    if (name === TTS_DIR || isBusy(name)) continue;
     if (!isDir && name.toLowerCase().endsWith('.apk')) {
       items.push({
         key: `update:${name}`,
@@ -167,17 +173,17 @@ export const scanStorage = async (sources: StorageSources): Promise<StorageItem[
         name,
         bytes,
         ticked: true,
-        remove: () => actions.removeEntry(name, 'Cache', false),
+        remove: () => removeIdle(name, 'Cache', false),
       });
       continue;
     }
     const kind = tempKindOf(name);
     addTemp(kind, bytes, () =>
-      kind === 'web' ? actions.clearWebCache() : actions.removeEntry(name, 'Cache', isDir),
+      kind === 'web' ? actions.clearWebCache() : removeIdle(name, 'Cache', isDir),
     );
   }
   for (const [name, { bytes, isDir }] of topLevel(tempFiles)) {
-    addTemp('other', bytes, () => actions.removeEntry(name, 'Temp', isDir));
+    if (!isBusy(name)) addTemp('other', bytes, () => removeIdle(name, 'Temp', isDir));
   }
   // The web cache is cleared by the WebView itself, even when the folder can't be read.
   if (!temp.has('web')) addTemp('web', 0, () => actions.clearWebCache());

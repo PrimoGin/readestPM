@@ -1,6 +1,8 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { create } from 'zustand';
+import { useLibraryStore } from '@/store/libraryStore';
+import type { Book } from '@/types/book';
 import type { VieneuModel } from '@/services/tts/vieneu';
 import { askForBackgroundOnce as askForBackground } from '@/services/novel/backgroundPages';
 
@@ -84,7 +86,29 @@ interface ExportQueueState extends Snapshot {
   pause(): Promise<void>;
 }
 
-export const useExportQueue = create<ExportQueueState>((set) => ({
+// The last chapter each book was exported to, for exports no longer in the
+// queue. By metadata: a web novel's file changes as it grows.
+const EXPORTED_KEY = 'pmExportedTo';
+const loadExported = (): Record<string, number> => {
+  try {
+    return JSON.parse(localStorage.getItem(EXPORTED_KEY) ?? '{}') as Record<string, number>;
+  } catch {
+    return {};
+  }
+};
+const keyOf = ({ bookHash }: ExportEntry) =>
+  useLibraryStore.getState().getBookByHash(bookHash)?.metaHash ?? bookHash;
+
+/** The last chapter exported or waiting, 0 for none, so the next can follow. */
+export const exportedTo = (book: Book, entries: ExportEntry[]): number => {
+  const key = book.metaHash ?? book.hash;
+  return Math.max(
+    loadExported()[key] ?? 0,
+    ...entries.filter((entry) => keyOf(entry) === key).map(({ lastNumber }) => lastNumber),
+  );
+};
+
+export const useExportQueue = create<ExportQueueState>((set, get) => ({
   running: false,
   entries: [],
   watch: () => {
@@ -103,7 +127,15 @@ export const useExportQueue = create<ExportQueueState>((set) => ({
     };
   },
   add: async (job, cover) => set(await invoke<Snapshot>('export_add', { job, cover })),
-  remove: async (id) => set(await invoke<Snapshot>('export_remove', { id })),
+  remove: async (id) => {
+    const entry = get().entries.find((other) => other.id === id);
+    set(await invoke<Snapshot>('export_remove', { id }));
+    if (!entry?.done) return;
+    const exported = loadExported();
+    const key = keyOf(entry);
+    exported[key] = Math.max(exported[key] ?? 0, entry.lastNumber);
+    localStorage.setItem(EXPORTED_KEY, JSON.stringify(exported));
+  },
   start: async (labels) => {
     set(await invoke<Snapshot>('export_start', { labels }));
     await askForBackground();

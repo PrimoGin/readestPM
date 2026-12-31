@@ -28,7 +28,7 @@ import {
   type StoreFile,
   stemOf,
 } from './place';
-import { connectedPlaces, placesWith, useBookStore } from './storeState';
+import { connectedPlaces, keptOutKey, placesWith, useBookStore } from './storeState';
 
 // Books up to the store and down from it, and the place in each book carried
 // from phone to phone.
@@ -107,6 +107,12 @@ const applyNote = async ({ appService, envConfig }: StoreEnv, note: StoreNote) =
   });
 };
 
+const keepOut = (id: PlaceId, notes: NoteSummary[]) => {
+  const { choices, change } = useBookStore.getState();
+  const keptOut = new Set([...choices.keptOut, ...notes.map((note) => keptOutKey(id, note))]);
+  if (keptOut.size > choices.keptOut.length) change({ keptOut: [...keptOut] });
+};
+
 const refreshing: Partial<Record<PlaceId, Promise<void>>> = {};
 
 /** Reads the notes that changed since the last time, and takes them over. */
@@ -116,7 +122,8 @@ export const refreshNotes = (env: StoreEnv, id: PlaceId): Promise<void> => {
     const { index, choices } = useBookStore.getState();
     const known = index[id];
     const next: Record<string, NoteSummary> = {};
-    await inPool(await place.notes(), async (file) => {
+    const files = await place.notes();
+    await inPool(files, async (file) => {
       const hash = stemOf(file.path);
       const before = known[hash];
       if (before?.stamp === file.stamp) {
@@ -127,13 +134,34 @@ export const refreshNotes = (env: StoreEnv, id: PlaceId): Promise<void> => {
       if (!note || note.hash !== hash) return;
       // A book being read is asked about by the reader (useStorePosition) and
       // looked at again here once it is closed.
-      const later = choices.rememberPlace && inUse(hash);
+      let later = choices.rememberPlace && inUse(hash);
       if (choices.rememberPlace && !later) {
-        await applyNote(env, note).catch((error) => console.warn('Note not taken over', error));
+        await applyNote(env, note).catch((error) => {
+          console.warn('Note not taken over', error);
+          later = true;
+        });
       }
       next[hash] = summaryOf(note, later ? '' : file.stamp);
     });
-    useBookStore.getState().setIndex(id, next);
+    // What was written or taken out here meanwhile is newer than what was read.
+    const { index: latest, setIndex } = useBookStore.getState();
+    for (const hash of new Set([...Object.keys(known), ...Object.keys(latest[id])])) {
+      const now = latest[id][hash];
+      if (now === known[hash]) continue;
+      if (now) next[hash] = now;
+      else delete next[hash];
+    }
+    // Taken out by another phone, not replaced by a longer file of the novel. A
+    // note without a stamp was just written and may not be listed yet.
+    const listed = new Set(files.map(({ path }) => stemOf(path)));
+    const there = new Set(Object.values(next).map((note) => keptOutKey(id, note)));
+    keepOut(
+      id,
+      Object.values(latest[id]).filter(
+        (note) => note.stamp && !listed.has(note.hash) && !there.has(keptOutKey(id, note)),
+      ),
+    );
+    setIndex(id, next);
   })().finally(() => {
     delete refreshing[id];
   });
@@ -242,10 +270,15 @@ const sendTo = async (env: StoreEnv, book: Book, id: PlaceId) => {
       );
     }
     const config = await appService.loadBookConfig(book, useSettingsStore.getState().settings);
-    const note = await writeMerged(env, place, book, config, { path: lies, size });
+    const note = await writeMerged(env, place, book, config, { path: lies, size }, before?.hash);
     if (before && before.hash !== book.hash) await removeNote(place, before.hash);
     const { [before?.hash ?? '']: _old, ...others } = useBookStore.getState().index[id];
     setIndex(id, { ...others, [book.hash]: summaryOf(note, '') });
+    const { choices, change } = useBookStore.getState();
+    const key = keptOutKey(id, book);
+    if (choices.keptOut.includes(key)) {
+      change({ keptOut: choices.keptOut.filter((other) => other !== key) });
+    }
   } finally {
     setJob(book.hash, null);
   }
@@ -257,20 +290,22 @@ const removeNote = async (place: Place, hash: string) => {
 };
 
 // Joined with what another phone wrote meanwhile: the later place wins, and
-// bookmarks and highlights of both stay.
+// bookmarks and highlights of both stay. `earlier` is the file of the same book
+// that this one replaces: what was written about it goes over.
 const writeMerged = async (
   { appService }: StoreEnv,
   place: Place,
   book: Book,
   config: BookConfig,
   file: Pick<StoreFile, 'path' | 'size'>,
+  earlier = book.hash,
 ): Promise<StoreNote> => {
-  const remote = parseNote(await place.readNote(noteName(book.hash)));
+  const remote = parseNote(await place.readNote(noteName(earlier)));
   if (remote) {
     const { config: merged } = mergeBookConfig(config, remote.book);
     const theirs = { ...config, ...remote.book.config, booknotes: remote.book.booknotes };
     const moved = configChanged(theirs as BookConfig, merged);
-    if (!moved && remote.file === file.path) return remote;
+    if (!moved && remote.file === file.path && remote.hash === book.hash) return remote;
     const note = buildNote(book, merged, file, thisDevice(appService));
     if ((remote.book.config.updatedAt ?? 0) > (config.updatedAt ?? 0)) {
       note.device = remote.device;
@@ -336,13 +371,20 @@ const shelve = async (appService: AppService, path: string): Promise<Book> => {
   return book;
 };
 
+const DOWNLOAD_DIR = 'pm-store-';
+
+/** Whether this entry of the cache holds a book that is coming down. */
+export const isStoreBusy = (name: string) =>
+  name.startsWith(DOWNLOAD_DIR) &&
+  Object.values(useBookStore.getState().jobs).some(({ kind }) => kind === 'down');
+
 export const downloadBook = async (env: StoreEnv, id: PlaceId, item: StoreItem): Promise<Book> => {
   const { appService } = env;
   const { file } = item;
   const { setJob, setIndex, jobs } = useBookStore.getState();
   if (jobs[file.id]) throw new StoreError('other', 'Already coming down');
   setJob(file.id, { place: id, kind: 'down', share: 0 });
-  const folder = `pm-store-${Date.now()}`;
+  const folder = `${DOWNLOAD_DIR}${Date.now()}`;
   try {
     const place = await placeOf(id);
     await appService.createDir(folder, 'Cache', true);
@@ -388,6 +430,7 @@ export const removeFromStore = async (id: PlaceId, { file, note }: StoreItem) =>
   const { index, setIndex } = useBookStore.getState();
   const { [note.hash]: _gone, ...others } = index[id];
   setIndex(id, others);
+  keepOut(id, [note]);
 };
 
 /** Sends the place in one book to every store that holds it. */
@@ -463,6 +506,11 @@ export const autoSendable = (books: Book[]): { book: Book; ids: PlaceId[] }[] =>
   const connected = connectedPlaces(choices);
   return books
     .filter((book) => book.createdAt >= choices.autoSince && !jobs[book.hash])
-    .map((book) => ({ book, ids: connected.filter((id) => !index[id][book.hash]) }))
+    .map((book) => ({
+      book,
+      ids: connected.filter(
+        (id) => !index[id][book.hash] && !choices.keptOut.includes(keptOutKey(id, book)),
+      ),
+    }))
     .filter(({ ids }) => ids.length > 0);
 };

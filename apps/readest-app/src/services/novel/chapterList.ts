@@ -702,6 +702,15 @@ export const looksLikeNovel = (html: string, pageUrl: string): boolean => {
 };
 
 /** Puts the pages of one list together, in reading order. */
+/** Whether a page links to one of these addresses, other than its own. */
+export const linksToAny = (html: string, pageUrl: string, addresses: ReadonlySet<string>) =>
+  [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('a[href]')].some(
+    (link) => {
+      const url = URL.parse(link.getAttribute('href')!, pageUrl)?.href;
+      return !!url && url !== pageUrl && addresses.has(url);
+    },
+  );
+
 export function joinChapterListPages(pages: ChapterListPage[], pageUrl: string): NovelToc {
   const entries = uniqueEntries(pages.flatMap((page) => page.entries));
   const datedOnly = new Set(pages.flatMap((page) => [...page.datedOnly]));

@@ -391,6 +391,10 @@ export const cancelChapter = (hash: string, index: number) => {
   update(hash, { queued: book.state.queued.filter((i) => i !== index) });
 };
 
+/** Whether this entry of the cache holds a chapter that is coming down. */
+export const isOfflineBusy = (name: string) =>
+  name === CACHE_DIR && [...books.values()].some(({ running }) => running);
+
 /** Deletes a downloaded chapter: it streams again. */
 export const removeChapter = async (hash: string, index: number) => {
   const book = entry(hash);

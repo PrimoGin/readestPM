@@ -126,6 +126,17 @@ export const playChapterIfOpen = async (bookHash: string, chapter: number): Prom
   return true;
 };
 
+// The chapter chosen for a book that is about to open, by the book's hash.
+const chosenChapters = new Map<string, number>();
+
+/**
+ * readestPM: opens the book at this chapter next time. A catalog may not know
+ * how long every file is, so the chapter's start is worked out on opening.
+ */
+export const startAtChapter = (bookHash: string, chapter: number) => {
+  chosenChapters.set(bookHash, chapter);
+};
+
 export const openOpdsAudiobookSession = async (input: {
   appService: AppService;
   book: Book;
@@ -197,6 +208,9 @@ export const openOpdsAudiobookSession = async (input: {
 
   const totalDuration = tracks.reduce((sum, track) => sum + track.duration, 0);
 
+  const chosen = tracks[chosenChapters.get(book.hash) ?? -1];
+  chosenChapters.delete(book.hash);
+
   const source: AudiobookSource = {
     itemId: book.hash,
     title: data.title || book.title,
@@ -218,7 +232,7 @@ export const openOpdsAudiobookSession = async (input: {
       const local = nativeClock && index >= 0 ? offlinePath(book.hash, index) : null;
       return local ?? contentPath;
     },
-    startAt: readLocalPosition(book, totalDuration),
+    startAt: chosen ? chosen.startOffset : readLocalPosition(book, totalDuration),
   };
 
   recordDuration(appService, book.hash, totalDuration);

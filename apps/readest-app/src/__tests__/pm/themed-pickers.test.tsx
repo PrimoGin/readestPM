@@ -110,3 +110,70 @@ test('a question that takes the place of another answers it with no', async () =
   await expect(first).resolves.toBe(false);
   expect(screen.getByText('Second?')).toBeTruthy();
 });
+
+// jsdom lays nothing out: the select gets a place on the screen here.
+const placeAt = (element: Element, left: number, top: number, width: number, height: number) => {
+  element.getBoundingClientRect = () => new DOMRect(left, top, width, height);
+};
+
+test('a choice lying over a select behind the sheet is the one taken', () => {
+  render(
+    <>
+      <ThemedPickers force />
+      <Book />
+    </>,
+  );
+  const select = screen.getByLabelText('Book');
+  placeAt(select, 0, 0, 400, 800);
+  fireEvent.click(select, { clientX: 100, clientY: 100 });
+  const sheet = within(screen.getByRole('dialog', { name: 'Book' }));
+  fireEvent.click(sheet.getByRole('option', { name: 'Tôi Đọc Sách Ít' }), {
+    clientX: 100,
+    clientY: 100,
+  });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByText('b')).toBeTruthy();
+});
+
+test('OK over a select behind the question answers the question', async () => {
+  render(
+    <>
+      <ThemedPickers force />
+      <Book />
+    </>,
+  );
+  placeAt(screen.getByLabelText('Book'), 0, 0, 400, 800);
+  let answer: Promise<boolean> | null = null;
+  act(() => {
+    answer = askInApp('Delete?');
+  });
+  fireEvent.click(screen.getByText('OK'), { clientX: 100, clientY: 100 });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await expect(answer).resolves.toBe(true);
+});
+
+test('beside a select, its arrow opens it and a heading does not', () => {
+  render(
+    <>
+      <ThemedPickers force />
+      <div data-testid='row'>
+        <h1>Reading Voices</h1>
+        <select aria-label='Which book'>
+          <option value='a'>All Books</option>
+        </select>
+        <svg data-testid='arrow'>
+          <path data-testid='line' />
+        </svg>
+      </div>
+    </>,
+  );
+  placeAt(screen.getByLabelText('Which book'), 200, 0, 100, 40);
+  fireEvent.click(screen.getByText('Reading Voices'), { clientX: 20, clientY: 20 });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  // The select takes no taps itself, so one on it lands on the row.
+  fireEvent.click(screen.getByTestId('row'), { clientX: 250, clientY: 20 });
+  expect(screen.getByRole('dialog', { name: 'Which book' })).toBeTruthy();
+  fireEvent.keyDown(document, { key: 'Escape' });
+  fireEvent.click(screen.getByTestId('line'), { clientX: 320, clientY: 20 });
+  expect(screen.getByRole('dialog', { name: 'Which book' })).toBeTruthy();
+});
