@@ -1,6 +1,6 @@
 # HANDOFF: readestPM 1.6.0 (Android chính thức), iPhone đang thử
 
-Cập nhật: 31/12/2026 19:20. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
+Cập nhật: 31/12/2026 19:38. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
 
 ## Trạng thái hiện tại (31/12/2026)
 
@@ -9,13 +9,13 @@ Cập nhật: 31/12/2026 19:20. **Đọc mục "Trạng thái hiện tại" trư
 - **iPhone: bản thử 1.6.0-ios (13)** trên `test-ios` (run 52356308000, `test/ios` cc1ffd7).
 - Kho sách Google Drive chạy trên cả hai máy; chỗ đang đọc sang máy kia đúng cả hai chiều (anh thử 29/12 05:13).
 - Release còn: 1.6.0, 1.5.2, 1.5.1, `test`, `test-ios`, `voices-v1`. `build-apk.yml` tự dọn sau mỗi lần phát hành, giữ 3 bản Android mới nhất.
-- `dev` không có thay đổi code nào so với 1.6.0, chỉ khác tên nhánh trong workflow và file này.
+- `dev` không có thay đổi code nào so với 1.6.0, chỉ khác tên nhánh trong workflow, file này và `CLAUDE.md`.
+- Client secret Desktop bị lộ trong ảnh: **anh đã thay (anh báo 31/12/2026 19:38)**. Chưa rõ thay trước hay sau lúc build 1.6.0 (29/12 05:26). Nếu Drive trên Huawei báo lỗi đăng nhập thì 1.6.0 đang mang secret cũ, cần build lại; iPhone dùng mã khác nên không bị.
 
 **Chờ anh**
 1. iPhone: thử xuất MP3 khi khoá máy vài phút.
 2. Thử kho sách trên NAS (cả hai máy; iPhone hỏi quyền mạng nội bộ thì cho phép).
-3. Chưa rõ anh đã thay client secret Desktop bị lộ trong ảnh chưa: tạo secret mới, cập nhật GitHub Secret `GOOGLE_DRIVE_SECRET`, tắt secret cũ. Tắt secret cũ thì bản 1.6.0 (nếu build bằng secret đó) không đăng nhập Drive được nữa, nên phải build lại.
-4. Tuỳ anh: xoá 3 tag sót `readestpm-manga-test-10`, `-12`, `-13`.
+3. Tuỳ anh: xoá 3 tag sót `readestpm-manga-test-10`, `-12`, `-13`.
 
 **Để dành, chỉ làm khi anh nói**
 - Phông trên iPhone: không cần gấp (29/12 07:49), bật "Ghi đè phông chữ sách" là đủ. Có đợt build khác thì hỏi anh rồi sửa kèm, xem "Phông chữ sách trên iPhone".
@@ -70,7 +70,7 @@ Tóm tắt trạng thái mới nhất. Chi tiết: mục "iOS" (ngay dưới b�
 - **28/12 22:24 anh thử nối Google Drive trên Huawei: kẹt ở "Đang chờ Google…"** (22:26 anh nói: trang Google có mở, xác nhận "chính là anh" xong thì hiện về app và đứng chờ). 22:35 anh gửi ảnh: bảng "Có phải bạn đang cố đăng nhập?" của Google tự bật lên trên Huawei, che trang đăng nhập (khớp với điều nghi). Trang đăng nhập mở với `FLAG_ACTIVITY_NO_HISTORY`, nên rời trang để xác nhận hai bước trên cùng máy là trang bị đóng, chưa tới bước đồng ý quyền. **Đã sửa:** bỏ cờ đó (`NativeBridgePlugin.kt`), về app mà 3 giây chưa có kết quả thì cho bấm "Đăng nhập lại" kèm giải thích, các bước sau có hạn 30 giây và báo lỗi (`drive.ts`, `StoreSettings.tsx`, `drive-sign-in.test.tsx`). **Bản thử có chỗ sửa: run 52329805631 (#41), `test/manga` 3438f17, asset 959492935, 135.691.234 B**, gói và chứng chỉ đã kiểm. Cách thử không cần build: bấm xác nhận trên máy khác, hoặc đăng nhập Google sẵn trong trình duyệt đó.
 - **28/12 23:28 thử bản #41:** trang Google không còn bị đóng, nhưng sau khi bấm "Vâng, đúng là tôi" thì trang tải lại từ ô đăng nhập, không về app. 23:33: anh đăng nhập `drive.google.com` sẵn trong trình duyệt được, nhưng trang app mở vẫn bắt đăng nhập, tức là trang đó không dùng chung phiên với trình duyệt của anh. Chưa biết 卓易通 có trả địa chỉ `com.googleusercontent...` về app được không.
   - **Cách dán địa chỉ: bản thử xong 29/12 00:20**, run 52344392819 (#42), `test/manga` 47f1e6e, asset 959870294, 135.691.226 B, build có nhận `GOOGLE_DRIVE_SECRET`; gói và chứng chỉ đã kiểm. Android đăng nhập bằng mã Google loại Desktop "readestPM Huawei" (`GOOGLE_PASTE_CLIENT_ID` trong `googleClient.ts`), trả về `http://127.0.0.1:47631`. App cho link, anh mở trong trình duyệt đã đăng nhập (máy nào cũng được), đồng ý, trang cuối không mở được, chép địa chỉ dán vào app (`driveSignIn.ts`, `SignInByAddress` trong `StoreSettings.tsx`; PKCE giữ trong app 1 giờ). **Anh đã thử link này trên Huawei 23:39: ra được `code=`.** iPhone vẫn dùng mã iOS, đăng nhập thẳng.
-  - Client secret của mã Desktop: build lấy từ GitHub Secrets **`GOOGLE_DRIVE_SECRET`** (`build-apk.yml`, `test-manga.yml`), không có thì Android không nối được Drive. Secret đầu tiên đã lộ trong ảnh gửi ở chat: phải tạo secret mới rồi tắt cái cũ. Secret nằm trong APK (Google chấp nhận với loại này), không được ghi vào repo.
+  - Client secret của mã Desktop: build lấy từ GitHub Secrets **`GOOGLE_DRIVE_SECRET`** (`build-apk.yml`, `test-manga.yml`), không có thì Android không nối được Drive. Secret đầu tiên đã lộ trong ảnh gửi ở chat: phải tạo secret mới rồi tắt cái cũ (**anh báo đã thay**, xem "Trạng thái hiện tại"). Secret nằm trong APK (Google chấp nhận với loại này), không được ghi vào repo.
   - Hai mã cùng một project Google nên hai máy thấy tệp của nhau (`drive.file` tính theo project); **đã kiểm chứng 29/12 05:13**: iPhone đọc xong, Huawei mở ra đúng chương; Huawei đọc tiếp, iPhone hiện bảng hỏi nhảy tới.
 - **Phông chữ sách trên iPhone (29/12 05:00, chưa sửa, anh thấy không cần gấp):** đổi phông mà chữ trong sách không đổi; bật "Ghi đè phông chữ sách" thì đổi được (anh xác nhận 05:09). Nghi do `src/services/send/conversion/buildEpub.ts` (truyện tải từ web) ghi sẵn `body { font-family: -apple-system, … }`: iPhone luôn ra phông hệ thống. `src/utils/txt.ts` cũng ghi sẵn `'Arial', sans-serif`. Chưa biết cuốn đó có phải tải bằng app không. Đề nghị: (1) bỏ font-family của body trong hai chỗ đó; (2) lúc đọc, `transformStylesheet` bỏ đúng hai dãy này để sách đã tải cũng hết lỗi; (3) giữ nguyên phông của EPUB nhà xuất bản.
 - Bản thử iOS 1.5.2-ios (12): tới 28/12 anh chưa báo kết quả xuất MP3 khi khoá máy.
