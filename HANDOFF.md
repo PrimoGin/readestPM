@@ -1,6 +1,6 @@
 # HANDOFF: readestPM 1.6.0 (Android chính thức), iPhone đang thử
 
-Cập nhật: 31/12/2026 20:36. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
+Cập nhật: 31/12/2026 20:44. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
 
 ## Trạng thái hiện tại (31/12/2026)
 
@@ -9,7 +9,7 @@ Cập nhật: 31/12/2026 20:36. **Đọc mục "Trạng thái hiện tại" trư
 - **iPhone: bản thử 1.6.0-ios (13)** trên `test-ios` (run 52356308000, `test/ios` cc1ffd7).
 - Kho sách Google Drive chạy trên cả hai máy; chỗ đang đọc sang máy kia đúng cả hai chiều (anh thử 29/12 05:13).
 - Release còn: 1.6.0, 1.5.2, 1.5.1, `test`, `test-ios`, `voices-v1`. `build-apk.yml` tự dọn sau mỗi lần phát hành, giữ 3 bản Android mới nhất.
-- `dev` có thêm bản sửa lỗi L1 đến L16 (xem dưới), **chưa build, chưa có trong máy nào**. Ngoài ra chỉ khác 1.6.0 ở tên nhánh trong workflow, file này và `CLAUDE.md`.
+- `dev` có thêm bản sửa lỗi L1 đến L16 (xem dưới). **31/12/2026 20:44: anh nói "Build thử Android", đang build bản thử từ `test/android`** (ra pre-release `test`, workflow `test-manga.yml`); kết quả ghi ở lần cập nhật sau. Chưa phát hành chính thức, `PM_VERSION` vẫn 1.6.0. Ngoài ra chỉ khác 1.6.0 ở tên nhánh trong workflow, file này và `CLAUDE.md`.
 - Client secret Desktop bị lộ trong ảnh: **anh đã thay (anh báo 31/12/2026 19:38)**. Chưa rõ thay trước hay sau lúc build 1.6.0 (29/12 05:26). Nếu Drive trên Huawei báo lỗi đăng nhập thì 1.6.0 đang mang secret cũ, cần build lại; iPhone dùng mã khác nên không bị.
 
 **Chờ anh**
