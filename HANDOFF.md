@@ -1,6 +1,6 @@
 # HANDOFF: readestPM 1.6.0 (Android chính thức), iPhone đang thử
 
-Cập nhật: 31/12/2026 19:38. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
+Cập nhật: 31/12/2026 19:39. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
 
 ## Trạng thái hiện tại (31/12/2026)
 
@@ -16,10 +16,12 @@ Cập nhật: 31/12/2026 19:38. **Đọc mục "Trạng thái hiện tại" trư
 1. iPhone: thử xuất MP3 khi khoá máy vài phút.
 2. Thử kho sách trên NAS (cả hai máy; iPhone hỏi quyền mạng nội bộ thì cho phép).
 3. Tuỳ anh: xoá 3 tag sót `readestpm-manga-test-10`, `-12`, `-13`.
+4. Android: đọc trực tiếp và xuất MP3 từ bản 1.5.0 tới nay chưa ghi kết quả. Anh dùng thấy ổn thì báo để đóng mục này.
 
 **Để dành, chỉ làm khi anh nói**
 - Phông trên iPhone: không cần gấp (29/12 07:49), bật "Ghi đè phông chữ sách" là đủ. Có đợt build khác thì hỏi anh rồi sửa kèm, xem "Phông chữ sách trên iPhone".
 - Nút đăng nhập Google thẳng cho máy Android thường, app `.hap`, Dropbox.
+- Cho `vieneu-engine.yml` chỉ chạy khi bấm tay (không cần build app).
 
 **Khi build lần tới**
 - Nhánh: `dev` (làm việc), `release` (phát hành), `test/android`, `test/ios`. Lần đầu trên nhánh Android mới sẽ lâu hơn vì chưa có bộ nhớ đệm.
@@ -418,7 +420,22 @@ Workflow `.github/workflows/test-manga.yml` chạy khi đẩy `test/android`; ch
 
 Phần manga không chép mã Mihon vào repo: `apps/readest-app/src-tauri/manga/mihon.lock` ghi commit Mihon cố định (e432937, bản 0.21.3); `manga/prepare.sh` tải về `manga/mihon/` (gitignore), chép `manga/overlay/` và chạy `manga/patch_mihon.py`. Mọi sửa phần manga làm trong `overlay/` hoặc `patch_mihon.py` (mỗi chỗ sửa kiểm tra đoạn gốc còn đó, đổi bản Mihon mà lệch thì báo lỗi ngay). Cần Java 21, NDK 29, Gradle 9.9.4, AGP 9.5.3, Kotlin 2.5.0.
 
-### Việc còn mở (theo thứ tự nên làm)
+### Việc còn mở (rà lại 31/12/2026 19:39)
+
+Danh sách đang dùng là "Trạng thái hiện tại" ở đầu file. Tình trạng các mục cũ bên dưới:
+
+| Mục | Tình trạng |
+|---|---|
+| 0. Màn chào, tốc độ mở app, giao diện readestPMG, sách nói online | **Xong**, có từ bản 1.5.0. Chữ "chưa build", "chờ anh thử" trong nhật ký là lúc đó. |
+| 1. Tải chương manga | **Xong**, anh báo ổn 22/12. |
+| 2. Thử bản gộp trên máy | Màn chào, tải manga: đạt. **Còn mở:** chưa ghi kết quả đọc trực tiếp và xuất MP3 trên Android từ bản 1.5.0. |
+| 3. Truyện Hàn hiện bé | **Xong**, chỉnh trong cài đặt Trình đọc, không sửa code. |
+| 4. Gộp manga vào bản chính thức | **Xong**, 1.5.0 (22/12). |
+| 5. Đổi bộ icon | Anh bỏ (21/12). |
+| 6. Dọn dẹp | Release `mp3-v0.12.26-*` và 5 nhánh cũ: đã xoá. **Còn mở:** 3 tag sót; cho `vieneu-engine.yml` chỉ chạy khi bấm tay (anh để sau 17/12; nay tự chạy khi đẩy `release` có đổi code giọng). |
+| 7. App .hap | Gác lại đến khi anh nhắc. |
+
+Nhật ký cũ, giữ nguyên:
 
 0. **Đã sửa, chưa build (19/12):** bỏ nguồn dự phòng `nano-v1` của giọng Nhẹ trong `crates/vieneu-tts/src/install.rs` (release `nano-v1` anh đã xoá 16/12, link chết). Giọng Nhẹ giờ chỉ tải từ `voices-v1` (các file `nano-*` là bản 8-bit do repo này tạo, nên không có nguồn nào khác trùng mã SHA-256). **Vì vậy không được xoá `voices-v1`.** Có trên `wip-1.4` và `feat/manga`; vào bản chính thức ở lần build sau. Cũng 19/12: màn chào mượt hơn (chỉ trên `feat/manga`, f2aaf0c): vệt sáng trên nút chạy bằng transform thay cho `left`; 4 đốm màu sau thẻ vẽ bằng radial-gradient thay cho `filter: blur(28px)` và chỉ trôi sau khi hoạt ảnh vào xong (lớp `is-settled`); hoạt ảnh vào chờ ảnh chim (tối đa 400 ms) và 2 khung hình rồi mới chạy; rút từ khoảng 1,7 s còn khoảng 1,1 s (thẻ hiện ở khoảng 0,5 s). Đo trên Chromium, CPU chậm 6 lần, lúc đứng yên 3 s: trước 55 lần tính bố cục, 180 lần tính kiểu, 71 lần vẽ; sau 0 cả ba. Anh nói "build" 13:35: bản thử pre-release `test` mới (run 50456179889, commit f3cf602 trên `test/manga`, đăng 19/12 14:07, gói và chứng chỉ ký 6071fadd…1984 đã kiểm). Anh thử (video 14:28): lúc đứng yên đủ 60 khung/s, nhưng lúc trượt vào chỉ khoảng 30 khung/s với 2 lần đứng khoảng 50 ms, và có khoảng tối trống khoảng 0,6 s trước khi chữ hiện. Nguyên nhân: thẻ mờ dần mà bên trong có lớp riêng (đốm màu, vệt sáng có will-change) nên mỗi khung vẽ thẻ ra tấm tạm; will-change đặt sẵn cho khoảng 15 khối; chờ ảnh chim 400 ms. Đã sửa trên `feat/manga` (chưa build): đốm màu và vệt sáng chỉ có lớp riêng và chỉ chạy khi đã `is-settled`, bỏ will-change của chữ và thẻ, bỏ chờ ảnh chim (chỉ chờ 2 khung hình). Kiểm trên Chromium: lúc trượt vào mỗi thẻ là 1 lớp, không còn lớp con (trước 16 lớp con); đứng yên vẫn 0 lần vẽ. Cũng trên `feat/manga` (chưa build, chưa biên dịch ở máy Claude vì không có Android SDK): `gen/android/.../HighRefresh.kt` xin tần số quét cao nhất của màn hình (cùng độ phân giải, `preferredDisplayModeId`) cho mọi cửa sổ của app, cả readestPMG, qua `registerActivityLifecycleCallbacks`; gọi `HighRefresh.start(this)` trong `MainActivity.onCreate`. Máy anh Sơn màn 120 Hz; video quay chỉ thấy 60 khung/s (có thể do trình quay). HarmonyOS/卓易通 có thể không nghe, khi đó vẫn 60 Hz như cũ. Có thể tốn pin hơn chút vì giữ 120 Hz. Anh xem tần số thật bằng Tuỳ chọn nhà phát triển > Hiển thị tốc độ làm mới. Logcat có dòng `HighRefresh: Asked for ... Hz`. Anh nói "build" 15:00: bản thử pre-release `test` (run 50463588440, commit 19c44db trên `test/manga`, đăng 19/12 15:29; lần chạy đầu hỏng vì Maven trả 429 khi tải onnxruntime, chạy lại job là được). Đã kiểm: gói com.primogin.readest, chứng chỉ 6071fadd…1984, `HighRefresh` có trong dex. Anh thử (16:00, 2 video): khi đặt phông giao diện "Giống phông sách" thì màn chào đổi phông giữa lúc trượt (cài đặt tải sau lần vẽ đầu), anh đã đổi sang phông khác; tần số quét: màn chào 60 Hz, phần đọc sách và manga 90 Hz (hệ thống không cho 120). Video thứ hai: trước khi trượt và sau khi đứng yên đều 60 khung/s, riêng lúc trượt vào (khoảng 0,6 s) đều đặn 30 khung/s, nghĩa là máy đang bận khởi động. Anh xem mô phỏng hai kiểu (từng chữ / mờ dần) và chọn **giữ kiểu từng chữ**. Đã sửa trên `feat/manga` (chưa build): màn chào đo nhịp khung bằng requestAnimationFrame, chỉ trượt vào khi có 12 khung liền cách nhau không quá 20 ms (`EVEN_FRAME`, `EVEN_FRAMES`), chờ lâu nhất 1,5 s (`QUIET_WAIT`) trong `AppChooser.tsx`. Chưa chắc đủ: nếu vẫn 30 khung thì nguyên nhân không phải lúc khởi động. Anh nói "build" 16:26: bản thử pre-release `test` (run 50471495718, commit a9755e7 trên `test/manga`, đăng 19/12 16:51; gói và chứng chỉ 6071fadd…1984 đã kiểm). Chờ anh thử. Anh thử (17:20): lúc trượt đã đủ 60 khung/s, nhưng chờ quá lâu: màn đen 2 s (卓易通 mở app), màn khởi động 0,5 s, rồi màn tối trống gần 1,4 s (chờ gần hết `QUIET_WAIT`). Anh chọn hướng "dời việc chưa cần lúc khởi động", đo trước, và cho bỏ hoặc dời việc tự kiểm tra cập nhật. Đã làm trên `feat/manga`: tự kiểm tra cập nhật chạy 60 s sau khi mở app (`UPDATE_CHECK_DELAY` trong `PmShell.tsx`); **Nhật ký khởi động** (Cài đặt > Nhật ký khởi động, chỉ Android, bấm là sao chép 3 lần mở gần nhất): `src/pm/startupLog.ts` ghi mốc thời gian (tiến trình app bắt đầu, cửa sổ Android tạo xong tức là sau phần khởi động Mihon, WebView, trang, cài đặt, phông, tủ sách, màn chào, hoạt ảnh), các lần trang bận trên 50 ms (PerformanceObserver longtask) và số khung dài trên 40 ms ở màn chào; ghi 8 s sau khi trang bắt đầu, lưu localStorage `pmStartupLog`. Phía Android: `gen/android/.../StartupTimes.kt` (`window.pmStartup.times()`), gắn trong `MainActivity`. Anh nói làm bản test 17:35. Bản thử ra 18:05 (run 50477937575, commit 92bc6b0). Nhật ký anh gửi 18:34 (một lần mở): tiến trình 0 ms, cửa sổ Android 165 ms (Mihon khởi động rất nhanh, không cần dời; 2 s màn đen là 卓易通 trước mốc 0), WebView 367, trang 392, parse 838, mã chính bận 365 ms ở 1135, cài đặt 1369, first-paint 1925, bận 352 ms ở 2052, màn chào 2277, tủ sách 2288, rồi khoảng 12 lần bận 50–108 ms đến khoảng 3,3 s, chữ trượt 3492 (12 khung đều), xong 4614; tổng bận 1969 ms trong 17 lần. Kết luận: dựng tủ sách sau màn chào chiếm phần lớn. Anh đồng ý 18:36; đã làm trên `feat/manga` (chưa build): `src/pm/shelfGate.ts` (zustand `useShelfGate`, trên Android tủ sách chưa dựng cho đến khi hoạt ảnh màn chào xong, khi bấm chọn, hoặc tối đa 5 s sau khi trang bắt đầu); `library/page.tsx` `showBookshelf` có thêm `!shelfHeld`; `AppChooser.tsx` gọi `release()` khi `is-settled` và khi rời; nhật ký in tối đa 40 lần bận, có mốc `bookshelf allowed`. Anh nói "build" 18:51: bản thử pre-release `test` (run 50484779092, commit 6686a2c trên `test/manga`, đăng 19/12 19:25; gói và chứng chỉ 6071fadd…1984 đã kiểm). Chờ nhật ký mới để so (trước: màn chào 2277 ms, chữ trượt 3492 ms). Nhật ký anh gửi 20:50 (một lần mở bản mới, 20:49): màn chào 2161 ms, chữ trượt 3275 ms, tủ sách dựng ở 4396 ms và chỉ tốn khoảng 190 ms; khúc bận khoảng 300 ms trước màn chào và chuỗi bận 2,5–3 s **vẫn còn**, tức là không phải do tủ sách (em đã đoán sai). Giữ thay đổi tủ sách (vô hại, sớm hơn khoảng 0,2 s). Anh chọn bước 1 (22:25): nhật ký ghi thêm Long Animation Frames (PerformanceObserver `long-animation-frame`, tối đa 25 khung, mỗi khung 3 script dài nhất: invoker → hàm, file:vị trí ký tự) và mốc trong `initLibrary` của `library/page.tsx` (`library: settings read`, `library: N books read`, `library: shelves grouped`; `setLibrary` chạy refreshGroups O(n) MD5). Nếu WebView không hỗ trợ, nhật ký ghi "this WebView does not say which code ran". Bản thử ra 19/12 22:58 (run 50505610530, commit 789966c trên `test/manga`; gói và chứng chỉ 6071fadd…1984 đã kiểm). Chờ nhật ký. Kết quả: WebView trong 卓易通 không hỗ trợ LoAF; 6 cuốn sách đọc ~100 ms, xếp kệ 5–10 ms, nên thư viện không phải thủ phạm. Chữ trượt lúc 2,4–2,9 s (trước 3,3–3,5 s).
 
@@ -473,7 +490,9 @@ Phần manga không chép mã Mihon vào repo: `apps/readest-app/src-tauri/manga
 
   Trước 1.4.6, giọng Nhẹ chỉ đạt 2,7x (6 luồng). Anh Sơn xuất MP3 bằng giọng Nhẹ.
 
-### Việc còn mở
+### Việc còn mở (17/12, đã cũ)
+
+Tình trạng mới: xem "Trạng thái hiện tại" ở đầu file. Riêng mục 2 dưới đây, anh đã đổi ý 28/12: chỉ giữ 3 bản Android mới nhất, `test`, `test-ios` và `voices-v1`.
 
 1. Nhiều phần chỉ biên dịch trong GitHub Actions, chưa thử trên máy (xem mục 3).
 2. APK cũ và bộ nhớ GitHub. Anh Sơn quyết (17/12/2026): **giữ mọi release** vì repo công khai nên lưu miễn phí. Chỉ khi bộ nhớ GitHub Actions đầy (như repo readerPM bị) mới xoá artifact. Build APK không tạo artifact; chỉ workflow `vieneu-engine.yml` lưu file "speech" khoảng 4 MB mỗi lần (giữ 90 ngày). Ngày 17/12/2026 đã xoá theo lời anh 12 artifact đọc thử ("speech" và "zerotts-trial"). Anh chọn cho app tự xoá APK cập nhật trên máy: làm trong 1.4.7 (xem dưới).
