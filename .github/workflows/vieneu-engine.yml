@@ -5,7 +5,7 @@ name: VieNeu engine
 on:
   workflow_dispatch:
   push:
-    branches: [feat/vieneu-turbo]
+    branches: [release]
     paths:
       - 'apps/readest-app/src-tauri/crates/vieneu-tts/**'
       - '.github/workflows/vieneu-engine.yml'

@@ -1,6 +1,6 @@
 # HANDOFF: readestPM 1.6.0 (Android chính thức), iPhone đang thử
 
-Cập nhật: 29/12/2026 05:15 (**kho Google Drive chạy được giữa iPhone và Huawei, chỗ đang đọc sang máy kia đúng cả hai chiều (anh báo 05:13)**; chưa thử: NAS, xuất MP3 khi khoá máy; **1.6.0 Android ĐÃ PHÁT HÀNH 29/12 05:55**: `readestpm-v1.6.0-20`, run 52398969151, commit 4b9b8fe (`feat/vieneu-turbo`), asset 961357732, 135.691.230 B, chứng chỉ trùng 1.5.2; bước dọn đã chạy thật: xoá 20 release cũ, còn 1.6.0, 1.5.2, 1.5.1, `test`, `test-ios`, `voices-v1`; sửa phông để bản sau, chờ anh nói "sửa phông"; có 1 lỗi phông chờ anh duyệt cách sửa, xem "Phông chữ sách trên iPhone"; **bản thử Android 1.6.0 có kho sách riêng (NAS, Google Drive) đã xong, anh đang thử; đăng nhập Google Drive bị kẹt, bản #41 vẫn chưa đăng nhập được trên Huawei; bản #42 đăng nhập bằng cách dán địa chỉ: **anh nối được Drive và tải sách về được (29/12 01:03)**; đưa lên và tắt mở lại app cũng đạt (01:04); NAS anh thử sau; iPhone: bản thử 1.6.0-ios (13) xong 29/12 03:17, run 52356308000 (GitHub thiếu máy Mac, chạy lại 5 lượt mới có), `test/ios` cc1ffd7, asset 960660403, 46.103.118 B, chờ anh thử**; **bản thử iOS 1.5.2-ios (12) đã xong, chờ anh thử**; Android 1.5.2 đã phát hành, anh thử đạt; rà toàn bộ code, xem mục "Rà code 23/12"). Trước đó: 22/12/2026 06:15 giờ Việt Nam (anh Sơn chuyển sang Claude chat thường; **đọc mục "Tiếp tục ở đây" ngay dưới trước**). Các lần chuyển trước: 19/12 sang Claude chat, 21/12 sang Claude Duet. File này viết để một phiên Claude mới, không có lịch sử trò chuyện, làm tiếp được. Các mục dưới là nhật ký theo ngày; anh Sơn dặn giữ nguyên, không rút gọn.
+Cập nhật: 31/12/2026 18:00 (**đổi tên nhánh: `dev`, `release`, `test/android`, xem "Đổi tên nhánh"**; sửa phông: anh thấy không cần gấp, bật "Ghi đè phông chữ sách" là đủ (29/12), chỉ sửa kèm khi có đợt build khác; **kho Google Drive chạy được giữa iPhone và Huawei, chỗ đang đọc sang máy kia đúng cả hai chiều (anh báo 05:13)**; chưa thử: NAS, xuất MP3 khi khoá máy; **1.6.0 Android ĐÃ PHÁT HÀNH 29/12 05:55**: `readestpm-v1.6.0-20`, run 52398969151, commit 4b9b8fe (`feat/vieneu-turbo`), asset 961357732, 135.691.230 B, chứng chỉ trùng 1.5.2; bước dọn đã chạy thật: xoá 20 release cũ, còn 1.6.0, 1.5.2, 1.5.1, `test`, `test-ios`, `voices-v1`; có 1 lỗi phông chờ anh duyệt cách sửa, xem "Phông chữ sách trên iPhone"; **bản thử Android 1.6.0 có kho sách riêng (NAS, Google Drive) đã xong, anh đang thử; đăng nhập Google Drive bị kẹt, bản #41 vẫn chưa đăng nhập được trên Huawei; bản #42 đăng nhập bằng cách dán địa chỉ: **anh nối được Drive và tải sách về được (29/12 01:03)**; đưa lên và tắt mở lại app cũng đạt (01:04); NAS anh thử sau; iPhone: bản thử 1.6.0-ios (13) xong 29/12 03:17, run 52356308000 (GitHub thiếu máy Mac, chạy lại 5 lượt mới có), `test/ios` cc1ffd7, asset 960660403, 46.103.118 B, chờ anh thử**; **bản thử iOS 1.5.2-ios (12) đã xong, chờ anh thử**; Android 1.5.2 đã phát hành, anh thử đạt; rà toàn bộ code, xem mục "Rà code 23/12"). Trước đó: 22/12/2026 06:15 giờ Việt Nam (anh Sơn chuyển sang Claude chat thường; **đọc mục "Tiếp tục ở đây" ngay dưới trước**). Các lần chuyển trước: 19/12 sang Claude chat, 21/12 sang Claude Duet. File này viết để một phiên Claude mới, không có lịch sử trò chuyện, làm tiếp được. Các mục dưới là nhật ký theo ngày; anh Sơn dặn giữ nguyên, không rút gọn.
 
 ## Tiếp tục ở đây (22/12/2026 06:15, chuyển sang Claude chat)
 
@@ -16,6 +16,11 @@ Tóm tắt trạng thái mới nhất. Chi tiết: mục "iOS" (ngay dưới b�
 - Cập nhật file này sau mỗi thay đổi.
 - `packages/foliate-js` có bản vá cục bộ: **không commit**.
 
+**Đổi tên nhánh (31/12/2026 17:51, anh nói "Làm 1-2-3 luôn"):** `feat/vieneu-turbo` thành **`release`**; `feat/manga` và `wip-1.4` gộp thành **`dev`**; `test/manga` thành **`test/android`**. Tên cũ còn trong nhật ký bên dưới, hiểu theo tên mới. Tên tệp workflow giữ nguyên, vì đổi tên tệp thì số build đếm lại từ 1.
+- Link quyền riêng tư khai với Google: `https://github.com/PrimoGin/readestPM/blob/dev/PRIVACY.md`. **Chờ anh đổi trong Google Cloud (Branding).**
+- Chờ anh tự xoá 4 nhánh cũ: `feat/vieneu-turbo`, `feat/manga`, `test/manga` (xoá được ngay), `wip-1.4` (**chỉ sau khi đã đổi link Google**).
+- Lần build Android đầu trên `release` và `test/android` có thể lâu hơn, vì bộ nhớ đệm của Actions tính theo nhánh.
+
 **Kho sách riêng (28/12 17:47 anh hỏi biến nút đám mây thành kho của mình; 18:45 anh duyệt mô phỏng, "Để tắt, bấm mới đưa lên", "Làm cả 2"):** **bản thử Android xong 28/12**: run 52319617866 (#40), `test/manga` 34252d4, pre-release `test`, asset 959173825, 135.691.222 B, app hiện "1.6.0-manga (19)"; gói, chứng chỉ, mã Google, 3 bộ máy giọng đã kiểm trong APK. **Chưa thử trên máy thật hay NAS/Google thật.** iPhone chưa build.
 - Mô phỏng: https://claude.ai/artifact/7MDByqYBfxwR3yoS3Me8eM. Code ở `src/pm/bookStore/`:
   - `place.ts` (kiểu chung), `nas.ts` (WebDAV), `drive.ts` (Google Drive), `googleClient.ts` (mã Google), `accounts.ts` (mật khẩu NAS cất trong kho khoá của máy), `storeState.ts`, `note.ts`, `sync.ts` (đưa lên, tải về, chỗ đang đọc), `network.ts` (hỏi trước khi dùng 4G/5G).
@@ -24,7 +29,7 @@ Tóm tắt trạng thái mới nhất. Chi tiết: mục "iOS" (ngay dưới b�
 - **Cách kho nằm:** thư mục `readestPM`, sách mang đúng tên truyện; anh tự bỏ sách vào cũng hiện (cả thư mục con, sâu 3 cấp). `_readestPM` bên trong giữ mỗi sách một tệp `<hash>.json` (chỗ đọc, dấu trang, ghi chú). NAS: gửi vào `_readestPM/*.part` rồi MOVE, NAS không cho MOVE thì gửi thẳng. Truyện web có chương mới (cùng metaHash, khác hash) thì thay bản cũ.
 - **Chỗ đang đọc:** gửi khi đóng sách, khi rời app, và 3 phút một lần nếu có đọc thêm; mất mạng thì để dành gửi sau. Mở app thì lấy về cho sách không mở. Sách đang mở mà máy kia đọc mới hơn thì hỏi có chuyển tới không.
 - **Premium của Readest giữ nguyên:** không đụng `CLOUD_SYNC_REQUIRES_PREMIUM` hay engine đồng bộ của Readest. Kho chỉ dùng lại phần kỹ thuật chung (đọc WebDAV, đăng nhập OAuth, kho khoá, gộp ghi chú). Nút đám mây của Readest chỉ còn hiện khi đã đăng nhập tài khoản Readest.
-- **Google Drive cần mã của anh** (**đã có và đã gắn 28/12 20:55**, ở `googleClient.ts` cùng 3 tệp khai scheme bên dưới; mã iOS dùng chung cho cả Android; đừng bật App Check, bật là Android hết đăng nhập được). Cách tạo, phòng khi phải làm lại: console.cloud.google.com: tạo project; bật Google Drive API; Google Auth Platform chọn **External** (không chọn Personal, vì Personal chỉ cho tài khoản tạo mã), rồi **Publish app** (để Testing thì 7 ngày phải đăng nhập lại); Clients, Create client, loại **iOS**, Bundle ID `com.primogin.readest`. Từ 28/12 thấy Google bắt có trang chủ và trang quyền riêng tư mới cho Publish: Branding điền `https://github.com/PrimoGin/readestPM` và `https://github.com/PrimoGin/readestPM/blob/wip-1.4/PRIVACY.md` (`PRIVACY.md` ở gốc repo, **giữ đúng chỗ, đừng xoá**), authorized domain `github.com`, không đặt logo. Mã này không phải mật khẩu. Có mã thì điền vào `googleClient.ts` và **thêm** scheme `com.googleusercontent.apps.<phần đầu mã>` vào `src-tauri/tauri.conf.json` (2 chỗ), `Info-ios.plist`, `AndroidManifest.xml` (2 chỗ), cạnh scheme của Readest; `google-client.test.ts` kiểm.
+- **Google Drive cần mã của anh** (**đã có và đã gắn 28/12 20:55**, ở `googleClient.ts` cùng 3 tệp khai scheme bên dưới; mã iOS dùng chung cho cả Android; đừng bật App Check, bật là Android hết đăng nhập được). Cách tạo, phòng khi phải làm lại: console.cloud.google.com: tạo project; bật Google Drive API; Google Auth Platform chọn **External** (không chọn Personal, vì Personal chỉ cho tài khoản tạo mã), rồi **Publish app** (để Testing thì 7 ngày phải đăng nhập lại); Clients, Create client, loại **iOS**, Bundle ID `com.primogin.readest`. Từ 28/12 thấy Google bắt có trang chủ và trang quyền riêng tư mới cho Publish: Branding điền `https://github.com/PrimoGin/readestPM` và `https://github.com/PrimoGin/readestPM/blob/dev/PRIVACY.md` (`PRIVACY.md` ở gốc repo, **giữ đúng chỗ, đừng xoá**), authorized domain `github.com`, không đặt logo. Mã này không phải mật khẩu. Có mã thì điền vào `googleClient.ts` và **thêm** scheme `com.googleusercontent.apps.<phần đầu mã>` vào `src-tauri/tauri.conf.json` (2 chỗ), `Info-ios.plist`, `AndroidManifest.xml` (2 chỗ), cạnh scheme của Readest; `google-client.test.ts` kiểm.
 - Quyền Google: `drive.file` (ghi tệp của app) và `drive.readonly` (thấy sách anh tự bỏ vào, anh hỏi 28/12 18:45). Quyền thứ hai thuộc loại hạn chế nên Google báo "chưa xác minh", tối đa 100 người dùng.
 - Lệnh native mới `network_metered` (Swift, chỉ iOS); Android hỏi trang web. Swift chưa biên dịch, chỉ CI làm được.
 - Cần biết: địa chỉ ở nhà là http, nên ở mạng Wi-Fi lạ app vẫn gửi tên và mật khẩu NAS tới địa chỉ đó khi dò. Muốn tránh thì chỉ điền địa chỉ Tailscale.
@@ -69,7 +74,6 @@ Tóm tắt trạng thái mới nhất. Chi tiết: mục "iOS" (ngay dưới b�
 7. `parseArchiveBook`: số track trùng thì xếp theo tên file.
 8. `ExportKeeper.update` báo đã huỷ trước khi bắt đầu lại; `export_queue.rs` không gọi dịch vụ sau khi tạm dừng. **Swift chưa biên dịch.**
 9. File từ điển chung tải lần lượt (`shared_turn`); bản thử Android và iOS lấy số phiên bản từ `build-apk.yml`; thiếu khoá ký thì `build-apk.yml` dừng, không phát hành.
-Nhắc: lần đẩy lên `feat/vieneu-turbo` tới có sửa workflow, nên cần thêm một commit sau đó để build chạy (xem quy tắc ở mục 1.5.1).
 
 **Danh sách rà code 23/12 (trước khi sửa):**
 1. **Thẻ màn chào vuông: tìm ra điều kiện.** Quét từng khung 9 video ở 9 lần mở màn chào: góc tròn lại đúng khung mà dải thanh điều hướng Android ở đáy biến mất (và dòng ghi chú cuối nhảy xuống khoảng 27 px); dải còn thì vuông. Lúc đó trang web gọi `setSystemUIVisibility` (`useTheme.ts`) làm native `hide(navigationBars())`. Vậy phụ thuộc trạng thái cửa sổ, không phải cách vẽ thẻ. **Đề xuất:** ẩn thanh điều hướng ngay trong `MainActivity.onCreate` trước `NativeWelcome.show`, và bỏ `Card.cover()`/`backdropAt`. Chưa thử trên máy; ít nhất hết nhảy dòng ghi chú và dải tối ở đáy.
@@ -89,11 +93,7 @@ Kiểm lúc rà: 57 test Rust và `tsc` sạch. Kotlin/Swift chỉ đọc, khôn
 
 **1.5.0 (22/12) ĐÃ PHÁT HÀNH (`readestpm-v1.5.0-17`):** từ nay `wip-1.4` đã có manga, sách nói online, iOS (bằng `feat/manga`); bản chính thức build manga luôn. Sau khi 1.5.0 ra, làm tiếp trên `feat/manga` hay `wip-1.4` đều được, nhưng giữ hai nhánh bằng nhau.
 
-**Nhánh và bản (22/12):**
-- **Nhánh làm việc: `feat/manga`** (mã mới nhất, cả Android, manga lẫn iOS). Đây là bản đầy đủ nhất của file này.
-- `wip-1.4`: bằng bản chính thức 1.4.9 cộng các commit tài liệu. File HANDOFF.md ở đây được chép giống `feat/manga`. Phần code iOS và manga **chỉ có trên `feat/manga`** (lần sau cần thì chép từ `feat/manga` sang).
-- `feat/vieneu-turbo`: nhánh phát hành chính thức, đang là 1.4.9 (`readestpm-v1.4.9-16`, bản mới nhất anh dùng hằng ngày).
-- `test/manga` 752887090: bản thử Android đang có trên pre-release `test`.
+**Nhánh:** xem mục "Đổi tên nhánh" ngay dưới phần quy tắc và bảng nhánh trong "Bắt đầu ở đây".
 - `test/ios` 88822eb4b: bản thử iPhone đang có trên pre-release `test-ios`.
 
 **Android, bản thử trên pre-release `test` (chờ anh thử):**
@@ -119,11 +119,11 @@ Kiểm lúc rà: 57 test Rust và `tsc` sạch. Kotlin/Swift chỉ đọc, khôn
 - Anh **không chọn** (21/12 23:34): giao diện mặc định tiếng Việt (app theo ngôn ngữ máy, iPhone anh để tiếng Anh, đổi được trong Settings › Language), ẩn biểu tượng đám mây dưới bìa sách (cả Android cũng có).
 
 **Cách build:**
-- Android thử: xem "Cách build" trong "Bắt đầu ở đây" (ghi chú 20/12 14:54: đẩy `wip-1.4`, `feat/manga`, `test/manga` có commit `[test-apk]` trong một lần; khoảng 20 phút; ra pre-release `test`).
-- Android chính thức: sửa `PM_VERSION` trong `build-apk.yml`, ghi chú ở `.github/readestpm-notes.md`, đẩy `wip-1.4:feat/vieneu-turbo`. `build-apk.yml` **chưa** có manga.
-- iPhone thử, **từ `feat/manga`**:
+- Android thử: xem "Cách build" trong "Bắt đầu ở đây" (đẩy `dev` và `test/android` có commit `[test-apk]` trong một lần; khoảng 40 phút cả kiểm tra; ra pre-release `test`).
+- Android chính thức: sửa `PM_VERSION` trong `build-apk.yml`, ghi chú ở `.github/readestpm-notes.md`, commit trên `dev`, đẩy `dev:release` (đã có manga).
+- iPhone thử, **từ `dev`**:
   ```sh
-  git checkout -B test/ios feat/manga
+  git checkout -B test/ios dev
   git commit --allow-empty -m "iOS test build: <nội dung> [test-ipa]"
   git push -f origin test/ios
   ```
@@ -189,7 +189,7 @@ Thứ tự anh thử: tải 1 chương → xem trong trình quản lý file → 
 - Các mục 1–7 trong "Việc còn mở" bên dưới: thử tải chương manga, gộp manga vào bản chính thức 1.5.0 (chỉ khi anh nói), icon, truyện Hàn, dọn tag/nhánh, .hap.
 
 **Ghi nhớ khi làm tiếp:**
-- Nhánh đúng là `feat/manga`. Thư mục `packages/foliate-js` có bản vá cục bộ: **không commit**.
+- Nhánh đúng là `dev`. Thư mục `packages/foliate-js` có bản vá cục bộ: **không commit**.
 - Đẩy code để hook husky pre-push chạy (khoảng 8 phút, `VITEST_MAX_WORKERS=2`, `CI=1`). Không bỏ qua hook.
 - Máy làm việc của Claude không có Android SDK, nên Kotlin chỉ biên dịch trên CI.
 - `gh` chỉ dùng REST (GraphQL bị chặn).
@@ -243,7 +243,7 @@ Nguồn: developer.apple.com/support/enrollment (phí 99 USD/năm); developer.ap
 - `.github/workflows/test-ios.yml`: chạy trên máy macOS của Actions khi đẩy `test/ios` có `[test-ipa]` trong commit đầu (hoặc chạy tay). Dựng phần Xcode còn thiếu bằng `tauri ios init` rồi trả các file đã commit về, chạy `scripts/ios-unsigned-prep.sh`, rồi `tauri ios build --no-sign --target aarch64 --config '{"identifier":"com.primogin.readest"}'`. Đăng `.ipa` chưa ký lên pre-release **`test-ios`** (`readestPM-ios-test-unsigned.ipa`), ghi đè mỗi lần; không đụng tag `test` của bản Android.
 - `apps/readest-app/scripts/ios-unsigned-prep.sh`: đổi bundle id sang `com.primogin.readest`, xoá team id của Readest gốc, bỏ Share Extension và Widget khỏi app (cần App Groups, Apple ID miễn phí không ký được, lại chiếm chỗ trong 3 app), entitlements để trống, tên trên màn hình chính readestPM, bật `UIFileSharingEnabled`, chạy lại `xcodegen` (không có FORCE_COLOR).
 - Bản này: đọc sách, thư viện, sách nói online. Không có giọng Việt offline (`is_supported()` chỉ đúng trên Android), không xuất MP3 chạy nền, không manga (màn chọn readestPMG chỉ hiện trên Android).
-- Build: `git checkout -B test/ios feat/manga && git commit --allow-empty -m "iOS test build: <nội dung> [test-ipa]" && git push -f origin test/ios`.
+- Build: `git checkout -B test/ios dev && git commit --allow-empty -m "iOS test build: <nội dung> [test-ipa]" && git push -f origin test/ios`.
 - Lần build iOS đầu (run 50714657384) hỏng: `src/pm/myAudiobooks.ts` và `src/pm/MyAudiobooks.tsx` chỉ khác hoa thường, ổ đĩa máy Mac coi là một file. Đã đổi tên thành `myAudiobookRows.ts` trên `feat/manga` (bản Android không ảnh hưởng).
 - Lần 2 (run 50715675701) hỏng ở `OnDeviceLLM.swift` của Readest gốc (`LanguageModelError` chỉ có trong SDK iOS 27): workflow chạy trên máy `xcode-27` và chọn Xcode 27 mới nhất.
 - **Lần 3 thành công (21/12 10:1x, run 50717553134, từ `feat/manga` qua `test/ios`):** pre-release `test-ios`, asset 913760843 `readestPM-ios-test-unsigned.ipa` 35.298.013 B. Đã kiểm trong ipa: bundle id com.primogin.readest, tên readestPM, iOS tối thiểu 16.4, chạy nền "audio", `UIFileSharingEnabled`, không có PlugIns (không Share/Widget), có Sentry.framework, binary arm64. Chưa chạy thử trên máy thật. Số phiên bản trong ipa vẫn là 0.12.26 của Readest gốc (chưa sửa).
@@ -334,15 +334,16 @@ Nguồn: developer.apple.com/support/enrollment (phí 99 USD/năm); developer.ap
 
 Repo `PrimoGin/readestPM` (công khai). App Android riêng của anh Sơn, dựa trên `readest/readest` (Next.js + Tauri v2), thêm giọng đọc tiếng Việt offline và xuất sách thành MP3.
 
-| Nhánh | Là gì | Trạng thái |
-|---|---|---|
-| `wip-1.4` | Nhánh làm việc chính. Code ở đây trước. | Bằng bản chính thức 1.4.9 + các commit tài liệu. |
-| `feat/vieneu-turbo` | Nhánh phát hành. Đẩy lên là Actions build và đăng bản chính thức. | 1.4.9. Chỉ đẩy khi anh nói "build". |
-| `feat/manga` | `wip-1.4` + phần đọc manga readestPMG (ghép Mihon). | Đang thử, chưa gộp vào `wip-1.4`, `main` hay `feat/vieneu-turbo`. |
-| `test/manga` | Nhánh chỉ để kích hoạt bản thử manga. | Bằng `feat/manga` + 1 commit rỗng `[test-apk]`. Được đẩy đè. |
-| `main` | Không có phần làm riêng. | Không đụng. |
+| Nhánh | Là gì |
+|---|---|
+| `dev` | Nhánh làm việc duy nhất: Android, manga, iOS. File này nằm ở đây. |
+| `release` | Nhánh phát hành. Đẩy lên là Actions build và đăng bản Android chính thức. Chỉ đẩy khi anh nói "build" hay "phát hành". |
+| `test/android` | Kích hoạt bản thử Android: `dev` + 1 commit rỗng `[test-apk]`. Được đẩy đè. |
+| `test/ios` | Kích hoạt bản thử iPhone: `dev` + 1 commit rỗng `[test-ipa]`. Được đẩy đè. |
+| `voices`, `voices-nano` | Làm bộ giọng cho release `voices-v1`. Không đụng. |
+| `main` | Bản gốc Readest, nhánh mặc định. Không có phần làm riêng. |
 
-Commit trên `wip-1.4` mà cũng cần có ở `feat/manga` (như HANDOFF.md) thì cherry-pick sang. Commit chỉ sửa tài liệu thêm `[skip ci]`.
+Commit chỉ sửa tài liệu thêm `[skip ci]`.
 
 ### Các bản trên GitHub Releases
 
@@ -357,7 +358,7 @@ Commit trên `wip-1.4` mà cũng cần có ở `feat/manga` (như HANDOFF.md) th
 
 - Viết bằng tiếng Việt, gọn, xưng "em", gọi "anh".
 - Mọi câu hỏi, mọi ý định sửa: bàn với anh trước. Anh đồng ý mới code.
-- **Chỉ build khi anh nói "build".** Với bản chính thức: build = đẩy lên `feat/vieneu-turbo`. Với bản thử manga: build = đẩy `test/manga` có commit `[test-apk]` ở đầu.
+- **Chỉ build khi anh nói "build".** Với bản chính thức: build = đẩy lên `release`. Với bản thử manga: build = đẩy `test/android` có commit `[test-apk]` ở đầu.
 - Giữ nguyên gói `com.primogin.readest` và khoá ký (secret `ANDROID_SIGNING_KEY`) để bản mới cài đè bản cũ.
 - Không bao giờ commit file `.jks`, `keystore.properties` hay mật khẩu.
 - Không thêm thứ anh không yêu cầu. Ý tưởng riêng thì đề xuất, chờ anh chọn.
@@ -372,17 +373,17 @@ Huawei Mate 80 RS Ultimate, HarmonyOS 7. APK Android arm64 chạy qua **卓易�
 
 ### Cách build
 
-**Bản chính thức** (sau khi anh nói "build"): sửa `PM_VERSION` trong `.github/workflows/build-apk.yml`, thêm ghi chú ở đầu `.github/readestpm-notes.md`, commit trên `wip-1.4`, rồi `git push origin wip-1.4:feat/vieneu-turbo`. Workflow "Build readestPM" đăng release `readestpm-v<PM_VERSION>-<số lần chạy>`. Chi tiết ở mục "Phát hành một bản mới" và mục 4 "Build và ký APK". Lưu ý: `build-apk.yml` **chưa** có phần manga.
+**Bản chính thức** (sau khi anh nói "build"): sửa `PM_VERSION` trong `.github/workflows/build-apk.yml`, thêm ghi chú ở đầu `.github/readestpm-notes.md`, commit trên `dev`, rồi `git push origin dev:release`. Workflow "Build readestPM" đăng release `readestpm-v<PM_VERSION>-<số lần chạy>`. Chi tiết ở mục "Phát hành một bản mới" và mục 4 "Build và ký APK".
 
 **Bản thử manga** (sau khi anh nói "build"):
 
-(Anh chốt 20/12 14:54 để rút thời gian chờ: khi anh nói "build", ghi HANDOFF "đang build bản thử…" trước, commit trên `wip-1.4`, cherry-pick sang `feat/manga`, tạo `test/manga` có commit `[test-apk]`, rồi đẩy **cả 3 nhánh trong một lần** — hook chỉ chạy bài kiểm tra một lần. Build xong thì kiểm APK và **báo anh ngay**; run id và kết quả ghi vào HANDOFF ở lần đẩy kế tiếp. Không bật bộ nhớ đệm Gradle cho workflow (anh không chọn; chỉ bớt được ~5–8 phút trong ~21 phút build).)
+(Anh chốt 20/12 14:54 để rút thời gian chờ: khi anh nói "build", ghi HANDOFF "đang build bản thử…" trước, commit trên `dev`, tạo `test/android` có commit `[test-apk]`, rồi đẩy **cả 2 nhánh trong một lần**, hook chỉ chạy bài kiểm tra một lần. Build xong thì kiểm APK và **báo anh ngay**; run id và kết quả ghi vào HANDOFF ở lần đẩy kế tiếp. Không bật bộ nhớ đệm Gradle cho workflow, anh không chọn.)
 ```sh
-git checkout -B test/manga feat/manga
+git checkout -B test/android dev
 git commit --allow-empty -m "Manga test build: <nội dung> [test-apk]"
-git push -f origin test/manga
+git push -f origin test/android
 ```
-Workflow `.github/workflows/test-manga.yml` chạy khi đẩy `test/manga`; chỉ ra release khi commit đầu có `[test-apk]` (commit đầu có `[skip ci]` thì không chạy). Khoảng 20 phút. Ký bằng khoá thật, xoá rồi tạo lại pre-release `test`. Tải APK để kiểm: `gh api -H "Accept: application/octet-stream" repos/PrimoGin/readestPM/releases/assets/<id>` (`gh release download` hỏng ở môi trường Claude vì GraphQL bị chặn).
+Workflow `.github/workflows/test-manga.yml` chạy khi đẩy `test/android`; chỉ ra release khi commit đầu có `[test-apk]` (commit đầu có `[skip ci]` thì không chạy). Khoảng 20 phút. Ký bằng khoá thật, xoá rồi tạo lại pre-release `test`. Tải APK để kiểm: `gh api -H "Accept: application/octet-stream" repos/PrimoGin/readestPM/releases/assets/<id>` (`gh release download` hỏng ở môi trường Claude vì GraphQL bị chặn).
 
 Phần manga không chép mã Mihon vào repo: `apps/readest-app/src-tauri/manga/mihon.lock` ghi commit Mihon cố định (e432937, bản 0.21.3); `manga/prepare.sh` tải về `manga/mihon/` (gitignore), chép `manga/overlay/` và chạy `manga/patch_mihon.py`. Mọi sửa phần manga làm trong `overlay/` hoặc `patch_mihon.py` (mỗi chỗ sửa kiểm tra đoạn gốc còn đó, đổi bản Mihon mà lệch thì báo lỗi ngay). Cần Java 21, NDK 29, Gradle 9.9.4, AGP 9.5.3, Kotlin 2.5.0.
 
@@ -415,12 +416,12 @@ Phần manga không chép mã Mihon vào repo: `apps/readest-app/src-tauri/manga
 ### Quy ước với anh Sơn
 
 - Trả lời bằng tiếng Việt.
-- **Chỉ build khi anh Sơn nói "build".** Mọi câu hỏi, mọi ý định sửa: bàn với anh trước. Code xong trên `wip-1.4` thì báo, chờ chữ "build" rồi mới gộp sang `feat/vieneu-turbo` (gộp là build).
+- **Chỉ build khi anh Sơn nói "build".** Mọi câu hỏi, mọi ý định sửa: bàn với anh trước. Code xong trên `dev` thì báo, chờ chữ "build" rồi mới gộp sang `release` (gộp là build).
 - Giữ nguyên tên gói `com.primogin.readest` và khoá ký (xem mục Ký) để bản mới cài đè lên bản cũ.
 - Không bao giờ commit file `.jks`, `keystore.properties` hay mật khẩu.
 - Không thêm thứ anh không yêu cầu. Ý tưởng của mình thì đề xuất, anh đồng ý mới làm.
 - Không tự xoá hay sửa release. Thay đổi release chỉ làm qua workflow.
-- Commit chỉ để cập nhật tài liệu thì thêm `[skip ci]` (không build). Nếu commit trên cùng khi gộp sang `feat/vieneu-turbo` có `[skip ci]`, GitHub không build: chạy tay `gh api -X POST repos/PrimoGin/readestPM/actions/workflows/build-apk.yml/dispatches -f ref=feat/vieneu-turbo` (đã làm cho 1.4.7).
+- Commit chỉ để cập nhật tài liệu thì thêm `[skip ci]` (không build). Nếu commit trên cùng khi gộp sang `release` có `[skip ci]`, GitHub không build: chạy tay `gh api -X POST repos/PrimoGin/readestPM/actions/workflows/build-apk.yml/dispatches -f ref=release` (đã làm cho 1.4.7).
 - **Sau mỗi phiên làm việc, cập nhật file HANDOFF.md này** (anh Sơn dặn 17/12/2026), commit `[skip ci]`.
 
 ### Máy của anh Sơn
@@ -540,10 +541,10 @@ Anh Sơn thêm: tắt màn hình thì đọc khoảng 10 từ lại khựng, có
 ```sh
 cd apps/readest-app   # sửa code, chạy test
 # 1. Sửa PM_VERSION trong .github/workflows/build-apk.yml, thêm dòng mới ở đầu .github/readestpm-notes.md
-# 2. Commit trên wip-1.4, rồi đẩy nhanh sang nhánh phát hành:
-git fetch origin feat/vieneu-turbo
-git merge-base --is-ancestor FETCH_HEAD wip-1.4 && git push origin wip-1.4:feat/vieneu-turbo
-git push origin wip-1.4
+# 2. Commit trên dev, rồi đẩy nhanh sang nhánh phát hành:
+git fetch origin release
+git merge-base --is-ancestor FETCH_HEAD dev && git push origin dev:release
+git push origin dev
 ```
 
 Workflow "Build readestPM" chạy khoảng 15 đến 20 phút, đăng release `readestpm-v<PM_VERSION>-<số lần chạy>` có `readestPM-arm64.apk`. Sau đó tải APK về kiểm tra chữ ký (mục Ký). `gh release download` hỏng vì GraphQL bị chặn ở môi trường Claude; dùng `gh api -H "Accept: application/octet-stream" repos/PrimoGin/readestPM/releases/assets/<id>`.
@@ -610,7 +611,7 @@ Kho giọng: release `voices-v1` (pre-release) có ZeroTTS, Turbo, 25 giọng, `
 ## 1. Bối cảnh
 
 - readestPM là app Android riêng của anh Sơn, dựa trên `readest/readest` (Next.js + Tauri v2). Chỉ dùng cá nhân.
-- Nhánh phát hành: `feat/vieneu-turbo`. Đẩy lên nhánh này là GitHub Actions tự build và đăng bản mới. `main` không có phần làm riêng.
+- Nhánh phát hành: `release`. Đẩy lên nhánh này là GitHub Actions tự build và đăng bản mới. `main` không có phần làm riêng.
 - App id `com.primogin.readest`, arm64, Android 8 trở lên.
 - Quy ước: bàn trước, chỉ build khi anh Sơn nói "build". Trả lời bằng tiếng Việt.
 - Giữ nguyên tên gói và khoá ký để cài đè lên bản cũ.
@@ -645,7 +646,7 @@ Kiểm tra trên máy làm việc: `tsc`, Biome, toàn bộ vitest (19.390 test)
 
 1. Sửa `PM_VERSION` trong `.github/workflows/build-apk.yml` và viết lại `.github/readestpm-notes.md` (các dòng bắt đầu bằng `- ` hiện trong màn hình cập nhật của app).
 2. Workflow tự build và cache `libzerotts.so`, chép vào `jniLibs/arm64-v8a`, kiểm tra nó có trong APK.
-3. Gộp vào `feat/vieneu-turbo` rồi đẩy lên. Build mất khoảng 15 phút.
+3. Gộp vào `release` rồi đẩy lên. Build mất khoảng 15 phút.
 4. Nếu bước tải `onnxruntime` hỏng với lỗi 429 (Maven quá tải), chạy lại các job hỏng là được.
 5. Kết quả là release `readestpm-v<phiên bản>-<số lần build>` có file `readestPM-arm64.apk`. App tự thấy bản mới.
 

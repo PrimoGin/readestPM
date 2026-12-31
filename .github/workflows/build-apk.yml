@@ -6,7 +6,7 @@ name: Build readestPM
 on:
   workflow_dispatch:
   push:
-    branches: [feat/vieneu-turbo]
+    branches: [release]
     paths-ignore: ['.github/workflows/vieneu-engine.yml']
 
 permissions:

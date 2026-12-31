@@ -1,5 +1,5 @@
 # Test builds of readestPM with the manga part (readestPMG) merged in.
-# A push to test/manga only checks that the APK builds: no release, no files kept.
+# A push to test/android only checks that the APK builds: no release, no files kept.
 # When the pushed commit's message has [test-apk], it also builds the voice
 # engines, signs with the app's key (installs over readestPM) and publishes the
 # APK as the one pre-release "test", replaced each time. The app's own update
@@ -9,7 +9,7 @@ name: Test build readestPM + manga
 on:
   workflow_dispatch:
   push:
-    branches: [test/manga]
+    branches: [test/android]
 
 permissions:
   contents: write
