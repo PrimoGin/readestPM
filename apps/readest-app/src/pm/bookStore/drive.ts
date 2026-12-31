@@ -124,6 +124,12 @@ export const disconnectDrive = async () => {
   await (await persistence()).clear();
 };
 
+// Google lets the app change only the files it made.
+const notOurs = (error: unknown) =>
+  error instanceof StoreError && error.code === 'refused'
+    ? new StoreError('notOurs', error.message)
+    : error;
+
 const quoted = (text: string) => text.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
 export class DrivePlace implements Place {
@@ -383,8 +389,6 @@ export class DrivePlace implements Place {
     onShare?: OnShare,
   ): Promise<string> {
     let address: string;
-    // A file the reader put there cannot be written by the app: a new one is
-    // made at the top of the folder.
     let lies = nameOf(path);
     if (replaced) {
       try {
@@ -395,9 +399,7 @@ export class DrivePlace implements Place {
         );
         lies = replaced.path;
       } catch (error) {
-        if (!(error instanceof StoreError) || !['refused', 'missing'].includes(error.code)) {
-          throw error;
-        }
+        if (!(error instanceof StoreError) || error.code !== 'missing') throw notOurs(error);
         address = await this.newSession(lies);
       }
     } else {
@@ -441,6 +443,8 @@ export class DrivePlace implements Place {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ trashed: true }),
+    }).catch((error) => {
+      throw notOurs(error);
     });
   }
 }

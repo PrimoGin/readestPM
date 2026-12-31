@@ -168,6 +168,8 @@ pub struct Queue {
     dir: PathBuf,
     running: AtomicBool,
     stop: AtomicBool,
+    /// Someone called `begin` since the run last looked for a job.
+    asked: AtomicBool,
     active: Mutex<Option<String>>,
     paces: Mutex<HashMap<Model, Pace>>,
     /// The pace of the job being read, since it was last started: steadier
@@ -257,6 +259,7 @@ impl Queue {
             dir,
             running: AtomicBool::new(false),
             stop: AtomicBool::new(false),
+            asked: AtomicBool::new(false),
             active: Mutex::new(None),
             paces: Mutex::new(paces),
             run_pace: Mutex::new(None),
@@ -409,6 +412,7 @@ impl Queue {
     pub fn begin(&self) -> bool {
         self.stop.store(false, Ordering::SeqCst);
         self.going(true);
+        self.asked.store(true, Ordering::SeqCst);
         !self.running.swap(true, Ordering::SeqCst)
     }
 
@@ -443,9 +447,13 @@ impl Queue {
                 self.0.running.store(false, Ordering::SeqCst);
             }
         }
-        {
-            let _finish = Finish(self);
-            while !self.stop.load(Ordering::SeqCst) {
+        loop {
+            let finish = Finish(self);
+            loop {
+                self.asked.store(false, Ordering::SeqCst);
+                if self.stop.load(Ordering::SeqCst) {
+                    break;
+                }
                 let Some(next) = self.list().into_iter().find(|entry| !entry.done) else {
                     // All read: nothing to go on with after a restart.
                     self.going(false);
@@ -459,6 +467,8 @@ impl Queue {
                     if !dir.is_dir() {
                         continue;
                     }
+                    // Only a start from here on means to try it again.
+                    self.asked.store(false, Ordering::SeqCst);
                     let mut progress: Progress = read_json(&dir.join(PROGRESS)).unwrap_or_default();
                     progress.error = Some(error);
                     let _ = write_json(&dir.join(PROGRESS), &progress);
@@ -467,6 +477,13 @@ impl Queue {
                     break;
                 }
             }
+            drop(finish);
+            // Started again while this was ending, when `begin` still saw it
+            // running: a job may have come after the last look.
+            if !self.asked.load(Ordering::SeqCst) || self.running.swap(true, Ordering::SeqCst) {
+                break;
+            }
+            self.going(true);
         }
         studio.changed();
     }
@@ -806,6 +823,61 @@ mod tests {
         run(&queue, &fake);
         assert_eq!(fake.published.lock().unwrap().len(), 2);
         assert!(queue.list().iter().all(|e| e.error.is_none()));
+    }
+
+    /// The listener adds a book just as the last one is done: at whatever
+    /// moment that falls, one of the two runs reads it.
+    #[test]
+    fn a_job_added_as_the_queue_ends_is_read() {
+        for turn in 0..300 {
+            let queue = queue("late");
+            queue.add(&job("A", &[&["1"]]), None).unwrap();
+            assert!(queue.begin());
+            std::thread::scope(|scope| {
+                scope.spawn(|| queue.run(&Fake::default()));
+                while !queue.list().iter().all(|entry| entry.done) {
+                    std::thread::yield_now();
+                }
+                std::thread::sleep(std::time::Duration::from_micros(turn % 60 * 5));
+                queue.add(&job("B", &[&["2"]]), None).unwrap();
+                if queue.begin() {
+                    queue.run(&Fake::default());
+                }
+            });
+            assert!(queue.list().iter().all(|e| e.done), "turn {turn}");
+            assert!(!queue.is_running());
+        }
+    }
+
+    #[test]
+    fn a_start_during_a_job_does_not_repeat_its_failure() {
+        struct Again<'a>(Fake, &'a Queue);
+        impl Studio for Again<'_> {
+            fn speak(
+                &self,
+                m: Model,
+                v: &str,
+                t: &str,
+                s: f32,
+                f: bool,
+            ) -> Result<Vec<u8>, String> {
+                self.0.spoken.lock().unwrap().push(t.into());
+                assert!(!self.1.begin());
+                self.0.speak(m, v, t, s, f)
+            }
+            fn publish(&self, file: &Path, name: &str, folder: &str) -> Result<(), String> {
+                self.0.publish(file, name, folder)
+            }
+            fn changed(&self) {}
+        }
+        let queue = queue("again");
+        queue.add(&job("A", &[&["1"]]), None).unwrap();
+        let studio = Again(Fake::default(), &queue);
+        *studio.0.fails_at.lock().unwrap() = Some("1".into());
+        assert!(queue.begin());
+        queue.run(&studio);
+        assert_eq!(*studio.0.spoken.lock().unwrap(), ["1"]);
+        assert_eq!(queue.list()[0].error.as_deref(), Some("no voice"));
     }
 
     #[test]

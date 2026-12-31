@@ -30,7 +30,8 @@ export interface Place {
   read(file: StoreFile): Promise<string | null>;
   readNote(name: string): Promise<string | null>;
   writeNote(name: string, text: string): Promise<void>;
-  // Over `replaced`, or as a new file at `path`. Returns where it lies.
+  // Over `replaced`, or as a new file at `path`. Returns where it lies. Fails
+  // with `notOurs` when `replaced` cannot be written.
   upload(
     localPath: string,
     path: string,
@@ -50,6 +51,8 @@ export type StoreErrorCode =
   | 'missing'
   // The place answered, but does not allow this.
   | 'refused'
+  // The reader put the file there; the app may only read it.
+  | 'notOurs'
   | 'other';
 
 export class StoreError extends Error {

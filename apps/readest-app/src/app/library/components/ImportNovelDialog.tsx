@@ -380,6 +380,7 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
       if (request !== requestRef.current) return;
       const texts = result.flatMap(({ html }) => html ?? []);
       if (!texts.length) {
+        setDownloaded(result);
         setError(_('No chapters could be downloaded.'));
         return;
       }
@@ -393,6 +394,14 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
     } catch (e) {
       surfaceError(e);
     }
+  };
+
+  /** After the last step failed: again from there, or from the site when no
+   *  chapter came. */
+  const tryAgain = (saved: NovelJob) => {
+    setError(null);
+    if (downloaded.length && downloaded.every(({ html }) => !html)) resume(saved.id);
+    else void review(saved);
   };
 
   const save = async (saved: NovelJob, result: NovelChapter[], removed: Set<string>) => {
@@ -440,6 +449,8 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
     : novels.find((book) => toc && sourceUrl && novelSourceOf(book) === sourceUrl);
   const isUpdate = !!update || !!job?.bookMetaHash;
   const downloadError = error ?? (current?.error ? _(current.error) : null);
+  // All chapters are here, but the book could not be made of them.
+  const stuck = current?.state === 'ready' && !!error;
   const speedPicker = (
     <div className='flex flex-col gap-1.5'>
       <span className='text-base-content/70 text-xs'>{_('Download Speed')}</span>
@@ -766,7 +777,9 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
                     ? _('Paused')
                     : current.state === 'waiting'
                       ? _('Waiting for the download before it')
-                      : _('Downloading chapters…')}
+                      : stuck
+                        ? _('Downloaded')
+                        : _('Downloading chapters…')}
                 </p>
               </div>
             </div>
@@ -786,11 +799,13 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
               <p className='text-base-content/60 text-sm leading-relaxed'>
                 {current.state === 'paused'
                   ? _('The chapters so far are kept. You can go on any time.')
-                  : progress.done === progress.total
-                    ? _('Preparing your book…')
-                    : canFetchInBackground() && !current.job.renderChapters
-                      ? _('You can close this, read another book or turn the screen off.')
-                      : _('You can close this and read another book. Keep the app open.')}
+                  : stuck
+                    ? _('The book could not be made. The chapters are kept.')
+                    : progress.done === progress.total
+                      ? _('Preparing your book…')
+                      : canFetchInBackground() && !current.job.renderChapters
+                        ? _('You can close this, read another book or turn the screen off.')
+                        : _('You can close this and read another book. Keep the app open.')}
                 {current.state === 'downloading' && !!current.minutesLeft && (
                   <> {_('About {{count}} minutes left.', { count: current.minutesLeft })}</>
                 )}
@@ -799,9 +814,26 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({
                 <p className='text-error text-sm leading-relaxed'>{downloadError}</p>
               )}
             </div>
-            {speedPicker}
+            {!stuck && speedPicker}
             <div className='flex flex-wrap justify-center gap-2'>
-              {current.state === 'paused' ? (
+              {stuck ? (
+                <>
+                  <button
+                    type='button'
+                    className='btn btn-ghost eink-bordered min-h-11 px-6'
+                    onClick={() => void remove(current.job.id).then(close)}
+                  >
+                    {_('Discard')}
+                  </button>
+                  <button
+                    type='button'
+                    className='btn btn-contrast min-h-11 px-6'
+                    onClick={() => tryAgain(current.job)}
+                  >
+                    {_('Try Again')}
+                  </button>
+                </>
+              ) : current.state === 'paused' ? (
                 <>
                   {progress.done > 0 && (
                     <button

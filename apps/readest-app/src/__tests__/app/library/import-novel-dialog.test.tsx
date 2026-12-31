@@ -460,6 +460,45 @@ it('goes on downloading when it is closed, and opens the result', async () => {
   expect(useNovelDownloads.getState().downloads).toHaveLength(0);
 });
 
+it('can try again when the book could not be made of the downloaded chapters', async () => {
+  const start = { download: 'a' };
+  const chapters = toc.chapters.map(chapterOf);
+  const real = useNovelDownloads.getState().chaptersOf;
+  const chaptersOf = vi
+    .fn()
+    .mockRejectedValueOnce(new Error('The file could not be read'))
+    .mockResolvedValue(chapters);
+  useNovelDownloads.setState({
+    chaptersOf,
+    downloads: [
+      {
+        job: {
+          id: 'a',
+          toc,
+          sourceUrl: 'https://n.example.org/toc',
+          renderChapters: false,
+          links: toc.chapters,
+          savedAt: 1,
+          cover: null,
+        },
+        state: 'ready',
+        done: 6,
+        minutesLeft: null,
+        error: null,
+      },
+    ],
+  });
+  const onImport = vi.fn(async () => {});
+  render(<ImportNovelDialog isOpen onClose={vi.fn()} onImport={onImport} start={start} />);
+  await screen.findByText('The file could not be read');
+  expect(screen.queryByText('Pause')).toBeNull();
+  expect(screen.queryByText('Preparing your book…')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Discard' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+  await waitFor(() => expect(onImport).toHaveBeenCalledWith(book.file, undefined));
+  useNovelDownloads.setState({ chaptersOf: real });
+});
+
 it('reads the list of a novel picked on its site, with the browser only if it must', async () => {
   const page = { url: 'https://n.example.org/toc', html: '<main>list</main>' };
   const start = { url: page.url, page };

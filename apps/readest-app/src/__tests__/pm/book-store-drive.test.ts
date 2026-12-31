@@ -156,7 +156,7 @@ describe('the store in Google Drive', () => {
     ]);
   });
 
-  it('writes over its own file, and beside one it may not write', async () => {
+  it('writes over its own file, and says when it may not change one', async () => {
     const phone = place();
     await phone.upload('/books/1.epub', 'Kiều.epub', null);
     const [mine] = await phone.books();
@@ -165,8 +165,11 @@ describe('the store in Google Drive', () => {
     expect(items.get(mine!.id)!.body).toBe('/books/2.epub');
 
     items.get(mine!.id)!.own = false;
-    await phone.upload('/books/3.epub', 'Kiều.epub', mine!);
-    expect((await phone.books()).length).toBe(2);
+    await expect(phone.upload('/books/3.epub', 'Kiều.epub', mine!)).rejects.toMatchObject({
+      code: 'notOurs',
+    });
+    await expect(phone.remove(mine!)).rejects.toMatchObject({ code: 'notOurs' });
+    expect(await phone.books()).toHaveLength(1);
   });
 
   it('makes the folder again when the reader threw it away', async () => {

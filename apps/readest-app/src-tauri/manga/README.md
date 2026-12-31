@@ -15,7 +15,8 @@ Mihon's LICENSE and notices are kept as they are in `mihon/`.
 - `overlay/.../download/RenameOrCopy.kt` and `patch_downloader`: chapter
   downloads copy a file when renaming it fails (renames always fail for
   Android apps in 卓易通 on HarmonyOS), and an incomplete chapter shows an
-  error notification.
+  error notification. A copy cut off because the app was closed does not count
+  as a downloaded chapter (`patch_half_copies`) and is made again.
 - `gen/android/settings.gradle` includes Mihon's modules and its build-logic.
 
 The Manga button in the library top bar calls the native-bridge command

@@ -230,7 +230,9 @@ const sizeOf = async (appService: AppService, book: Book): Promise<number> => {
   return size;
 };
 
-const sendTo = async (env: StoreEnv, book: Book, id: PlaceId) => {
+// Returns the older file of the book that had to stay beside the new one.
+const sendTo = async (env: StoreEnv, book: Book, id: PlaceId): Promise<string | null> => {
+  let left: string | null = null;
   const { appService } = env;
   const { setJob, setIndex } = useBookStore.getState();
   setJob(book.hash, { place: id, kind: 'up', share: 0 });
@@ -264,10 +266,16 @@ const sendTo = async (env: StoreEnv, book: Book, id: PlaceId) => {
     }
     let lies = there?.path ?? '';
     if (!whole) {
-      const path = lies || freeName(title, ext, new Set(files.map(({ path }) => pathKey(path))));
-      lies = await place.upload(localPath, path, there ?? null, (share) =>
-        setJob(book.hash, { place: id, kind: 'up', share }),
-      );
+      const free = freeName(title, ext, new Set(files.map(({ path }) => pathKey(path))));
+      const onShare = (share: number) => setJob(book.hash, { place: id, kind: 'up', share });
+      try {
+        lies = await place.upload(localPath, lies || free, there ?? null, onShare);
+      } catch (error) {
+        if (!there || !(error instanceof StoreError) || error.code !== 'notOurs') throw error;
+        // Beside it under a name of its own, so the two are not mixed up.
+        lies = await place.upload(localPath, free, null, onShare);
+        left = there.path;
+      }
     }
     const config = await appService.loadBookConfig(book, useSettingsStore.getState().settings);
     const note = await writeMerged(env, place, book, config, { path: lies, size }, before?.hash);
@@ -282,6 +290,7 @@ const sendTo = async (env: StoreEnv, book: Book, id: PlaceId) => {
   } finally {
     setJob(book.hash, null);
   }
+  return left;
 };
 
 const removeNote = async (place: Place, hash: string) => {
@@ -321,16 +330,20 @@ const writeMerged = async (
 
 let sendingNow: Promise<unknown> = Promise.resolve();
 
-/** One book after another. Rejects with the first place that failed. */
-export const sendBook = (env: StoreEnv, book: Book, ids: PlaceId[]): Promise<void> => {
+/**
+ * One book after another. Rejects with the first place that failed. Tells of
+ * an older file of the book that the app may not replace, see `sendTo`.
+ */
+export const sendBook = (env: StoreEnv, book: Book, ids: PlaceId[]): Promise<string | null> => {
   const { jobs, setJob } = useBookStore.getState();
-  if (jobs[book.hash] || !ids.length) return Promise.resolve();
+  if (jobs[book.hash] || !ids.length) return Promise.resolve(null);
   setJob(book.hash, { place: ids[0]!, kind: 'up', share: 0 });
   const work = async () => {
     let failure: unknown = null;
+    let left: string | null = null;
     for (const id of ids) {
       try {
-        await sendTo(env, bookOf(book.hash) ?? book, id);
+        left = await sendTo(env, bookOf(book.hash) ?? book, id);
       } catch (error) {
         console.warn('Book not sent', id, error);
         failure ??= error;
@@ -338,6 +351,7 @@ export const sendBook = (env: StoreEnv, book: Book, ids: PlaceId[]): Promise<voi
     }
     setJob(book.hash, null);
     if (failure) throw failure;
+    return left;
   };
   const run = sendingNow.then(work, work);
   sendingNow = run.catch(() => {});

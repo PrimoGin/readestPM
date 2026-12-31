@@ -40,7 +40,9 @@ const NovelBar: React.FC<{ onOpen: (id: string) => void }> = ({ onOpen }) => {
       ? _('Downloaded, tap to import')
       : state === 'paused'
         ? _('Paused at {{done}} of {{total}}', { done, total: job.links.length })
-        : _('Downloading {{done}} of {{total}}', { done, total: job.links.length });
+        : state === 'waiting'
+          ? _('Waiting')
+          : _('Downloading {{done}} of {{total}}', { done, total: job.links.length });
   const others = downloads.length - 1;
   return (
     <div className='pm px-4 pb-2 pt-1'>

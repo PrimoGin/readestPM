@@ -1,6 +1,6 @@
 # HANDOFF: readestPM 1.6.0 (Android chính thức), iPhone đang thử
 
-Cập nhật: 31/12/2026 20:17. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
+Cập nhật: 31/12/2026 20:36. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
 
 ## Trạng thái hiện tại (31/12/2026)
 
@@ -9,7 +9,7 @@ Cập nhật: 31/12/2026 20:17. **Đọc mục "Trạng thái hiện tại" trư
 - **iPhone: bản thử 1.6.0-ios (13)** trên `test-ios` (run 52356308000, `test/ios` cc1ffd7).
 - Kho sách Google Drive chạy trên cả hai máy; chỗ đang đọc sang máy kia đúng cả hai chiều (anh thử 29/12 05:13).
 - Release còn: 1.6.0, 1.5.2, 1.5.1, `test`, `test-ios`, `voices-v1`. `build-apk.yml` tự dọn sau mỗi lần phát hành, giữ 3 bản Android mới nhất.
-- `dev` có thêm bản sửa lỗi L1 đến L9 (xem dưới), **chưa build, chưa có trong máy nào**. Ngoài ra chỉ khác 1.6.0 ở tên nhánh trong workflow, file này và `CLAUDE.md`.
+- `dev` có thêm bản sửa lỗi L1 đến L16 (xem dưới), **chưa build, chưa có trong máy nào**. Ngoài ra chỉ khác 1.6.0 ở tên nhánh trong workflow, file này và `CLAUDE.md`.
 - Client secret Desktop bị lộ trong ảnh: **anh đã thay (anh báo 31/12/2026 19:38)**. Chưa rõ thay trước hay sau lúc build 1.6.0 (29/12 05:26). Nếu Drive trên Huawei báo lỗi đăng nhập thì 1.6.0 đang mang secret cũ, cần build lại; iPhone dùng mã khác nên không bị.
 
 **Chờ anh**
@@ -18,9 +18,9 @@ Cập nhật: 31/12/2026 20:17. **Đọc mục "Trạng thái hiện tại" trư
 3. Tuỳ anh: xoá 3 tag sót `readestpm-manga-test-10`, `-12`, `-13`.
 4. Android: đọc trực tiếp và xuất MP3 từ bản 1.5.0 tới nay chưa ghi kết quả. Anh dùng thấy ổn thì báo để đóng mục này.
 
-5. **Rà code 31/12/2026: 17 lỗi. Đã sửa L1 đến L9 trong code, chờ anh nói "build"**; L10 đến L17 chưa sửa, chờ anh chọn (danh sách ngay dưới).
+5. **Rà code 31/12/2026: 17 lỗi. Đã sửa L1 đến L16 trong code, chờ anh nói "build"**; L17 chờ anh quyết: kệ "Bìa lớn" có cần hiện sách nói không.
 
-**Danh sách lỗi (L1 đến L9 đã sửa 31/12/2026 20:17, chưa build; L10 đến L17 chưa sửa)**
+**Danh sách lỗi (L1 đến L9 sửa 31/12/2026 20:17, L10 đến L16 sửa 31/12/2026 20:36, chưa build; L17 chưa sửa)**
 
 Cách đã sửa L1 đến L9, mỗi lỗi có test hỏng trước khi sửa:
 - L1 `selectAt`: chỉ mở ô chọn khi chỗ chạm chứa ô đó, là mũi tên (svg, không nằm trong nút) hay nhãn `label` của nó.
@@ -33,7 +33,18 @@ Cách đã sửa L1 đến L9, mỗi lỗi có test hỏng trước khi sửa:
 - L8 `exportedTo` trong `exportQueue.ts`: tính theo việc còn trong hàng chờ; `pmExportedTo` chỉ ghi khi gỡ một việc đã xong. Việc bị lỗi mà còn nằm trong hàng chờ vẫn được tính, vì hàng chờ chạy lại nó trước. Số đã ghi sai từ bản cũ thì không tự sửa được, anh chọn khoảng chương bằng tay.
 - L9 `StorageSources.isBusy`: tệp đang tải (kể cả bản cập nhật .apk) không hiện ra và không bị xoá.
 
-Khi build xong, thử trên máy: L1 (trang Giọng đọc, Xuất MP3), L3/L4/L6 (kho Drive giữa hai máy), L7, L8, L9.
+Cách đã sửa L10 đến L16:
+- L10 Drive từ chối xoá thì báo mã `notOurs`: "Tệp này anh tự bỏ vào nên app chỉ đọc được. Hãy xoá nó trong Google Drive". App vẫn không xoá được tệp đó (quyền Google).
+- L11 `sendTo`: tệp cũ không ghi được thì bản mới mang tên riêng "Tên (2).epub" và app báo tệp cũ còn đó. Trước đây hai tệp trùng tên nên mỗi lần gửi lại đẻ thêm một tệp.
+- L12 `save_audio_to_music`: có tệp của app cùng tên, cùng thư mục thì ghi đè. Tệp có từ trước khi cài lại app thì không ghi đè được, vẫn ra "(1)".
+- L13 `Queue.asked`: `begin` gọi đúng lúc hàng chờ đang kết thúc thì chạy tiếp một vòng. Việc bị lỗi không tự chạy lại.
+- L14 `RenameOrCopy.kt` để `copying.tmp` trong thư mục tạm cho tới khi chép đủ; `patch_half_copies` bỏ qua chương, CBZ chép dở, `dropHalfCopy` và `dropHalfPages` xoá bản dở để chép lại từ thư mục tạm. Chương chép dở từ bản cũ (1.6.0 trở về trước) không có dấu này nên không nhận ra được: xoá rồi tải lại.
+- L15 hộp tải truyện: bước cuối hỏng thì hiện "Bỏ" và "Thử lại" thay cho "Tạm dừng" và "Chạy nền".
+- L16 `NovelBar` ghi "Đang chờ".
+
+Kiểm tra L10 đến L16: test mới hỏng với code cũ, đạt với code mới (L10, L11, L13, L15, L16). L14: biên dịch `RenameOrCopy.kt` với tệp giả lập mọi lần đổi tên đều hỏng, tắt ở từng bước chép, luôn phục hồi đủ. L12: chỉ biên dịch được với thư viện Android, chưa chạy. Chưa biên dịch cả app Android; `src/export_queue.rs` không đổi; chưa thử trên máy thật.
+
+Khi build xong, thử trên máy: L1 (trang Giọng đọc, Xuất MP3), L3/L4/L6 (kho Drive giữa hai máy), L7, L8, L9; L10/L11 (xoá và gửi lại một tệp anh tự bỏ vào Drive), L12 (xuất lại một chương đã xuất trên Huawei), L14 (tải một chương truyện tranh trên Huawei, đọc bình thường).
 
 
 Đã dựng lại được bằng bài kiểm tra:

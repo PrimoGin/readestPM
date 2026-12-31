@@ -153,8 +153,9 @@ vi.mock('@/services/tts/TTSSessionManager', () => ({
 
 import { useLibraryStore } from '@/store/libraryStore';
 import { forgetPlace, saveNas } from '@/pm/bookStore/accounts';
-import { cleanAddress, tryNas } from '@/pm/bookStore/nas';
+import { cleanAddress, NasPlace, tryNas } from '@/pm/bookStore/nas';
 import { parseNote } from '@/pm/bookStore/note';
+import { StoreError } from '@/pm/bookStore/place';
 import { useBookStore } from '@/pm/bookStore/storeState';
 import {
   autoSendable,
@@ -294,6 +295,27 @@ beforeEach(async () => {
     .getState()
     .change({ rememberPlace: true, auto: false, wifiOnly: false, keptOut: [] });
   await saveNas(ACCOUNT);
+});
+
+describe('a file in the store that the app may not change', () => {
+  it('stays, and the new one goes beside it under its own name', async () => {
+    const phone = new Phone(false);
+    const old = phone.own('h1', 'Kiều');
+    await phone.use((env) => sendBook(env, old, ['nas']));
+    phone.library = [];
+    const longer = phone.own('h2', 'Kiều');
+    const refuse = vi
+      .spyOn(NasPlace.prototype, 'upload')
+      .mockRejectedValueOnce(new StoreError('notOurs', '403'));
+    expect(await phone.use((env) => sendBook(env, longer, ['nas']))).toBe('Kiều.epub');
+    const books = () => onNas().filter((path) => path.endsWith('.epub'));
+    expect(books()).toEqual(['/readestPM/Kiều.epub', '/readestPM/Kiều (2).epub']);
+    // Sent again it is known as the one with the new name.
+    refuse.mockClear();
+    expect(await phone.use((env) => sendBook(env, longer, ['nas']))).toBeNull();
+    expect(refuse).not.toHaveBeenCalled();
+    refuse.mockRestore();
+  });
 });
 
 describe('connecting a NAS', () => {

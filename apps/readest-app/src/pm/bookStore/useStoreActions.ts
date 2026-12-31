@@ -29,6 +29,11 @@ export const storeErrorText = (_: Translate, id: PlaceId, error: unknown): strin
       return _('{{place}} asks to sign in again, in Store Settings.', { place });
     case 'missing':
       return _('The file is no longer there.');
+    case 'notOurs':
+      return _(
+        'You put this file there yourself, so the app may only read it. Delete it in {{place}}.',
+        { place },
+      );
     case 'refused':
       return _('{{place}} does not allow this. Check the rights and the free space.', { place });
     default:
@@ -41,8 +46,11 @@ export const useStoreActions = () => {
   const _ = useTranslation();
   const env = useStoreEnv();
   return useMemo(() => {
-    const say = (type: 'success' | 'error', message: string) =>
-      eventDispatcher.dispatch('toast', { type, message, timeout: type === 'error' ? 6000 : 2500 });
+    const say = (
+      type: 'success' | 'error',
+      message: string,
+      timeout = type === 'error' ? 6000 : 2500,
+    ) => eventDispatcher.dispatch('toast', { type, message, timeout });
     const question = _('You are on mobile data. Go on all the same?');
     return {
       send: async (book: Book, ids: PlaceId[]) => {
@@ -50,11 +58,17 @@ export const useStoreActions = () => {
         // One at a time, to say which place failed.
         for (const id of ids) {
           try {
-            await sendBook(env, book, [id]);
-            say(
-              'success',
-              _('“{{title}}” is in {{place}}', { title: book.title, place: placeName(_, id) }),
-            );
+            const left = await sendBook(env, book, [id]);
+            const place = placeName(_, id);
+            const sent = _('“{{title}}” is in {{place}}', { title: book.title, place });
+            if (!left) say('success', sent);
+            else {
+              const older = _(
+                'The older file “{{file}}” stays beside it: you put it there yourself, so only you can delete it, in {{place}}.',
+                { file: left, place },
+              );
+              say('success', `${sent}. ${older}`, 8000);
+            }
           } catch (error) {
             say('error', `${book.title}: ${storeErrorText(_, id, error)}`);
           }

@@ -267,6 +267,22 @@ def patch_downloader(root: Path) -> None:
         "\\2DiskUtil.createNoMediaFile(savedDir, context)\n",
         "the chapter folder rename in downloadChapter",
     )
+    # The app was closed while one of those copies was being made: what is
+    # there of it is not a downloaded chapter or page.
+    text = sub_once(
+        text,
+        r'(\n([ \t]*))(if \(mangaDir\.findFile\("\$chapterDirname\.cbz"\) != null \|\| )',
+        '\\1mangaDir.dropHalfCopy(chapterDirname)\n'
+        '\\2mangaDir.dropHalfCopy("$chapterDirname.cbz")\n'
+        '\\2\\3',
+        "the already-downloaded check in downloadChapter",
+    )
+    text = sub_once(
+        text,
+        r'(\n([ \t]*)val tmpDir = mangaDir\.createDirectory\(chapterDirname \+ TMP_DIR_SUFFIX\)!!\n)',
+        "\\1\\2tmpDir.dropHalfPages()\n",
+        "the temporary folder in downloadChapter",
+    )
     # Mihon marks an incomplete chapter as failed without a word; say so.
     text = sub_once(
         text,
@@ -285,6 +301,42 @@ def patch_downloader(root: Path) -> None:
         "\\2    )\n"
         "\\2    return\n",
         "the incomplete-chapter check in downloadChapter",
+    )
+    path.write_text(text)
+
+
+def patch_half_copies(root: Path) -> None:
+    # A chapter whose copy was cut off (RenameOrCopy.kt) is not downloaded:
+    # not in the list of chapters, for the reader, nor when it is queued again.
+    folder = root / "app/src/main/java/eu/kanade/tachiyomi/data/download"
+    path = folder / "DownloadCache.kt"
+    text = path.read_text()
+    text = sub_once(
+        text,
+        r'(\n([ \t]*))val chapterDirs = mangaDir\.dir\?\.listFiles\(\)\.orEmpty\(\)\n'
+        r'(\s*\.mapNotNull \{\n\s*when \{\n([ \t]*)// Ignore incomplete downloads\n[^\n]*\n)',
+        "\\1val found = mangaDir.dir?.listFiles().orEmpty().toList()\n"
+        "\\2val halfCopies = mangaDir.dir?.halfCopies(found).orEmpty()\n"
+        "\\2val chapterDirs = found\n"
+        "\\3\\4it.name in halfCopies -> null\n",
+        "the scan in DownloadCache.renewCache",
+    )
+    path.write_text(text)
+
+    path = folder / "DownloadProvider.kt"
+    text = path.read_text()
+    text = sub_once(
+        text,
+        r'\.mapNotNull \{ mangaDir\?\.findFile\(it\) \}',
+        ".mapNotNull { name -> mangaDir?.findFile(name)?.takeUnless { mangaDir.isHalfCopy(name) } }",
+        "the lookup in findChapterDir",
+    )
+    text = sub_once(
+        text,
+        r'(\n([ \t]*))findChapterDirs\(chapters, mangaDir\)\.keys\n',
+        "\\1val halfCopies = mangaDir.halfCopies(mangaDir.listFiles().orEmpty().toList())\n"
+        "\\2findChapterDirs(chapters, mangaDir).filterValues { it.name !in halfCopies }.keys\n",
+        "findDownloadedChapterIds",
     )
     path.write_text(text)
 
@@ -619,6 +671,7 @@ def main() -> None:
     patch_main_activity(root)
     patch_library_toolbar(root)
     patch_downloader(root)
+    patch_half_copies(root)
     patch_theme(root)
     patch_vi_strings(root)
     patch_about(root, sys.argv[2])

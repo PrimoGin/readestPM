@@ -1026,6 +1026,29 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
         }
     }
 
+    // The app's own file of this name under Music/<folder>/, opened to be written
+    // over: a new one beside it would become "name (1).mp3". Null when there is
+    // none, or when it is from before the app was reinstalled.
+    @android.annotation.TargetApi(Build.VERSION_CODES.Q)
+    private fun openSavedAudio(name: String, folder: String): Pair<Uri, java.io.OutputStream>? {
+        val resolver = activity.contentResolver
+        val base = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        return try {
+            val id = resolver.query(
+                base,
+                arrayOf(MediaStore.Audio.Media._ID),
+                "${MediaStore.Audio.Media.DISPLAY_NAME} = ? AND ${MediaStore.Audio.Media.RELATIVE_PATH} = ?",
+                arrayOf(name, "${Environment.DIRECTORY_MUSIC}/${folder.trim('/')}/"),
+                null,
+            )?.use { if (it.moveToFirst()) it.getLong(0) else null } ?: return null
+            val uri = android.content.ContentUris.withAppendedId(base, id)
+            resolver.openOutputStream(uri, "wt")?.let { uri to it }
+        } catch (e: Exception) {
+            Log.w("NativeBridge", "Could not write over $name", e)
+            null
+        }
+    }
+
     @Command
     fun save_audio_to_music(invoke: Invoke) {
         val args = invoke.parseArgs(SaveAudioToMusicRequestArgs::class.java)
@@ -1045,17 +1068,20 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
                             )
                             put(MediaStore.Audio.Media.IS_PENDING, 1)
                         }
-                        val itemUri = resolver.insert(
+                        val saved = openSavedAudio(args.fileName, args.folder)
+                        val itemUri = saved?.first ?: resolver.insert(
                             MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
                             values
                         ) ?: throw IOException("MediaStore rejected ${args.fileName}")
                         try {
-                            val output = resolver.openOutputStream(itemUri)
+                            val output = saved?.second ?: resolver.openOutputStream(itemUri)
                                 ?: throw IOException("Failed to open output stream")
                             output.use { out -> srcFile.inputStream().use { it.copyTo(out) } }
-                            values.clear()
-                            values.put(MediaStore.Audio.Media.IS_PENDING, 0)
-                            resolver.update(itemUri, values, null, null)
+                            if (saved == null) {
+                                values.clear()
+                                values.put(MediaStore.Audio.Media.IS_PENDING, 0)
+                                resolver.update(itemUri, values, null, null)
+                            }
                         } catch (e: Exception) {
                             resolver.delete(itemUri, null, null)
                             throw e
