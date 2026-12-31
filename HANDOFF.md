@@ -1,6 +1,6 @@
 # HANDOFF: readestPM 1.6.0 (Android chính thức), iPhone đang thử
 
-Cập nhật: 31/12/2026 19:39. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
+Cập nhật: 31/12/2026 19:57. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
 
 ## Trạng thái hiện tại (31/12/2026)
 
@@ -17,6 +17,33 @@ Cập nhật: 31/12/2026 19:39. **Đọc mục "Trạng thái hiện tại" trư
 2. Thử kho sách trên NAS (cả hai máy; iPhone hỏi quyền mạng nội bộ thì cho phép).
 3. Tuỳ anh: xoá 3 tag sót `readestpm-manga-test-10`, `-12`, `-13`.
 4. Android: đọc trực tiếp và xuất MP3 từ bản 1.5.0 tới nay chưa ghi kết quả. Anh dùng thấy ổn thì báo để đóng mục này.
+
+5. **Rà code 31/12/2026 19:57: 17 lỗi, chưa sửa lỗi nào, chờ anh chọn số** (danh sách ngay dưới).
+
+**Danh sách lỗi (rà code, chưa sửa)**
+
+Đã dựng lại được bằng bài kiểm tra tạm (đã xoá, khi sửa thì viết lại thành test thật):
+- L1. `ThemedPickers.selectAt`: bảng chọn hay hộp hỏi nằm đè lên một ô chọn thì chạm vào lựa chọn/nút OK lại mở ô chọn phía sau. Chạm chữ "Giọng đọc" cạnh ô chọn sách cũng mở bảng chọn.
+- L2. `fetchNovelToc`: một trang giữa của mục lục bị web chặn mà vẫn trả 200 thì danh sách bị cắt âm thầm (thử 500 chương, còn 150).
+- L3. Kho sách, bật tự đưa lên: sách vừa lấy khỏi kho lại nằm trong diện tự gửi (`autoSendable`).
+- L4. `refreshNotes`: ghi chỗ đọc vào máy hỏng một lần, hoặc bật "nhớ chỗ đọc" sau, thì ghi chú đó không được lấy lại cho tới khi nó đổi.
+- L5. `refreshNotes` thay cả chỉ mục bằng bản chụp cũ: mục ghi vào giữa chừng bị mất.
+- L6. `sendTo`: gửi bản truyện nhiều chương hơn thì xoá ghi chú cũ mà không gộp chỗ đọc, dấu trang của máy kia.
+
+Mới thấy khi đọc code, chưa dựng lại:
+- L7. `AudiobooksDialog.addToLibrary`: archive.org thiếu độ dài một tệp thì bấm chương N không phát từ chương N.
+- L8. `ExportPanel`: `pmExportedTo` ghi lúc vào hàng chờ; xoá việc hay việc hỏng thì "10 chương tiếp" vẫn bỏ qua các chương đó.
+- L9. Trang bộ nhớ: "Tệp tạm" (tích sẵn) xoá cả tệp đang tải dở (`pm-audio`, `pm-store-*`).
+- L10. Drive: xoá tệp anh tự bỏ vào có lẽ luôn bị từ chối (chỉ có quyền `drive.file` và `drive.readonly`), câu báo lỗi lại nói sai nguyên nhân.
+- L11. Drive: gửi bản mới của tệp anh tự bỏ vào thì tạo tệp thứ hai, tệp cũ còn nguyên.
+- L12. Android: xuất lại chương đã xuất thì ra "tên (1).mp3"; iPhone thì ghi đè.
+- L13. `queue.rs`: thêm việc đúng lúc hàng chờ vừa xong thì việc có thể không chạy.
+- L14. `RenameOrCopy.copyFolderTo` (truyện tranh): app bị tắt giữa lúc chép thì chương chép dở trông như đã tải xong.
+- L15. Hộp tải truyện web: bước xem lại hỏng thì kẹt ở màn "đang tải".
+- L16. `NovelBar` ghi "Đang tải" cả khi việc mới chỉ chờ.
+- L17. Kiểu kệ "Bìa lớn" không hiện sách nói (có thể là cố ý).
+
+Kiểm tra đã chạy: vitest cả bộ 19.512 đạt, 24 hỏng do máy này dùng Node 22, chạy lại các tệp đó bằng Node 24 thì đạt hết; `vieneu-tts` 54 và `page-queue` 7 bài đạt; lint và định dạng đạt; `tsc` đạt (cần lấy submodule `tauri-plugin-turso` về trước, không thì hook `pre-push` chặn). Chưa chạy: clippy và test Rust của app chính. Kotlin, Swift chỉ đọc; không thử trên máy thật.
 
 **Để dành, chỉ làm khi anh nói**
 - Phông trên iPhone: không cần gấp (29/12 07:49), bật "Ghi đè phông chữ sách" là đủ. Có đợt build khác thì hỏi anh rồi sửa kèm, xem "Phông chữ sách trên iPhone".
