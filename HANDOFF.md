@@ -1,8 +1,39 @@
 # HANDOFF: readestPM 1.6.0 (Android chính thức), iPhone đang thử
 
+Cập nhật: 31/12/2026 19:20. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
+
+## Trạng thái hiện tại (31/12/2026)
+
+**Đang có**
+- **Android chính thức: 1.6.0** (`readestpm-v1.6.0-20`, commit 4b9b8fe, 29/12 05:55). Code giống bản thử #42 anh đã dùng trên Huawei.
+- **iPhone: bản thử 1.6.0-ios (13)** trên `test-ios` (run 52356308000, `test/ios` cc1ffd7).
+- Kho sách Google Drive chạy trên cả hai máy; chỗ đang đọc sang máy kia đúng cả hai chiều (anh thử 29/12 05:13).
+- Release còn: 1.6.0, 1.5.2, 1.5.1, `test`, `test-ios`, `voices-v1`. `build-apk.yml` tự dọn sau mỗi lần phát hành, giữ 3 bản Android mới nhất.
+- `dev` không có thay đổi code nào so với 1.6.0, chỉ khác tên nhánh trong workflow và file này.
+
+**Chờ anh**
+1. iPhone: thử xuất MP3 khi khoá máy vài phút.
+2. Thử kho sách trên NAS (cả hai máy; iPhone hỏi quyền mạng nội bộ thì cho phép).
+3. Chưa rõ anh đã thay client secret Desktop bị lộ trong ảnh chưa: tạo secret mới, cập nhật GitHub Secret `GOOGLE_DRIVE_SECRET`, tắt secret cũ. Tắt secret cũ thì bản 1.6.0 (nếu build bằng secret đó) không đăng nhập Drive được nữa, nên phải build lại.
+4. Tuỳ anh: xoá 3 tag sót `readestpm-manga-test-10`, `-12`, `-13`.
+
+**Để dành, chỉ làm khi anh nói**
+- Phông trên iPhone: không cần gấp (29/12 07:49), bật "Ghi đè phông chữ sách" là đủ. Có đợt build khác thì hỏi anh rồi sửa kèm, xem "Phông chữ sách trên iPhone".
+- Nút đăng nhập Google thẳng cho máy Android thường, app `.hap`, Dropbox.
+
+**Khi build lần tới**
+- Nhánh: `dev` (làm việc), `release` (phát hành), `test/android`, `test/ios`. Lần đầu trên nhánh Android mới sẽ lâu hơn vì chưa có bộ nhớ đệm.
+- Tăng `PM_VERSION` trong `build-apk.yml` (đang 1.6.0) và sửa `.github/readestpm-notes.md`.
+- Commit đầu nhánh `release` **không được** có `[skip ci]`, không thì GitHub không build.
+- iPhone: GitHub có lúc thiếu máy Mac ("not acquired by Runner"), chạy lại bằng `gh api -X POST repos/PrimoGin/readestPM/actions/runs/<id>/rerun`.
+
+## Chi tiết và nhật ký từ 22/12/2026 (Claude chat)
+
+<details><summary>Dòng trạng thái cũ, tới 31/12 19:12</summary>
+
 Cập nhật: 31/12/2026 19:12 (**đổi tên nhánh: `dev`, `release`, `test/android`, xem "Đổi tên nhánh"**; sửa phông: anh thấy không cần gấp, bật "Ghi đè phông chữ sách" là đủ (29/12), chỉ sửa kèm khi có đợt build khác; **kho Google Drive chạy được giữa iPhone và Huawei, chỗ đang đọc sang máy kia đúng cả hai chiều (anh báo 05:13)**; chưa thử: NAS, xuất MP3 khi khoá máy; **1.6.0 Android ĐÃ PHÁT HÀNH 29/12 05:55**: `readestpm-v1.6.0-20`, run 52398969151, commit 4b9b8fe (`feat/vieneu-turbo`), asset 961357732, 135.691.230 B, chứng chỉ trùng 1.5.2; bước dọn đã chạy thật: xoá 20 release cũ, còn 1.6.0, 1.5.2, 1.5.1, `test`, `test-ios`, `voices-v1`; có 1 lỗi phông chờ anh duyệt cách sửa, xem "Phông chữ sách trên iPhone"; **bản thử Android 1.6.0 có kho sách riêng (NAS, Google Drive) đã xong, anh đang thử; đăng nhập Google Drive bị kẹt, bản #41 vẫn chưa đăng nhập được trên Huawei; bản #42 đăng nhập bằng cách dán địa chỉ: **anh nối được Drive và tải sách về được (29/12 01:03)**; đưa lên và tắt mở lại app cũng đạt (01:04); NAS anh thử sau; iPhone: bản thử 1.6.0-ios (13) xong 29/12 03:17, run 52356308000 (GitHub thiếu máy Mac, chạy lại 5 lượt mới có), `test/ios` cc1ffd7, asset 960660403, 46.103.118 B, chờ anh thử**; **bản thử iOS 1.5.2-ios (12) đã xong, chờ anh thử**; Android 1.5.2 đã phát hành, anh thử đạt; rà toàn bộ code, xem mục "Rà code 23/12"). Trước đó: 22/12/2026 06:15 giờ Việt Nam (anh Sơn chuyển sang Claude chat thường; **đọc mục "Tiếp tục ở đây" ngay dưới trước**). Các lần chuyển trước: 19/12 sang Claude chat, 21/12 sang Claude Duet. File này viết để một phiên Claude mới, không có lịch sử trò chuyện, làm tiếp được. Các mục dưới là nhật ký theo ngày; anh Sơn dặn giữ nguyên, không rút gọn.
 
-## Tiếp tục ở đây (22/12/2026 06:15, chuyển sang Claude chat)
+</details>
 
 Tóm tắt trạng thái mới nhất. Chi tiết: mục "iOS" (ngay dưới bản tóm tắt cũ), "Bản tóm tắt cũ 21/12" (phần Android), "Bắt đầu ở đây" (quy tắc, cách build, việc còn mở).
 
@@ -11,7 +42,7 @@ Tóm tắt trạng thái mới nhất. Chi tiết: mục "iOS" (ngay dưới b�
 - **Chỉ build khi anh nói "build".** Bàn mọi câu hỏi với anh trước. Gom các sửa vào một lần build, vì build lâu và tốn.
 - Giữ gói `com.primogin.readest` và đúng khoá ký Android, để cài đè bản cũ.
 - Không commit file khoá (.jks, keystore, mật khẩu).
-- Không xoá release hay tag.
+- Không tự xoá release, tag hay nhánh (bước dọn trong `build-apk.yml` là anh đã duyệt).
 - Không thêm thứ anh không xin.
 - Cập nhật file này sau mỗi thay đổi.
 - `packages/foliate-js` có bản vá cục bộ: **không commit**.
@@ -41,10 +72,10 @@ Tóm tắt trạng thái mới nhất. Chi tiết: mục "iOS" (ngay dưới b�
   - **Cách dán địa chỉ: bản thử xong 29/12 00:20**, run 52344392819 (#42), `test/manga` 47f1e6e, asset 959870294, 135.691.226 B, build có nhận `GOOGLE_DRIVE_SECRET`; gói và chứng chỉ đã kiểm. Android đăng nhập bằng mã Google loại Desktop "readestPM Huawei" (`GOOGLE_PASTE_CLIENT_ID` trong `googleClient.ts`), trả về `http://127.0.0.1:47631`. App cho link, anh mở trong trình duyệt đã đăng nhập (máy nào cũng được), đồng ý, trang cuối không mở được, chép địa chỉ dán vào app (`driveSignIn.ts`, `SignInByAddress` trong `StoreSettings.tsx`; PKCE giữ trong app 1 giờ). **Anh đã thử link này trên Huawei 23:39: ra được `code=`.** iPhone vẫn dùng mã iOS, đăng nhập thẳng.
   - Client secret của mã Desktop: build lấy từ GitHub Secrets **`GOOGLE_DRIVE_SECRET`** (`build-apk.yml`, `test-manga.yml`), không có thì Android không nối được Drive. Secret đầu tiên đã lộ trong ảnh gửi ở chat: phải tạo secret mới rồi tắt cái cũ. Secret nằm trong APK (Google chấp nhận với loại này), không được ghi vào repo.
   - Hai mã cùng một project Google nên hai máy thấy tệp của nhau (`drive.file` tính theo project); **đã kiểm chứng 29/12 05:13**: iPhone đọc xong, Huawei mở ra đúng chương; Huawei đọc tiếp, iPhone hiện bảng hỏi nhảy tới.
-- **Phông chữ sách trên iPhone (29/12 05:00, chưa sửa, chờ anh duyệt):** đổi phông mà chữ trong sách không đổi; bật "Ghi đè phông chữ sách" thì đổi được (anh xác nhận 05:09). Nghi do `src/services/send/conversion/buildEpub.ts` (truyện tải từ web) ghi sẵn `body { font-family: -apple-system, … }`: iPhone luôn ra phông hệ thống. `src/utils/txt.ts` cũng ghi sẵn `'Arial', sans-serif`. Chưa biết cuốn đó có phải tải bằng app không. Đề nghị: (1) bỏ font-family của body trong hai chỗ đó; (2) lúc đọc, `transformStylesheet` bỏ đúng hai dãy này để sách đã tải cũng hết lỗi; (3) giữ nguyên phông của EPUB nhà xuất bản.
+- **Phông chữ sách trên iPhone (29/12 05:00, chưa sửa, anh thấy không cần gấp):** đổi phông mà chữ trong sách không đổi; bật "Ghi đè phông chữ sách" thì đổi được (anh xác nhận 05:09). Nghi do `src/services/send/conversion/buildEpub.ts` (truyện tải từ web) ghi sẵn `body { font-family: -apple-system, … }`: iPhone luôn ra phông hệ thống. `src/utils/txt.ts` cũng ghi sẵn `'Arial', sans-serif`. Chưa biết cuốn đó có phải tải bằng app không. Đề nghị: (1) bỏ font-family của body trong hai chỗ đó; (2) lúc đọc, `transformStylesheet` bỏ đúng hai dãy này để sách đã tải cũng hết lỗi; (3) giữ nguyên phông của EPUB nhà xuất bản.
 - Bản thử iOS 1.5.2-ios (12): tới 28/12 anh chưa báo kết quả xuất MP3 khi khoá máy.
 
-**Dọn release cũ (28/12 21:15, anh: "chỉ để lại 3 bản gần nhất và bản ios"):** `.github/scripts/clean-releases.sh` (không tham số: chỉ liệt kê; `--delete`: xoá). Giữ 3 bản `readestpm-v*` mới nhất, `test-ios`, `test`, và **`voices-v1` (app tải giọng từ đây, tuyệt đối không xoá)**; thẻ tag giữ nguyên. `build-apk.yml` tự chạy nó sau mỗi lần phát hành chính thức. 28/12 22:14 **anh đã đồng ý xoá 19 bản cũ** (`readestpm-v1.0-2` đến `v1.4.9-16`, 4 bản `mp3-v0.12.26-*`), đã kiểm không có gì phụ thuộc; nhưng phiên Claude chat không được phép xoá release (HTTP 403 "not permitted for this session type"), **chưa xoá bản nào**. Không tìm đường vòng: anh tự xoá trên GitHub, hoặc để bước dọn trong `build-apk.yml` làm khi phát hành 1.6.0. Còn xoá được nếu anh muốn: 5 nhánh cũ, 3 tag `readestpm-manga-test-10/12/13`.
+**Dọn release cũ (28/12 21:15, anh: "chỉ để lại 3 bản gần nhất và bản ios"):** `.github/scripts/clean-releases.sh` (không tham số: chỉ liệt kê; `--delete`: xoá). Giữ 3 bản `readestpm-v*` mới nhất, `test-ios`, `test`, và **`voices-v1` (app tải giọng từ đây, tuyệt đối không xoá)**; thẻ tag giữ nguyên. `build-apk.yml` tự chạy nó sau mỗi lần phát hành chính thức. 28/12 22:14 **anh đã đồng ý xoá 19 bản cũ** (`readestpm-v1.0-2` đến `v1.4.9-16`, 4 bản `mp3-v0.12.26-*`), đã kiểm không có gì phụ thuộc; nhưng phiên Claude chat không được phép xoá release (HTTP 403 "not permitted for this session type"), khi đó chưa xoá bản nào. **Đã xoá xong 29/12 05:55** bằng bước dọn trong `build-apk.yml` khi phát hành 1.6.0 (20 bản, thêm 1.5.0). Còn xoá được nếu anh muốn: 5 nhánh cũ, 3 tag `readestpm-manga-test-10/12/13`.
 
 **iOS, xuất MP3 khi khoá máy (23/12 13:30, anh báo: iPhone iOS 27 không chạy ngầm được; 13:34 anh nói "Ok build"):** **bản thử xong 23/12 14:43**: run 51269913360 (#12; lần đầu GitHub không cấp máy Mac `xcode-27` trong 15 phút nên chạy lại), `test/ios` 75015c0, asset 926569561, 46.008.753 B; app hiện "1.5.2-ios (12)"; bundle id, tên, chế độ nền audio, 3 bộ máy giọng đã kiểm trong ipa. **Chưa thử trên iPhone thật.**
 - Nguyên nhân (đọc code và tài liệu, chưa có log của máy anh): (1) `BGContinuedProcessingTask` bị iOS treo khi khoá máy (lỗi Apple nhận, diễn đàn thread 796138, còn người gặp ở 26.2 beta 3); (2) iOS dừng tác vụ khi tiến độ đứng khoảng 30 s (thread 805554), mà code cũ báo theo từng 1%; bị dừng thì code cũ hiểu là anh huỷ nên tạm dừng xuất.
@@ -194,7 +225,7 @@ Thứ tự anh thử: tải 1 chương → xem trong trình quản lý file → 
 - Máy làm việc của Claude không có Android SDK, nên Kotlin chỉ biên dịch trên CI.
 - `gh` chỉ dùng REST (GraphQL bị chặn).
 
-## iOS: đưa readestPM lên iPhone (nhật ký 21/12/2026; bản mới nhất trên `test-ios` build 21/12 17:16 UTC, anh chưa cài; tóm tắt ở "Tiếp tục ở đây")
+## iOS: đưa readestPM lên iPhone (nhật ký từ 21/12/2026; bản mới nhất: xem "Trạng thái hiện tại")
 
 Anh Sơn hỏi 21/12 09:48. Anh không có Mac (dùng Windows), có iPhone (chưa rõ đời máy và bản iOS; giọng offline chạy được nên ít nhất iPhone 11). Lúc đầu chỉ tìm hiểu; sau đó code và build theo các mục có giờ bên dưới. Anh chưa mua tài khoản Apple Developer, dùng Apple ID miễn phí.
 
@@ -328,7 +359,7 @@ Nguồn: developer.apple.com/support/enrollment (phí 99 USD/năm); developer.ap
 - **Giọng Việt offline:** dữ liệu giọng dùng chung với bản APK (cùng các file trong release `voices-v1`: `vieneu-v3-turbo-q8_0.gguf` 188 MB, `zerotts-q8_0.gguf` 216 MB, các file `nano-*.onnx`, `sea_g2p.bin` 63 MB…), không phải tạo bản khác. Phải build lại 3 bộ máy chạy (`libaudiocpp`, `libonnxruntime`, `libzerotts`, hiện là .so Android nằm trong APK) cho iOS và sửa phần nạp thư viện trong Rust (mục 1 ở trên). Apple ID miễn phí vẫn dùng được, chưa biết tốc độ trên iPhone.
 
 
-## Bắt đầu ở đây (19/12/2026)
+## Bắt đầu ở đây (quy tắc và cách build; viết 19/12, tên nhánh và release sửa 31/12/2026)
 
 ### Repo và các nhánh
 
@@ -347,12 +378,12 @@ Commit chỉ sửa tài liệu thêm `[skip ci]`.
 
 ### Các bản trên GitHub Releases
 
-- **Bản chính thức mới nhất: `readestpm-v1.4.9-16`** (`readestPM-arm64.apk`, khoảng 100 MB). Trình cập nhật trong app (`src/pm/appUpdate.ts`) chỉ nhận tag dạng `readestpm-v<bản>-<số build>`, bỏ qua bản nháp và pre-release.
-- **Bản thử manga: pre-release tag `test`** (`readestPM-manga-test-arm64.apk`, khoảng 134 MB). Mỗi lần build thử ghi đè release và tag này. Bản hiện có (18/12 22:42, từ `feat/manga` 247f831b2) có: màn chào chọn readestPM/readestPMG, nút chuyển qua lại, sửa http, sửa lưu chương trong 卓易通. Cùng gói, cùng khoá nên cài đè lên 1.4.9 được; lấy số build 16 nên app không đòi cập nhật ngược.
-- `voices-v1` (pre-release): kho giọng app tải về (`install.rs`, MIRROR). **Không xoá.**
-- Các bản chính thức 1.0 đến 1.4.8: giữ (repo công khai, lưu miễn phí; anh Sơn quyết 17/12).
-- `mp3-v0.12.26-2` đến `-5`: app "Readest MP3" đầu tiên, không gì dùng. Chờ anh quyết có xoá không.
-- 3 tag sót `readestpm-manga-test-10`, `-12`, `-13`: anh đã xoá release, tag còn. Nên xoá (tab Tags > ba chấm > Delete tag).
+- **Bản chính thức mới nhất: `readestpm-v1.6.0-20`** (`readestPM-arm64.apk`, 136 MB). Trình cập nhật trong app (`src/pm/appUpdate.ts`) chỉ nhận tag dạng `readestpm-v<bản>-<số build>`, bỏ qua bản nháp và pre-release.
+- **Bản thử Android: pre-release tag `test`** (`readestPM-manga-test-arm64.apk`). Mỗi lần build thử ghi đè release và tag này. Cùng gói, cùng khoá nên cài đè lên bản chính thức được.
+- **Bản thử iPhone: pre-release tag `test-ios`** (`readestPM-ios-test-unsigned.ipa`, chưa ký, anh cài bằng SideStore/Sideloadly).
+- `voices-v1` (pre-release): kho giọng app tải về (`install.rs`, MIRROR). **Tuyệt đối không xoá.**
+- Các bản cũ và `mp3-v0.12.26-*` đã dọn 29/12 theo ý anh; tag vẫn còn.
+- 3 tag sót `readestpm-manga-test-10`, `-12`, `-13`: xoá được (tab Tags > ba chấm > Delete tag).
 
 ### Quy tắc làm việc với anh Sơn (bắt buộc)
 
