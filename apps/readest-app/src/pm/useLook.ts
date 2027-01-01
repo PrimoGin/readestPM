@@ -3,6 +3,7 @@ import { useEnv } from '@/context/EnvContext';
 import { useThemeStore } from '@/store/themeStore';
 import { setAppIcon } from '@/utils/bridge';
 import { type Bird, BIRD_SETS, shadesOf, themeNameOf } from './birds';
+import { PAPER_SHADES, paperTheme } from './paper';
 import { isNight, type Look, useLookStore } from './lookStore';
 
 const ICONS: Record<Bird, string> = {
@@ -28,19 +29,20 @@ export const useLook = () => {
   const { appService } = useEnv();
   const look = useLookStore((state) => state.look);
   const isDarkMode = useThemeStore((state) => state.isDarkMode);
-  const { bird, ground, accent, textSize } = look;
+  const { bird, ground, accent, textSize, eink, paper } = look;
 
   useEffect(() => {
     const apply = () => {
       const { libraryThemeMode, libraryThemeColor, setScopedThemeMode, setScopedThemeColor } =
         useThemeStore.getState();
-      const color = themeNameOf(bird, ground);
+      const worn = eink ? paperTheme(paper) : null;
+      const color = worn?.color ?? themeNameOf(bird, ground);
       if (libraryThemeColor !== color) setScopedThemeColor('library', color);
-      const mode = themeModeOf(look);
+      const mode = worn?.mode ?? themeModeOf(look);
       if (libraryThemeMode !== mode) setScopedThemeMode('library', mode);
     };
     apply();
-    if (look.night !== 'hours') return;
+    if (eink || look.night !== 'hours') return;
     const timer = setInterval(apply, CHECK_MS);
     // The timer sleeps with the app.
     document.addEventListener('visibilitychange', apply);
@@ -48,11 +50,24 @@ export const useLook = () => {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', apply);
     };
-  }, [look, bird, ground]);
+  }, [look, bird, ground, eink, paper]);
 
   useEffect(() => {
-    const shades = shadesOf(bird, ground, isDarkMode);
-    const set = BIRD_SETS[bird];
+    const shades = eink ? PAPER_SHADES[paper] : shadesOf(bird, ground, isDarkMode);
+    const main = shades.accents[accent] ?? shades.accents[0];
+    const set = eink
+      ? {
+          fill: paper === 'dark' ? shades.control : main,
+          panel: shades.control,
+          onPanel: shades.ink,
+          warm: shades.ink,
+          male: shades.control,
+          female: shades.track,
+        }
+      : {
+          ...BIRD_SETS[bird],
+          fill: BIRD_SETS[bird].light.accents[accent] ?? BIRD_SETS[bird].light.accents[0],
+        };
     const root = document.documentElement;
     const values: Record<string, string> = {
       '--pm-surface': shades.surface,
@@ -61,16 +76,16 @@ export const useLook = () => {
       '--pm-soft': shades.softInk,
       '--pm-faint': shades.faintInk,
       '--pm-line': shades.line,
-      '--pm-accent': shades.accents[accent] ?? shades.accents[0],
+      '--pm-accent': main,
       '--pm-on-accent': shades.onAccent,
       // Under white text, so never a light one.
-      '--pm-fill': set.light.accents[accent] ?? set.light.accents[0],
+      '--pm-fill': set.fill,
       '--pm-panel': set.panel,
       '--pm-on-panel': set.onPanel,
       '--pm-warm': set.warm,
       '--pm-male': set.male,
       '--pm-female': set.female,
-      '--color-primary': shades.accents[accent] ?? shades.accents[0],
+      '--color-primary': main,
       '--color-primary-content': shades.onAccent,
     };
     for (const [name, value] of Object.entries(values)) root.style.setProperty(name, value);
@@ -79,7 +94,7 @@ export const useLook = () => {
       for (const name of Object.keys(values)) root.style.removeProperty(name);
       delete root.dataset['pmText'];
     };
-  }, [bird, ground, accent, textSize, isDarkMode]);
+  }, [bird, ground, accent, textSize, isDarkMode, eink, paper]);
 
   const icon = iconBirdOf(look);
   useEffect(() => {

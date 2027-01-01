@@ -1154,7 +1154,8 @@
     border-color: color-mix(in oklab, var(--color-base-content) 75%, transparent) !important;
   }
 
-  [data-eink='true'] button,
+  /* readestPM's own buttons have their colors in pairs (pm.css). */
+  [data-eink='true'] button:where(:not(.pm *)),
   [data-eink='true'] .btn {
     color: var(--color-base-content) !important;
   }

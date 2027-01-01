@@ -601,3 +601,101 @@ html[data-pm-text='large'] {
 .pm-own-pickers select {
   pointer-events: none;
 }
+
+/* The e-ink paper (paper.ts, paperLook.ts), on the library and, if wanted, the
+   reading screen: no color, no shadow, no sliding. Lines stand in for shades. */
+[data-theme^='paper-'] {
+  --color-info: var(--color-base-content);
+  --color-info-content: var(--color-base-100);
+  --color-success: var(--color-base-content);
+  --color-success-content: var(--color-base-100);
+  --color-warning: var(--color-base-content);
+  --color-warning-content: var(--color-base-100);
+  --color-error: var(--color-base-content);
+  --color-error-content: var(--color-base-100);
+  --pm-heart: var(--color-base-content);
+}
+[data-theme^='paper-'] .pm {
+  --ok: var(--ink);
+}
+[data-theme^='paper-'] .pm,
+[data-theme^='paper-'] .pm * {
+  transition: none;
+}
+[data-theme^='paper-'] :is([class*='text-red'], [class*='text-blue'], [class*='text-green']) {
+  color: var(--color-base-content);
+}
+[data-theme^='paper-'] [class*='fill-red'] {
+  fill: currentColor;
+}
+[data-theme^='paper-'] [class*='shadow-'] {
+  box-shadow: none;
+}
+[data-theme^='paper-'] :is(.modal-box, .menu-container, .popup-container) {
+  border: 1px solid var(--color-base-content);
+}
+[data-theme^='paper-'] img,
+[data-theme^='paper-'] .pm-plain-cover,
+[data-theme^='paper-'] foliate-view {
+  /* The sepia is the paper's own faint warmth, which plain gray would lose. */
+  filter: grayscale(1) sepia(0.08) brightness(0.985);
+}
+/* In dots, where the filter was put in place. */
+[data-pm-dots] :is(.pm, .bookitem-main, .groupitem-main) img {
+  filter: url(#pm-eink);
+}
+[data-theme^='paper-'] :is(.pm-card, .pm-panel) {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+[data-theme^='paper-'] .pm-big.is-running {
+  background: var(--soft);
+  color: var(--page);
+}
+[data-theme^='paper-'] .pm-tag,
+[data-theme^='paper-'] .pm-model[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--page);
+}
+[data-theme^='paper-'] .pm-face {
+  color: var(--ink);
+}
+[data-theme^='paper-'] .pm-switch i {
+  background: var(--page);
+  box-shadow: none;
+}
+[data-theme^='paper-'] .pm .u416-th {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+[data-theme^='paper-'] .pm-fade {
+  height: 62px;
+  background: var(--page);
+}
+[data-theme^='paper-'] .pm-tabs-bar {
+  box-shadow: none;
+  outline: 1px solid var(--ink);
+}
+[data-theme^='paper-'] .pm-tabs-bar i {
+  mask: none;
+}
+[data-theme^='paper-'] .pm-tabs-bubble {
+  box-shadow: 0 0 0 5px var(--page);
+}
+[data-theme^='paper-'] .pm-wood [data-shelf-layout='grid'] {
+  background-image: linear-gradient(var(--color-base-content), var(--color-base-content));
+  background-size: calc(100% - 1.5rem) 6px;
+}
+[data-pm-grain]::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  background: var(--pm-grain) 0 0 / 80px 80px;
+  pointer-events: none;
+}
+.pm-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  background: var(--color-base-content);
+  pointer-events: none;
+}

@@ -11,6 +11,7 @@ import { BOOK_IDS_SEPARATOR, MAX_ZOOM_LEVEL, MIN_ZOOM_LEVEL } from '@/services/c
 import { BookConfig, PageInfo, ViewSettings } from '@/types/book';
 import { FoliateView, wrappedFoliateView } from '@/types/view';
 import { Insets } from '@/types/misc';
+import { flashPage } from '@/pm/paperLook';
 import { useEnv } from '@/context/EnvContext';
 import { useThemeStore } from '@/store/themeStore';
 import { useReaderStore } from '@/store/readerStore';
@@ -948,6 +949,7 @@ const FoliateViewer: React.FC<{
 
   const docRelocateHandler = (event: Event) => {
     const detail = (event as CustomEvent).detail;
+    if (!isWipeAhead()) flashPage(detail.reason);
     if (detail.reason !== 'scroll' && detail.reason !== 'page') return;
 
     // First user-initiated navigation after a deep-link landing — promote

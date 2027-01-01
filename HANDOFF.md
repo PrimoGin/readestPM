@@ -1,8 +1,8 @@
 # HANDOFF: readestPM 1.6.0 (Android chính thức), iPhone đang thử
 
-Cập nhật: 01/01/2027 19:24. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
+Cập nhật: 01/01/2027 19:57. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
 
-## Trạng thái hiện tại (31/12/2026)
+## Trạng thái hiện tại (01/01/2027)
 
 **Đang có**
 - **Android chính thức: 1.6.0** (`readestpm-v1.6.0-20`, commit 4b9b8fe, 29/12 05:55). Code giống bản thử #42 anh đã dùng trên Huawei.
@@ -20,8 +20,14 @@ Cập nhật: 01/01/2027 19:24. **Đọc mục "Trạng thái hiện tại" trư
 
 5. **Rà code 31/12/2026: 17 lỗi. Đã sửa L1 đến L16, có trong bản thử Android #43 và iPhone (14), chờ anh thử**; L17 chờ anh quyết: kệ "Bìa lớn" có cần hiện sách nói không.
 
-6. **Bộ màu "Giấy điện tử (e-ink)" (01/01/2027 19:24): mới phác thảo, chưa sửa code, chờ anh duyệt.** Anh hỏi có mô phỏng màn e-ink trong mục màu được không. Đã thử trên app thật chạy trong trình duyệt (chèn CSS, không đổi repo): được. Cách làm: thêm một bộ màu cạnh ba con chim trong Giao diện; nền giấy Sáng #ECEBE6 / Xám #DDDCD6 / Tối, mực #242424, không bóng, không chuyển động; bìa và hình qua bộ lọc SVG 16 mức xám có chấm; hạt giấy là một lớp phủ mờ; tuỳ chọn dùng cả ở trang đọc và nháy khi lật trang. Chưa biết: độ mượt khi cuộn trên máy thật, bộ lọc chấm trên WebKit của iPhone (nếu không chạy thì dùng xám thường). Phần truyện tranh (Mihon) không đổi theo.
-   - Thấy thêm khi thử: với `data-eink='true'` (công tắc "Chế độ E-Ink" của Readest), nút "Nghe" thành chữ đen trên nền xanh, dấu + ở ô tìm kiếm bị tô đen. Sửa kèm nếu làm bộ màu này.
+6. **Bộ màu "Giấy điện tử (e-ink)": anh duyệt, đã viết xong trong code (01/01/2027 19:57), CHƯA build**, chờ gom với lỗi anh thử ra từ bản Android #43 và iPhone (14). Chưa chạy trên máy thật, mới xem trong trình duyệt.
+   - Chỗ chọn: Cài đặt → Giao diện, ô dưới ba con chim. Bấm một con chim là tắt. Lúc bật thì ẩn Nền, Nền tối, Màu nhấn (không có tác dụng). Mặc định: nền Xám, có hạt giấy, dùng cả khi đọc, không nháy.
+   - `src/pm/paper.ts`: màu ba nền và tên chủ đề `paper-light`, `paper-gray` (nền Tối là mặt tối của cả hai). `src/pm/paperLook.ts`: mặc/cởi; chủ đề trang đọc của anh được cất ở `look.readerBefore` và trả lại khi tắt; chọn màu khác lúc đang đọc thì trang sách thôi dùng nền giấy. CSS ở cuối `pm.css`.
+   - Bìa và hình: bộ lọc SVG 16 mức xám có chấm (Android); **iPhone dùng xám thường**, vì chưa thử được bộ lọc này trên WebKit. Trang sách: xám thường.
+   - Nháy khi lật trang: 90 ms, nhiều nhất 2 lần mỗi giây (nháy nhanh hơn có thể gây co giật), tắt khi máy bật giảm chuyển động.
+   - Không đổi theo: màn chào lúc mở app, phần truyện tranh (Mihon), icon.
+   - Sửa kèm: công tắc "Chế độ E-Ink" có sẵn của Readest không còn làm chữ "Nghe" đen trên nền xanh và dấu + bị tô đen.
+   - Cần thử trên máy: ba nền, cuộn tủ sách nhiều bìa có mượt không, lật trang, tắt đi thì màu trang đọc cũ trở lại.
 
 **Danh sách lỗi (L1 đến L9 sửa 31/12/2026 20:17, L10 đến L16 sửa 31/12/2026 20:36, đã có trong bản thử Android #43 và iPhone (14); L17 chưa sửa)**
 

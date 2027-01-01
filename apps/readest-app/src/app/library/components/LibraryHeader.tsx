@@ -307,7 +307,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
                   className={clsx(
                     'exclude-title-bar-mousedown dropdown-bottom dropdown-center cursor-pointer',
                   )}
-                  buttonClassName='btn btn-ghost touch-target bg-base-content/10! text-base-content flex h-7 min-h-7 w-7 items-center justify-center rounded-full p-0 sm:h-6 sm:min-h-6 sm:w-6'
+                  buttonClassName='btn btn-ghost touch-target not-eink:bg-base-content/10! text-base-content flex h-7 min-h-7 w-7 items-center justify-center rounded-full p-0 sm:h-6 sm:min-h-6 sm:w-6'
                   toggleButton={<PiPlus role='none' className='h-4 w-4' />}
                 >
                   <ImportMenu

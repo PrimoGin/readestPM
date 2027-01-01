@@ -1,5 +1,6 @@
 import tinycolor from 'tinycolor2';
-import { BIRDS, type Ground, shadesOf, themeNameOf } from '../pm/birds';
+import { BIRDS, type Ground, type Shades, shadesOf, themeNameOf } from '../pm/birds';
+import { PAPER_SHADES, PAPER_THEMES } from '../pm/paper';
 
 export type BaseColor = {
   bg: string;
@@ -150,6 +151,17 @@ export const customThemeToTheme = ({ name, label, colors }: CustomTheme): Theme 
 
 const _ = (stubKey: string) => stubKey;
 
+const paletteOf = ({ page, ink, accents, ...shades }: Shades, dark: boolean): Palette => ({
+  ...(dark ? generateDarkPalette : generateLightPalette)({
+    bg: page,
+    fg: ink,
+    primary: accents[0],
+  }),
+  'base-200': shades.control,
+  'base-300': shades.track,
+  'neutral-content': shades.softInk,
+});
+
 export const themes = [
   {
     name: 'default',
@@ -241,16 +253,7 @@ export const themes = [
   },
   ...BIRDS.flatMap((bird) =>
     (['color', 'white'] as Ground[]).map((ground) => {
-      const palette = (dark: boolean) => {
-        const { page, ink, accents, ...shades } = shadesOf(bird, ground, dark);
-        const generate = dark ? generateDarkPalette : generateLightPalette;
-        return {
-          ...generate({ bg: page, fg: ink, primary: accents[0] }),
-          'base-200': shades.control,
-          'base-300': shades.track,
-          'neutral-content': shades.softInk,
-        };
-      };
+      const palette = (dark: boolean) => paletteOf(shadesOf(bird, ground, dark), dark);
       const name = { bunting: _('Bunting'), kingfisher: _('Kingfisher'), swallow: _('Swallow') };
       return {
         name: themeNameOf(bird, ground),
@@ -261,6 +264,15 @@ export const themes = [
       };
     }),
   ),
+  ...PAPER_THEMES.map((name) => ({
+    name,
+    label: _('E-Ink Paper'),
+    colors: {
+      light: paletteOf(PAPER_SHADES[name === 'paper-light' ? 'light' : 'gray'], false),
+      dark: paletteOf(PAPER_SHADES.dark, true),
+    },
+    hidden: true,
+  })),
 ] as Theme[];
 
 // The reader theme until one is picked: Contrast on e-ink devices.

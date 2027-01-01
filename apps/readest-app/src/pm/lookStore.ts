@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { Bird, Ground } from './birds';
+import type { Paper } from './paper';
 
 // How the reader wants readestPM to look outside the reading screen.
 
@@ -38,6 +39,15 @@ export interface Look {
   // The screen stays on while MP3 files are exported.
   exportScreenOn: boolean;
   exportSound: ExportSound;
+  // The e-ink paper in place of the bird's colors, see paperLook.ts.
+  eink: boolean;
+  paper: Paper;
+  grain: boolean;
+  // The reading screen wears it too.
+  paperReading: boolean;
+  pageFlash: boolean;
+  // The reading screen's own theme, kept while it wears the paper.
+  readerBefore: { color: string; mode: string } | null;
 }
 
 export const DEFAULT_LOOK: Look = {
@@ -58,6 +68,12 @@ export const DEFAULT_LOOK: Look = {
   welcomed: false,
   exportScreenOn: false,
   exportSound: 'rain',
+  eink: false,
+  paper: 'gray',
+  grain: true,
+  paperReading: true,
+  pageFlash: false,
+  readerBefore: null,
 };
 
 const KEY = 'pmLook';

@@ -43,7 +43,7 @@ const Row: React.FC<{ item: StoreItem; first: boolean; onGet(): void; onHold(): 
     >
       <span
         aria-hidden='true'
-        className='h-[3.75rem] w-11 shrink-0 rounded-md'
+        className='pm-plain-cover h-[3.75rem] w-11 shrink-0 rounded-md'
         style={{ background: colorOf(title) }}
       />
       <span className='min-w-0 flex-1'>
