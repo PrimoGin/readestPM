@@ -1,6 +1,6 @@
 # HANDOFF: readestPM 1.6.0 (Android chính thức), iPhone đang thử
 
-Cập nhật: 01/01/2027 23:03. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
+Cập nhật: 01/01/2027 23:15. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
 
 ## Trạng thái hiện tại (01/01/2027)
 
@@ -13,6 +13,7 @@ Cập nhật: 01/01/2027 23:03. **Đọc mục "Trạng thái hiện tại" trư
 - Client secret Desktop bị lộ trong ảnh: **anh đã thay (anh báo 31/12/2026 19:38)**. Chưa rõ thay trước hay sau lúc build 1.6.0 (29/12 05:26). Nếu Drive trên Huawei báo lỗi đăng nhập thì 1.6.0 đang mang secret cũ, cần build lại; iPhone dùng mã khác nên không bị.
 
 - **Bản thử Android #44 đã build xong 01/01/2027 20:35** (run 53143924856, `test/android` 90a8cb148, asset 983924277, 135.691.222 byte, sha256 `a6d8947b…4c085b`), thay #43 trên pre-release `test`: #43 cộng bộ màu e-ink (mục 6). **Anh đã cài, báo "đt anh dùng ổn" (01/01/2027 20:50)**; chưa báo kết quả từng mục thử.
+- **Đang build bản thử Android #45** (anh nói "Build thử Android", 01/01/2027 23:15): #44 cộng bìa trong Kho sách (mục 7). Kết quả ghi ở lần cập nhật kế tiếp.
 
 **Chờ anh**
 1. iPhone: thử xuất MP3 khi khoá máy vài phút.
@@ -32,7 +33,7 @@ Cập nhật: 01/01/2027 23:03. **Đọc mục "Trạng thái hiện tại" trư
    - Rà trước khi build #44, sửa 3 lỗi, có test: nút sáng/tối trong menu ≡ làm chữ và nền lệch màu khi đang dùng nền giấy; cái nháy đen có thể lọt vào ảnh trang của hiệu ứng cuộn; bảng Màu sắc lúc đang đọc hiện hai ô "Giấy điện tử" giống nhau (nay chỉ hiện khi trang đang dùng nền giấy).
    - Cần thử trên máy: ba nền, cuộn tủ sách nhiều bìa có mượt không, lật trang, tắt đi thì màu trang đọc cũ trở lại.
 
-7. **Bìa sách trong Kho sách: anh duyệt phác thảo, đã viết xong trong code (01/01/2027 23:03), CHƯA build.** Anh chọn dùng cả Wi-Fi lẫn 4G/5G (công tắc "chỉ Wi-Fi" của kho chỉ áp dụng cho tải sách, không áp dụng cho bìa).
+7. **Bìa sách trong Kho sách: anh duyệt phác thảo, đã viết xong, có trong bản thử Android #45 (01/01/2027 23:15); iPhone chưa build.** Anh chọn dùng cả Wi-Fi lẫn 4G/5G (công tắc "chỉ Wi-Fi" của kho chỉ áp dụng cho tải sách, không áp dụng cho bìa).
    - Sách có trên máy dùng bìa của Tủ sách. EPUB chưa tải: `epubCover.ts` chỉ đọc danh sách cuối file, file mục lục và hình bìa (`Place.readPart`, yêu cầu HTTP Range). Loại khác hoặc không có bìa: ô màu có tên sách. Ô bìa to hơn trước (52 x 74).
    - `covers.ts`: 3 cuốn một lúc, cuốn mới cuộn tới làm trước, cuốn trôi qua thì bỏ; bìa thu nhỏ lưu ở Cache `store-covers` (file rỗng = sách không có bìa); kho không trả lời thì nghỉ 30 giây. NAS không cho đọc từng phần thì không tải cả cuốn, chỉ hiện ô màu.
    - Đã thử trong trình duyệt với NAS giả: EPUB 20 MB, 2.500 chương chỉ đọc 289 KB; mở lại không đọc gì. **Chưa thử với Google Drive và NAS thật.**

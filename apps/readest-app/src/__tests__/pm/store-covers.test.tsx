@@ -9,9 +9,14 @@ const world = vi.hoisted(() => ({
   parts: [] as [number, number][],
   file: new Uint8Array(),
   fail: null as unknown,
+  // Every cover is in the cache already.
+  env: {
+    appService: { readFile: async () => new ArrayBuffer(4) },
+    envConfig: {},
+  },
 }));
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (key: string) => key }));
-vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ appService: {}, envConfig: {} }) }));
+vi.mock('@/context/EnvContext', () => ({ useEnv: () => world.env }));
 vi.mock('@/pm/bookStore/accounts', () => ({
   placeOf: async () => ({
     readPart: async (_file: unknown, start: number, end: number) => {
@@ -225,6 +230,39 @@ describe('a cover in the list', () => {
     // Its picture is gone: the name stands in.
     await act(async () => void fireEvent.error(screen.getByAltText('Kiếm Lai')));
     expect(screen.getByText('Kiếm Lai', { selector: '.pm-plain-cover *' })).toBeTruthy();
+  });
+
+  it('is fetched on screen, and again when the file was replaced', async () => {
+    const looks = new Set<() => void>();
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(private readonly tell: (entries: object[]) => void) {}
+        observe() {
+          looks.add(() => this.tell([{ isIntersecting: true }]));
+        }
+        disconnect() {}
+      },
+    );
+    let count = 0;
+    URL.createObjectURL = vi.fn(() => `blob:${++count}`);
+    const look = async () => {
+      await act(async () => {
+        for (const go of looks) go();
+        looks.clear();
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      });
+    };
+    const row = (stamp: string) => (
+      <StoreCover title='Kiếm Lai' place='drive' file={{ ...FILE, size: 9, stamp }} book={null} />
+    );
+    const { container, rerender } = render(row('1'));
+    await look();
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('blob:1');
+    rerender(row('2'));
+    await look();
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('blob:2');
+    vi.unstubAllGlobals();
   });
 
   it('is the name on a color until there is one', () => {

@@ -61,18 +61,20 @@ const StoreCover: React.FC<{
       </span>
     );
   }
-  return url && !hideCovers ? (
-    <img src={url} alt='' draggable={false} className={`object-cover ${BOX}`} />
-  ) : (
-    <span
-      ref={box}
-      aria-hidden='true'
-      className={`pm-plain-cover p-[0.3rem] text-[0.6rem] font-semibold leading-tight text-white ${BOX}`}
-      style={{ background: colorOf(title) }}
-    >
-      <span className='line-clamp-5 [overflow-wrap:anywhere]'>
-        {title.replace(/_/g, ' ').trim()}
-      </span>
+  return (
+    <span ref={box} aria-hidden='true' className={`block ${BOX}`}>
+      {url && !hideCovers ? (
+        <img src={url} alt='' draggable={false} className='h-full w-full object-cover' />
+      ) : (
+        <span
+          className='pm-plain-cover block h-full p-[0.3rem] text-[0.6rem] font-semibold leading-tight text-white'
+          style={{ background: colorOf(title) }}
+        >
+          <span className='line-clamp-5 [overflow-wrap:anywhere]'>
+            {title.replace(/_/g, ' ').trim()}
+          </span>
+        </span>
+      )}
     </span>
   );
 };
