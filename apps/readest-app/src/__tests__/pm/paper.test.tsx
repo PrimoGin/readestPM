@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import tinycolor from 'tinycolor2';
 
@@ -95,6 +95,15 @@ describe('the e-ink paper', () => {
     expect(root.dataset['theme']).toBe('paper-gray-light');
     expect(root.style.getPropertyValue('--pm-accent')).toBe(PAPER_SHADES.gray.ink);
     expect(root.dataset['pmGrain']).toBe('');
+    // The library menu's light/dark button.
+    act(() => theme().setThemeMode('dark'));
+    expect(root.dataset['theme']).toBe('paper-gray-dark');
+    expect(root.style.getPropertyValue('--pm-accent')).toBe(PAPER_SHADES.dark.ink);
+    act(() => setPaper('dark'));
+    act(() => theme().setThemeMode('light'));
+    expect(root.dataset['theme']).toBe('paper-gray-light');
+    expect(root.style.getPropertyValue('--pm-accent')).toBe(PAPER_SHADES.gray.ink);
+    act(() => setPaper('gray'));
     cleanup();
     leavePaper();
     render(<Worn />);
@@ -130,6 +139,7 @@ describe('choosing it', () => {
 });
 
 describe('the page flash', () => {
+  const TRANSIENT = '[data-capture-invalidating-overlay="true"]';
   const flashes = () => document.querySelectorAll('.pm-flash').length;
 
   test('shows on paper only when asked for, and never fast', () => {
@@ -144,6 +154,8 @@ describe('the page flash', () => {
     expect(flashes()).toBe(0);
     flashPage('page');
     expect(flashes()).toBe(1);
+    // Kept out of the page pictures the curl is drawn from (useCapturedTurn).
+    expect(document.querySelector('.pm-flash')?.matches(TRANSIENT)).toBe(true);
     vi.advanceTimersByTime(300);
     expect(flashes()).toBe(0);
     flashPage('snap');

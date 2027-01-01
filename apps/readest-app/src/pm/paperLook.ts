@@ -161,6 +161,8 @@ export const flashPage = (reason: unknown) => {
   const flash = document.createElement('div');
   flash.className = 'pm-flash';
   flash.setAttribute('aria-hidden', 'true');
+  // Left out of the page pictures a curl or slide is drawn from.
+  flash.setAttribute('data-capture-invalidating-overlay', 'true');
   document.body.append(flash);
   setTimeout(() => flash.remove(), FLASH_MS);
 };

@@ -1,6 +1,6 @@
 # HANDOFF: readestPM 1.6.0 (Android chính thức), iPhone đang thử
 
-Cập nhật: 01/01/2027 19:57. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
+Cập nhật: 01/01/2027 20:12. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
 
 ## Trạng thái hiện tại (01/01/2027)
 
@@ -12,6 +12,8 @@ Cập nhật: 01/01/2027 19:57. **Đọc mục "Trạng thái hiện tại" trư
 - `dev` có thêm bản sửa lỗi L1 đến L16 (xem dưới). **Bản thử Android #43 đã build xong 31/12/2026 21:17** (run 52976325691, `test/android` a9f5b4a63, pre-release `test`, `readestPM-manga-test-arm64.apk` 135.674.838 byte, sha256 `aecebcd1…36a589`). Đã kiểm trong APK: gói, khoá ký và versionCode (12026) giống 1.6.0 nên cài đè được, đủ thư viện như 1.6.0, có phần truyện tranh và mã mới của L12, L14. **Chưa thử trên máy thật.** Chưa phát hành chính thức, `PM_VERSION` vẫn 1.6.0. Ngoài ra chỉ khác 1.6.0 ở tên nhánh trong workflow, file này và `CLAUDE.md`.
 - Client secret Desktop bị lộ trong ảnh: **anh đã thay (anh báo 31/12/2026 19:38)**. Chưa rõ thay trước hay sau lúc build 1.6.0 (29/12 05:26). Nếu Drive trên Huawei báo lỗi đăng nhập thì 1.6.0 đang mang secret cũ, cần build lại; iPhone dùng mã khác nên không bị.
 
+- **Đang build bản thử Android #44** (anh nói "build bản android", 01/01/2027 20:12): #43 cộng bộ màu e-ink (mục 6). Kết quả ghi ở lần cập nhật kế tiếp.
+
 **Chờ anh**
 1. iPhone: thử xuất MP3 khi khoá máy vài phút.
 2. Thử kho sách trên NAS (cả hai máy; iPhone hỏi quyền mạng nội bộ thì cho phép).
@@ -20,13 +22,14 @@ Cập nhật: 01/01/2027 19:57. **Đọc mục "Trạng thái hiện tại" trư
 
 5. **Rà code 31/12/2026: 17 lỗi. Đã sửa L1 đến L16, có trong bản thử Android #43 và iPhone (14), chờ anh thử**; L17 chờ anh quyết: kệ "Bìa lớn" có cần hiện sách nói không.
 
-6. **Bộ màu "Giấy điện tử (e-ink)": anh duyệt, đã viết xong trong code (01/01/2027 19:57), CHƯA build**, chờ gom với lỗi anh thử ra từ bản Android #43 và iPhone (14). Chưa chạy trên máy thật, mới xem trong trình duyệt.
+6. **Bộ màu "Giấy điện tử (e-ink)": anh duyệt, đã viết xong, có trong bản thử Android #44 (01/01/2027 20:12); iPhone chưa build.** Chưa chạy trên máy thật, mới xem trong trình duyệt.
    - Chỗ chọn: Cài đặt → Giao diện, ô dưới ba con chim. Bấm một con chim là tắt. Lúc bật thì ẩn Nền, Nền tối, Màu nhấn (không có tác dụng). Mặc định: nền Xám, có hạt giấy, dùng cả khi đọc, không nháy.
    - `src/pm/paper.ts`: màu ba nền và tên chủ đề `paper-light`, `paper-gray` (nền Tối là mặt tối của cả hai). `src/pm/paperLook.ts`: mặc/cởi; chủ đề trang đọc của anh được cất ở `look.readerBefore` và trả lại khi tắt; chọn màu khác lúc đang đọc thì trang sách thôi dùng nền giấy. CSS ở cuối `pm.css`.
    - Bìa và hình: bộ lọc SVG 16 mức xám có chấm (Android); **iPhone dùng xám thường**, vì chưa thử được bộ lọc này trên WebKit. Trang sách: xám thường.
    - Nháy khi lật trang: 90 ms, nhiều nhất 2 lần mỗi giây (nháy nhanh hơn có thể gây co giật), tắt khi máy bật giảm chuyển động.
    - Không đổi theo: màn chào lúc mở app, phần truyện tranh (Mihon), icon.
    - Sửa kèm: công tắc "Chế độ E-Ink" có sẵn của Readest không còn làm chữ "Nghe" đen trên nền xanh và dấu + bị tô đen.
+   - Rà trước khi build #44, sửa 3 lỗi, có test: nút sáng/tối trong menu ≡ làm chữ và nền lệch màu khi đang dùng nền giấy; cái nháy đen có thể lọt vào ảnh trang của hiệu ứng cuộn; bảng Màu sắc lúc đang đọc hiện hai ô "Giấy điện tử" giống nhau (nay chỉ hiện khi trang đang dùng nền giấy).
    - Cần thử trên máy: ba nền, cuộn tủ sách nhiều bìa có mượt không, lật trang, tắt đi thì màu trang đọc cũ trở lại.
 
 **Danh sách lỗi (L1 đến L9 sửa 31/12/2026 20:17, L10 đến L16 sửa 31/12/2026 20:36, đã có trong bản thử Android #43 và iPhone (14); L17 chưa sửa)**

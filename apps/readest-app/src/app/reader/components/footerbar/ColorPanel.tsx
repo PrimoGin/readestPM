@@ -10,6 +10,7 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { useDeviceControlStore } from '@/store/deviceStore';
 import { saveSysSettings } from '@/helpers/settings';
 import { customThemeToTheme, themes } from '@/styles/themes';
+import { isPaperTheme } from '@/pm/paper';
 import { debounce } from '@/utils/debounce';
 import { nextThemeMode } from '@/utils/ambientLight';
 import Slider from '@/components/Slider';
@@ -45,6 +46,8 @@ export const ColorPanel: React.FC<ColorPanelProps> = ({
     () => themes.concat((customThemes ?? []).map(customThemeToTheme)),
     [customThemes],
   );
+  // The e-ink paper is put on in readestPM's own settings; here only while worn.
+  const listedThemes = allThemes.filter((t) => !isPaperTheme(t.name) || t.name === themeColor);
   const currentTheme = allThemes.find((t) => t.name === themeColor) || themes[0]!;
 
   const [screenBrightnessValue, setScreenBrightnessValue] = useState(
@@ -148,7 +151,7 @@ export const ColorPanel: React.FC<ColorPanelProps> = ({
           className='flex gap-3 overflow-x-auto p-2'
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
-          {allThemes.map(({ name, label, colors }) => (
+          {listedThemes.map(({ name, label, colors }) => (
             <button
               key={name}
               onClick={() => setThemeColor(name)}

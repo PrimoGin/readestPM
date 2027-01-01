@@ -30,6 +30,8 @@ export const useLook = () => {
   const look = useLookStore((state) => state.look);
   const isDarkMode = useThemeStore((state) => state.isDarkMode);
   const { bird, ground, accent, textSize, eink, paper } = look;
+  // What is on screen: the library menu's light/dark button changes only that.
+  const shownPaper = isDarkMode ? 'dark' : paper === 'dark' ? 'gray' : paper;
 
   useEffect(() => {
     const apply = () => {
@@ -53,11 +55,11 @@ export const useLook = () => {
   }, [look, bird, ground, eink, paper]);
 
   useEffect(() => {
-    const shades = eink ? PAPER_SHADES[paper] : shadesOf(bird, ground, isDarkMode);
+    const shades = eink ? PAPER_SHADES[shownPaper] : shadesOf(bird, ground, isDarkMode);
     const main = shades.accents[accent] ?? shades.accents[0];
     const set = eink
       ? {
-          fill: paper === 'dark' ? shades.control : main,
+          fill: shownPaper === 'dark' ? shades.control : main,
           panel: shades.control,
           onPanel: shades.ink,
           warm: shades.ink,
@@ -94,7 +96,7 @@ export const useLook = () => {
       for (const name of Object.keys(values)) root.style.removeProperty(name);
       delete root.dataset['pmText'];
     };
-  }, [bird, ground, accent, textSize, isDarkMode, eink, paper]);
+  }, [bird, ground, accent, textSize, isDarkMode, eink, shownPaper]);
 
   const icon = iconBirdOf(look);
   useEffect(() => {

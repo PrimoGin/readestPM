@@ -65,6 +65,15 @@ describe('footer Color panel custom themes (#7481)', () => {
     expect(theme.setThemeColor).toHaveBeenCalledWith('a1b2c3');
   });
 
+  it('lists the e-ink paper only while the book wears it', () => {
+    renderPanel();
+    expect(screen.queryByRole('button', { name: 'E-Ink Paper' })).toBeNull();
+    cleanup();
+    theme.themeColor = 'paper-gray';
+    renderPanel();
+    expect(screen.getAllByRole('button', { name: 'E-Ink Paper' })).toHaveLength(1);
+  });
+
   it('paints a custom theme in its own colors', () => {
     renderPanel();
     expect(screen.getByRole('button', { name: 'Paper' }).style.backgroundColor).toBe('#f4ecd8');
