@@ -1,6 +1,6 @@
 # HANDOFF: readestPM 1.6.0 (Android chính thức), iPhone đang thử
 
-Cập nhật: 01/01/2027 20:12. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
+Cập nhật: 01/01/2027 20:36. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
 
 ## Trạng thái hiện tại (01/01/2027)
 
@@ -12,7 +12,7 @@ Cập nhật: 01/01/2027 20:12. **Đọc mục "Trạng thái hiện tại" trư
 - `dev` có thêm bản sửa lỗi L1 đến L16 (xem dưới). **Bản thử Android #43 đã build xong 31/12/2026 21:17** (run 52976325691, `test/android` a9f5b4a63, pre-release `test`, `readestPM-manga-test-arm64.apk` 135.674.838 byte, sha256 `aecebcd1…36a589`). Đã kiểm trong APK: gói, khoá ký và versionCode (12026) giống 1.6.0 nên cài đè được, đủ thư viện như 1.6.0, có phần truyện tranh và mã mới của L12, L14. **Chưa thử trên máy thật.** Chưa phát hành chính thức, `PM_VERSION` vẫn 1.6.0. Ngoài ra chỉ khác 1.6.0 ở tên nhánh trong workflow, file này và `CLAUDE.md`.
 - Client secret Desktop bị lộ trong ảnh: **anh đã thay (anh báo 31/12/2026 19:38)**. Chưa rõ thay trước hay sau lúc build 1.6.0 (29/12 05:26). Nếu Drive trên Huawei báo lỗi đăng nhập thì 1.6.0 đang mang secret cũ, cần build lại; iPhone dùng mã khác nên không bị.
 
-- **Đang build bản thử Android #44** (anh nói "build bản android", 01/01/2027 20:12): #43 cộng bộ màu e-ink (mục 6). Kết quả ghi ở lần cập nhật kế tiếp.
+- **Bản thử Android #44 đã build xong 01/01/2027 20:35** (run 53143924856, `test/android` 90a8cb148, asset 983924277, 135.691.222 byte, sha256 `a6d8947b…4c085b`), thay #43 trên pre-release `test`: #43 cộng bộ màu e-ink (mục 6). **Chưa thử trên máy thật.**
 
 **Chờ anh**
 1. iPhone: thử xuất MP3 khi khoá máy vài phút.
