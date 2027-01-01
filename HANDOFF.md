@@ -1,6 +1,6 @@
 # HANDOFF: readestPM 1.6.0 (Android chính thức), iPhone đang thử
 
-Cập nhật: 01/01/2027 23:15. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
+Cập nhật: 01/01/2027 23:41. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
 
 ## Trạng thái hiện tại (01/01/2027)
 
@@ -13,7 +13,7 @@ Cập nhật: 01/01/2027 23:15. **Đọc mục "Trạng thái hiện tại" trư
 - Client secret Desktop bị lộ trong ảnh: **anh đã thay (anh báo 31/12/2026 19:38)**. Chưa rõ thay trước hay sau lúc build 1.6.0 (29/12 05:26). Nếu Drive trên Huawei báo lỗi đăng nhập thì 1.6.0 đang mang secret cũ, cần build lại; iPhone dùng mã khác nên không bị.
 
 - **Bản thử Android #44 đã build xong 01/01/2027 20:35** (run 53143924856, `test/android` 90a8cb148, asset 983924277, 135.691.222 byte, sha256 `a6d8947b…4c085b`), thay #43 trên pre-release `test`: #43 cộng bộ màu e-ink (mục 6). **Anh đã cài, báo "đt anh dùng ổn" (01/01/2027 20:50)**; chưa báo kết quả từng mục thử.
-- **Đang build bản thử Android #45** (anh nói "Build thử Android", 01/01/2027 23:15): #44 cộng bìa trong Kho sách (mục 7). Kết quả ghi ở lần cập nhật kế tiếp.
+- **Bản thử Android #45 đã build xong 01/01/2027 23:39** (run 53165119340, `test/android` 9741676f3, asset 984749097, 135.691.222 byte, sha256 `f40d662f…e55458`), thay #44 trên pre-release `test`: #44 cộng bìa trong Kho sách (mục 7). Gói, khoá ký, versionCode giống 1.6.0. **Chưa thử trên máy thật.**
 
 **Chờ anh**
 1. iPhone: thử xuất MP3 khi khoá máy vài phút.
