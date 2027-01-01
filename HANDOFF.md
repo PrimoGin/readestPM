@@ -1,6 +1,6 @@
 # HANDOFF: readestPM 1.6.0 (Android chính thức), iPhone đang thử
 
-Cập nhật: 01/01/2027 23:41. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
+Cập nhật: 02/01/2027 00:01. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
 
 ## Trạng thái hiện tại (01/01/2027)
 
@@ -14,6 +14,7 @@ Cập nhật: 01/01/2027 23:41. **Đọc mục "Trạng thái hiện tại" trư
 
 - **Bản thử Android #44 đã build xong 01/01/2027 20:35** (run 53143924856, `test/android` 90a8cb148, asset 983924277, 135.691.222 byte, sha256 `a6d8947b…4c085b`), thay #43 trên pre-release `test`: #43 cộng bộ màu e-ink (mục 6). **Anh đã cài, báo "đt anh dùng ổn" (01/01/2027 20:50)**; chưa báo kết quả từng mục thử.
 - **Bản thử Android #45 đã build xong 01/01/2027 23:39** (run 53165119340, `test/android` 9741676f3, asset 984749097, 135.691.222 byte, sha256 `f40d662f…e55458`), thay #44 trên pre-release `test`: #44 cộng bìa trong Kho sách (mục 7). Gói, khoá ký, versionCode giống 1.6.0. **Chưa thử trên máy thật.**
+- **Đang build bản thử iPhone 1.6.0-ios (15)** (anh bảo gộp hai bản Android #44 và #45, 02/01/2027 00:01): bản (14) cộng bộ màu e-ink (mục 6) và bìa trong Kho sách (mục 7). Kết quả ghi ở lần cập nhật kế tiếp.
 
 **Chờ anh**
 1. iPhone: thử xuất MP3 khi khoá máy vài phút.
