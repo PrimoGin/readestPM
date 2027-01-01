@@ -23,6 +23,8 @@ import {
   NOTES_FOLDER,
   type OnShare,
   type Place,
+  partOf,
+  rangeOf,
   StoreError,
   type StoreFile,
   transferError,
@@ -45,6 +47,8 @@ export type NasAnswer = 'ok' | 'auth' | 'folder' | 'offline' | 'other';
 // The home address is used when it answers this quickly.
 const HOME_HEAD_START = 1500;
 const CHOICE_KEPT_MS = 60_000;
+// For a part of a file.
+const PART_MS = 30_000;
 
 export const cleanAddress = (text: string): string => {
   const address = text.trim().replace(/\/+$/, '');
@@ -265,6 +269,19 @@ export class NasPlace implements Place {
       await deleteFile(config, part).catch(() => {});
       await send(target);
       return path;
+    });
+  }
+
+  readPart(file: StoreFile, start: number, end: number) {
+    return this.run(async (config) => {
+      const response = await tauriFetch(buildRequestUrl(config.serverUrl, file.id), {
+        headers: { ...this.headers(), ...rangeOf(start, end) },
+        signal: AbortSignal.timeout(PART_MS),
+      });
+      if (!response.ok) {
+        throw new StoreError(codeOf(response.status), `NAS ${response.status}`);
+      }
+      return partOf(response, start, end);
     });
   }
 

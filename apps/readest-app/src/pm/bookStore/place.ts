@@ -38,6 +38,8 @@ export interface Place {
     replaced: StoreFile | null,
     onShare?: OnShare,
   ): Promise<string>;
+  // Its bytes from `start` up to, not with, `end`.
+  readPart(file: StoreFile, start: number, end: number): Promise<Uint8Array>;
   download(file: StoreFile, localPath: string, onShare?: OnShare): Promise<void>;
   remove(file: StoreFile): Promise<void>;
 }
@@ -82,6 +84,28 @@ export const codeOf = (status: number): StoreErrorCode =>
       : status === 403 || status === 405 || status === 507
         ? 'refused'
         : 'other';
+
+export const rangeOf = (start: number, end: number) => ({ Range: `bytes=${start}-${end - 1}` });
+
+// A place that cannot send parts sends the whole file instead: fine for a
+// small one, never waited for otherwise.
+const MAX_WHOLE = 1024 * 1024;
+
+export const partOf = async (
+  response: Response,
+  start: number,
+  end: number,
+): Promise<Uint8Array> => {
+  const whole = response.status !== 206;
+  if (whole && Number(response.headers.get('content-length') ?? 0) > MAX_WHOLE) {
+    await response.body?.cancel().catch(() => {});
+    throw new StoreError('other', 'The place sends whole files only');
+  }
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const part = whole ? bytes.slice(start, end) : bytes;
+  if (part.length !== end - start) throw new StoreError('offline', 'Part of a file was cut off');
+  return part;
+};
 
 const EXTS = new Set(SUPPORTED_BOOK_EXTS);
 

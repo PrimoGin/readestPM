@@ -7,13 +7,10 @@ import { askInApp } from '../askInApp';
 import { formatBytes } from '../storage';
 import { Chip } from '../ui';
 import { type PlaceId, type StoreFile, stemOf } from './place';
+import StoreCover from './StoreCover';
 import { connectedPlaces, useBookStore } from './storeState';
 import { loadStore, matchFiles, removeFromStore, type StoreItem } from './sync';
 import { placeName, storeErrorText, useStoreActions, useStoreEnv } from './useStoreActions';
-
-const COLORS = ['#5d6b32', '#7a5230', '#1f6b62', '#7b2f4d', '#37507a', '#a5402f', '#4d3f6b'];
-const colorOf = (text: string) =>
-  COLORS[[...text].reduce((sum, letter) => sum + letter.codePointAt(0)!, 0) % COLORS.length];
 
 // What the last look showed, so going away and back does not start empty.
 const seen: Partial<Record<PlaceId, StoreFile[]>> = {};
@@ -23,12 +20,13 @@ const ask = (question: string) =>
   // eslint-disable-next-line no-alert
   askInApp(question) ?? Promise.resolve(window.confirm(question));
 
-const Row: React.FC<{ item: StoreItem; first: boolean; onGet(): void; onHold(): void }> = ({
-  item: { file, note, book },
-  first,
-  onGet,
-  onHold,
-}) => {
+const Row: React.FC<{
+  item: StoreItem;
+  place: PlaceId;
+  first: boolean;
+  onGet(): void;
+  onHold(): void;
+}> = ({ item: { file, note, book, other }, place, first, onGet, onHold }) => {
   const _ = useTranslation();
   const job = useBookStore((state) => state.jobs[file.id]);
   const { handlers } = useLongPress({ onLongPress: onHold, suppressTouchContextMenu: true });
@@ -41,11 +39,7 @@ const Row: React.FC<{ item: StoreItem; first: boolean; onGet(): void; onHold(): 
       style={first ? undefined : { borderTop: '1px solid var(--line)' }}
       {...handlers}
     >
-      <span
-        aria-hidden='true'
-        className='pm-plain-cover h-[3.75rem] w-11 shrink-0 rounded-md'
-        style={{ background: colorOf(title) }}
-      />
+      <StoreCover title={title} place={place} file={file} book={book ?? other} />
       <span className='min-w-0 flex-1'>
         <b className='line-clamp-2 leading-tight'>{title}</b>
         <small className='block truncate'>
@@ -234,6 +228,7 @@ const StoreShelf: React.FC = () => {
             <Row
               key={item.file.id}
               item={item}
+              place={place}
               first={i === 0}
               onGet={() => void get(item)}
               onHold={() => void hold(item)}

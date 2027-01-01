@@ -69,6 +69,7 @@ export interface StorageSources {
 
 const TTS_DIR = 'tts-cache';
 const COVERS_DIR = 'cover-thumbnails';
+const STORE_COVERS_DIR = 'store-covers';
 const TRANSLATIONS_DIR = 'book-translations';
 // What the system's WebView keeps in the app's cache folder.
 const WEB_DIRS = /^(WebView|org\.chromium.*|Code Cache|GPUCache|Crashpad|Default|HTTP Cache)$/i;
@@ -116,7 +117,7 @@ const topLevel = (files: FileItem[], under = '') => {
 export const tempKindOf = (name: string): TempKind =>
   WEB_DIRS.test(name)
     ? 'web'
-    : name === COVERS_DIR
+    : name === COVERS_DIR || name === STORE_COVERS_DIR
       ? 'covers'
       : name === TRANSLATIONS_DIR
         ? 'translations'

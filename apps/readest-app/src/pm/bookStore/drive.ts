@@ -31,6 +31,8 @@ import {
   nameOf,
   type OnShare,
   type Place,
+  partOf,
+  rangeOf,
   STORE_FOLDER,
   StoreError,
   type StoreFile,
@@ -417,6 +419,14 @@ export class DrivePlace implements Place {
       throw transferError(error);
     }
     return lies;
+  }
+
+  async readPart(file: StoreFile, start: number, end: number): Promise<Uint8Array> {
+    const url = `${FILES}/${file.id}?alt=media`;
+    return inTime(
+      this.call(url, { headers: rangeOf(start, end) }).then((answer) => partOf(answer, start, end)),
+      'Part of a file',
+    );
   }
 
   async download(file: StoreFile, localPath: string, onShare?: OnShare): Promise<void> {
