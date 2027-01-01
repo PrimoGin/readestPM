@@ -1,6 +1,6 @@
 # HANDOFF: readestPM 1.6.0 (Android chính thức), iPhone đang thử
 
-Cập nhật: 01/01/2027 20:36. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
+Cập nhật: 01/01/2027 20:50. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
 
 ## Trạng thái hiện tại (01/01/2027)
 
@@ -12,7 +12,7 @@ Cập nhật: 01/01/2027 20:36. **Đọc mục "Trạng thái hiện tại" trư
 - `dev` có thêm bản sửa lỗi L1 đến L16 (xem dưới). **Bản thử Android #43 đã build xong 31/12/2026 21:17** (run 52976325691, `test/android` a9f5b4a63, pre-release `test`, `readestPM-manga-test-arm64.apk` 135.674.838 byte, sha256 `aecebcd1…36a589`). Đã kiểm trong APK: gói, khoá ký và versionCode (12026) giống 1.6.0 nên cài đè được, đủ thư viện như 1.6.0, có phần truyện tranh và mã mới của L12, L14. **Chưa thử trên máy thật.** Chưa phát hành chính thức, `PM_VERSION` vẫn 1.6.0. Ngoài ra chỉ khác 1.6.0 ở tên nhánh trong workflow, file này và `CLAUDE.md`.
 - Client secret Desktop bị lộ trong ảnh: **anh đã thay (anh báo 31/12/2026 19:38)**. Chưa rõ thay trước hay sau lúc build 1.6.0 (29/12 05:26). Nếu Drive trên Huawei báo lỗi đăng nhập thì 1.6.0 đang mang secret cũ, cần build lại; iPhone dùng mã khác nên không bị.
 
-- **Bản thử Android #44 đã build xong 01/01/2027 20:35** (run 53143924856, `test/android` 90a8cb148, asset 983924277, 135.691.222 byte, sha256 `a6d8947b…4c085b`), thay #43 trên pre-release `test`: #43 cộng bộ màu e-ink (mục 6). **Chưa thử trên máy thật.**
+- **Bản thử Android #44 đã build xong 01/01/2027 20:35** (run 53143924856, `test/android` 90a8cb148, asset 983924277, 135.691.222 byte, sha256 `a6d8947b…4c085b`), thay #43 trên pre-release `test`: #43 cộng bộ màu e-ink (mục 6). **Anh đã cài, báo "đt anh dùng ổn" (01/01/2027 20:50)**; chưa báo kết quả từng mục thử.
 
 **Chờ anh**
 1. iPhone: thử xuất MP3 khi khoá máy vài phút.
@@ -22,7 +22,7 @@ Cập nhật: 01/01/2027 20:36. **Đọc mục "Trạng thái hiện tại" trư
 
 5. **Rà code 31/12/2026: 17 lỗi. Đã sửa L1 đến L16, có trong bản thử Android #43 và iPhone (14), chờ anh thử**; L17 chờ anh quyết: kệ "Bìa lớn" có cần hiện sách nói không.
 
-6. **Bộ màu "Giấy điện tử (e-ink)": anh duyệt, đã viết xong, có trong bản thử Android #44 (01/01/2027 20:12); iPhone chưa build.** Chưa chạy trên máy thật, mới xem trong trình duyệt.
+6. **Bộ màu "Giấy điện tử (e-ink)": anh duyệt, đã viết xong, có trong bản thử Android #44 (01/01/2027 20:12); iPhone chưa build.** Anh dùng trên điện thoại thấy ổn, **chốt giữ chấm trên bìa như hiện tại** (01/01/2027 20:50).
    - Chỗ chọn: Cài đặt → Giao diện, ô dưới ba con chim. Bấm một con chim là tắt. Lúc bật thì ẩn Nền, Nền tối, Màu nhấn (không có tác dụng). Mặc định: nền Xám, có hạt giấy, dùng cả khi đọc, không nháy.
    - `src/pm/paper.ts`: màu ba nền và tên chủ đề `paper-light`, `paper-gray` (nền Tối là mặt tối của cả hai). `src/pm/paperLook.ts`: mặc/cởi; chủ đề trang đọc của anh được cất ở `look.readerBefore` và trả lại khi tắt; chọn màu khác lúc đang đọc thì trang sách thôi dùng nền giấy. CSS ở cuối `pm.css`.
    - Bìa và hình: bộ lọc SVG 16 mức xám có chấm (Android); **iPhone dùng xám thường**, vì chưa thử được bộ lọc này trên WebKit. Trang sách: xám thường.
