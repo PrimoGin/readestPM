@@ -1,6 +1,6 @@
 # HANDOFF: readestPM 1.6.0 (Android chính thức), iPhone đang thử
 
-Cập nhật: 01/01/2027 15:09. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
+Cập nhật: 01/01/2027 19:24. **Đọc mục "Trạng thái hiện tại" trước**; các mục sau là chi tiết và nhật ký, có chỗ đã cũ. Chỗ nào khác nhau thì theo mục này.
 
 ## Trạng thái hiện tại (31/12/2026)
 
@@ -19,6 +19,9 @@ Cập nhật: 01/01/2027 15:09. **Đọc mục "Trạng thái hiện tại" trư
 4. Android: đọc trực tiếp và xuất MP3 từ bản 1.5.0 tới nay chưa ghi kết quả. Anh dùng thấy ổn thì báo để đóng mục này.
 
 5. **Rà code 31/12/2026: 17 lỗi. Đã sửa L1 đến L16, có trong bản thử Android #43 và iPhone (14), chờ anh thử**; L17 chờ anh quyết: kệ "Bìa lớn" có cần hiện sách nói không.
+
+6. **Bộ màu "Giấy điện tử (e-ink)" (01/01/2027 19:24): mới phác thảo, chưa sửa code, chờ anh duyệt.** Anh hỏi có mô phỏng màn e-ink trong mục màu được không. Đã thử trên app thật chạy trong trình duyệt (chèn CSS, không đổi repo): được. Cách làm: thêm một bộ màu cạnh ba con chim trong Giao diện; nền giấy Sáng #ECEBE6 / Xám #DDDCD6 / Tối, mực #242424, không bóng, không chuyển động; bìa và hình qua bộ lọc SVG 16 mức xám có chấm; hạt giấy là một lớp phủ mờ; tuỳ chọn dùng cả ở trang đọc và nháy khi lật trang. Chưa biết: độ mượt khi cuộn trên máy thật, bộ lọc chấm trên WebKit của iPhone (nếu không chạy thì dùng xám thường). Phần truyện tranh (Mihon) không đổi theo.
+   - Thấy thêm khi thử: với `data-eink='true'` (công tắc "Chế độ E-Ink" của Readest), nút "Nghe" thành chữ đen trên nền xanh, dấu + ở ô tìm kiếm bị tô đen. Sửa kèm nếu làm bộ màu này.
 
 **Danh sách lỗi (L1 đến L9 sửa 31/12/2026 20:17, L10 đến L16 sửa 31/12/2026 20:36, đã có trong bản thử Android #43 và iPhone (14); L17 chưa sửa)**
 
